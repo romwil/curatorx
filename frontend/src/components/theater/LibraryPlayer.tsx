@@ -491,7 +491,7 @@ export default function LibraryPlayer({
   }, []);
 
   useEffect(() => {
-    if (!session?.engine) return undefined;
+    if (!session?.engine || resumeOpen) return undefined;
     const target = Number(session.view_offset_ms) || 0;
     if (target < 1500) return undefined;
     const video = videoRef.current;
@@ -506,7 +506,7 @@ export default function LibraryPlayer({
     if (video.readyState >= 1) apply();
     else video.addEventListener("loadedmetadata", apply);
     return () => video.removeEventListener("loadedmetadata", apply);
-  }, [session?.engine, session?.session_id, session?.view_offset_ms]);
+  }, [session?.engine, session?.session_id, session?.view_offset_ms, resumeOpen]);
 
   const applyEngineFallback = useCallback((next: any) => {
     if (!next?.stream_url) {

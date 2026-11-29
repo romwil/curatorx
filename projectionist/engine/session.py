@@ -26,7 +26,11 @@ from projectionist.engine.quality import title_is_replaced
 from projectionist.engine.remux import start_remux
 from projectionist.engine.tries import failed_try_keys
 from projectionist.engine.source import MediaAsset
-from projectionist.library.playback import PlaybackError, YouthBlockedError
+from projectionist.library.playback import (
+    PlaybackError,
+    YouthBlockedError,
+    should_resume_from_offset,
+)
 
 _LOCK = threading.Lock()
 _SESSIONS: dict[str, "EngineSession"] = {}
@@ -82,6 +86,12 @@ class EngineSession:
     profile_id: str
     poster_url: str = ""
     backdrop_url: str = ""
+    media_type: str = ""
+    show_title: str = ""
+    season: Optional[int] = None
+    episode: Optional[int] = None
+    next_episode: Optional[dict[str, Any]] = None
+    show_rating_key: str = ""
     source_reason: str = ""
     provider: str = ""
     directory: Optional[Path] = None
@@ -118,6 +128,7 @@ class EngineSession:
 
     def public(self) -> dict[str, Any]:
         refresh_warm_start(self)
+        offset = int(self.view_offset_ms or 0)
         body = {
             "session_id": self.session_id,
             "rating_key": self.rating_key,
@@ -133,7 +144,14 @@ class EngineSession:
             "poster_url": self.poster_url,
             "backdrop_url": self.backdrop_url,
             "duration_ms": self.duration_ms,
-            "view_offset_ms": self.view_offset_ms,
+            "view_offset_ms": offset,
+            "can_resume": should_resume_from_offset(offset),
+            "media_type": self.media_type or "",
+            "show_title": self.show_title or "",
+            "season": self.season,
+            "episode": self.episode,
+            "next_episode": self.next_episode,
+            "show_rating_key": self.show_rating_key or "",
             "profile": self.profile_id,
             "source_reason": self.source_reason,
             "provider": self.provider,
@@ -372,6 +390,12 @@ def open_engine_session(
     source: Any = None,
     ready_copy: Any = None,
     warm: bool = False,
+    media_type: str = "",
+    show_title: str = "",
+    season: Optional[int] = None,
+    episode: Optional[int] = None,
+    next_episode: Optional[dict[str, Any]] = None,
+    show_rating_key: str = "",
 ) -> EngineSession:
     planned = plan_playback(
         asset,
@@ -425,6 +449,12 @@ def open_engine_session(
         duration_ms=max(0, int(duration_ms or 0)),
         view_offset_ms=max(0, int(view_offset_ms or 0)),
         profile_id=profile.id,
+        media_type=str(media_type or ""),
+        show_title=str(show_title or ""),
+        season=season,
+        episode=episode,
+        next_episode=next_episode,
+        show_rating_key=str(show_rating_key or ""),
         source_reason=source_reason if plan == "source-transcode" else "",
         provider=provider if plan == "source-transcode" else "",
         data_dir=Path(data_dir),

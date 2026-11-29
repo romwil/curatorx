@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 
+## [1.46.5] — 2026-11-29
+
+Engine play resumes quietly when you already had a place in the title, and the warm-up screen looks more like a theater booth than a status panel. This Hub image follows 1.46.4.
+
+### Highlights
+
+- **Pick up where you left off without a dialog.** When Projectionist already knows your place in a title, play continues from there instead of asking again.
+- **Warm-up feels like the booth, not a loading bar.** Title and status stay grounded; the joke sits center stage with a clearer Back control and a bigger line bank.
+
+### Added
+
+- Session payloads expose `can_resume` from `should_resume_from_offset`, plus show/episode fields (`media_type`, `show_title`, `season`, `episode`, `next_episode`, `show_rating_key`) for theater chrome.
+- Expanded warm-up joke bank (general + step pools) and matching API fixture.
+
+### Changed
+
+- Warm-up layout: identity block, centered joke band, absolute Back button, larger Fraunces joke type; Escape always cancels.
+- `nextWarmupLine` picks uniformly among unused step lines, then unused general lines.
+- Engine seek skips applying resume offset while the resume dialog is open.
+
+### Fixed
+
+- Silent resume path no longer fights an open resume prompt when seeking to `view_offset_ms`.
+
+### Verification
+
+- Backend: `tests/test_engine_routes.py`, `tests/test_warmup_lines.py`.
+- Frontend: `frontend/src/lib/warmupScreen.test.mjs`.
+- `./scripts/patch-release.sh 1.46.5` lockstep + `frontend/public/release-notes.json`.
+- `docs/api/fixtures/get-api-health.json` records 1.46.5.
+- CI on the release pull request.
+- Hub image `romwil/projectionist:1.46.5`; Path B QA on `:8792` before Automat prod `rollout.sh`.
+
 ## [1.46.4] — 2026-11-26
 
 This is the Hub image after 1.46.3. One member can play through Projectionist just for themselves. A successful Connections test keeps the key. A pick explains a real connection, or it says nothing. `:latest` and the minor tag move only after QA or production. Settings ownership from 1.46.3 stays in this image. 1.46.3 is superseded for production.

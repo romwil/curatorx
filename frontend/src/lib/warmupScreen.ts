@@ -31,15 +31,22 @@ export function honestStatus(step: string, elapsedMs: number): string {
   return `${label} · ${seconds} s`;
 }
 
-/** One unused line from the step, then the general pool. Empty when the bank is spent. */
-export function nextWarmupLine(lines: WarmupLines | null, step: string, used: ReadonlySet<string>): string {
-  const specific = lines?.steps?.[step] || [];
-  const general = lines?.general || [];
-  for (const line of [...specific, ...general]) {
-    const text = String(line || "").trim();
-    if (text && !used.has(text)) return text;
-  }
-  return "";
+/** Pick uniformly among unused lines: step pool first, then general. Empty when spent. */
+export function nextWarmupLine(
+  lines: WarmupLines | null,
+  step: string,
+  used: ReadonlySet<string>,
+  random: () => number = Math.random,
+): string {
+  const pickUnused = (pool: string[]): string => {
+    const unused = pool
+      .map((line) => String(line || "").trim())
+      .filter((text) => text && !used.has(text));
+    if (!unused.length) return "";
+    const index = Math.floor(random() * unused.length);
+    return unused[Math.min(Math.max(0, index), unused.length - 1)] || "";
+  };
+  return pickUnused(lines?.steps?.[step] || []) || pickUnused(lines?.general || []);
 }
 
 export function jokeForHumor(humor: WarmupHumor, line: string, choices: boolean): string {
