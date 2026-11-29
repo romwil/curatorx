@@ -1,6 +1,48 @@
 {
-  "generated_at": "2026-11-26T17:02:00Z",
+  "generated_at": "2026-11-29T18:52:54Z",
   "releases": [
+    {
+      "version": "1.46.5",
+      "date": "2026-11-29",
+      "summary": "Engine play resumes quietly when you already had a place in the title, and the warm-up screen looks more like a theater booth than a status panel. This Hub image follows 1.46.4.",
+      "highlights": [
+        "**Pick up where you left off without a dialog.** When Projectionist already knows your place in a title, play continues from there instead of asking again.",
+        "**Warm-up feels like the booth, not a loading bar.** Title and status stay grounded; the joke sits center stage with a clearer Back control and a bigger line bank."
+      ],
+      "sections": [
+        {
+          "title": "Added",
+          "bullets": [
+            "Session payloads expose `can_resume` from `should_resume_from_offset`, plus show/episode fields (`media_type`, `show_title`, `season`, `episode`, `next_episode`, `show_rating_key`) for theater chrome.",
+            "Expanded warm-up joke bank (general + step pools) and matching API fixture."
+          ]
+        },
+        {
+          "title": "Changed",
+          "bullets": [
+            "Warm-up layout: identity block, centered joke band, absolute Back button, larger Fraunces joke type; Escape always cancels.",
+            "`nextWarmupLine` picks uniformly among unused step lines, then unused general lines.",
+            "Engine seek skips applying resume offset while the resume dialog is open."
+          ]
+        },
+        {
+          "title": "Fixed",
+          "bullets": [
+            "Silent resume path no longer fights an open resume prompt when seeking to `view_offset_ms`."
+          ]
+        },
+        {
+          "title": "Verification",
+          "bullets": [
+            "Backend: `tests/test_engine_routes.py`, `tests/test_warmup_lines.py`.",
+            "Frontend: `frontend/src/lib/warmupScreen.test.mjs`.",
+            "`./scripts/patch-release.sh 1.46.5` lockstep + `frontend/public/release-notes.json`.",
+            "CI on the release pull request.",
+            "Hub image `romwil/projectionist:1.46.5`; Path B QA on `:8792` before Automat prod `rollout.sh`."
+          ]
+        }
+      ]
+    },
     {
       "version": "1.46.4",
       "date": "2026-11-26",
