@@ -216,5 +216,9 @@
       ]
     },
     "version": 1
-  }
+  },
+  "content_type": "application/json",
+  "method": "GET",
+  "path": "/api/playback/warmup-lines",
+  "status": 200
 }
