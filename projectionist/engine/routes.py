@@ -340,6 +340,12 @@ def open_playback_session(
         source=source,
         ready_copy=_ready_copy(str(playable.get("rating_key") or key)),
         warm=bool(payload.preroll),
+        media_type=str(playable.get("media_type") or ""),
+        show_title=str(playable.get("show_title") or ""),
+        season=playable.get("season"),
+        episode=playable.get("episode"),
+        next_episode=playable.get("next_episode"),
+        show_rating_key=str(playable.get("show_rating_key") or ""),
     )
     return _session_body(session, user)
 

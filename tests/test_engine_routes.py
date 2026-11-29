@@ -297,6 +297,59 @@ class EngineRouteTests(unittest.TestCase):
                 json={"rating_key": "121986", "profile": "apple-tv-4k-3", "engine_opt_in": True},
             )
 
+    def test_engine_session_exposes_can_resume_and_start_over_zeros_offset(self) -> None:
+        """Continue Watching offset opens a resume gate; start_over does not."""
+        from projectionist.library.playback import update_local_view_offset
+
+        self._map_movie()
+        update_local_view_offset(self.db, "121986", 180_000, 600_000)
+
+        def fake_start(source, directory, **kwargs):
+            from projectionist.engine.remux import write_master
+
+            directory = Path(directory)
+            write_master(
+                directory,
+                kwargs.get("probe"),
+                file_size=100,
+                duration_ms=int(kwargs.get("duration_ms") or 600_000),
+                captions=kwargs.get("captions"),
+            )
+            av = directory / "av"
+            av.mkdir(parents=True, exist_ok=True)
+            (av / "stream.m3u8").write_text("#EXTM3U\n#EXT-X-ENDLIST\n", encoding="utf-8")
+            return None
+
+        with patch(
+            "projectionist.engine.routes.plex_part_paths",
+            return_value=["/data/media/movies/film.mkv"],
+        ), patch("projectionist.engine.source.probe_file", return_value=_probe()), patch(
+            "projectionist.engine.session.start_remux",
+            side_effect=fake_start,
+        ):
+            resumed = self.client.post(
+                "/api/playback/sessions",
+                json={"rating_key": "121986", "profile": "apple-tv-4k-3", "engine_opt_in": True},
+            )
+            started_over = self.client.post(
+                "/api/playback/sessions",
+                json={
+                    "rating_key": "121986",
+                    "profile": "apple-tv-4k-3",
+                    "engine_opt_in": True,
+                    "start_over": True,
+                },
+            )
+        self.assertEqual(resumed.status_code, 200, resumed.text)
+        resume_body = resumed.json()
+        self.assertEqual(resume_body["view_offset_ms"], 180_000)
+        self.assertTrue(resume_body["can_resume"])
+        self.assertEqual(resume_body["media_type"], "movie")
+        self.assertEqual(started_over.status_code, 200, started_over.text)
+        over_body = started_over.json()
+        self.assertEqual(over_body["view_offset_ms"], 0)
+        self.assertFalse(over_body["can_resume"])
+
     def test_household_webvtt_plays_through_the_engine(self) -> None:
         from projectionist.engine.captions import CAPTION_FALLBACK_REASON
 

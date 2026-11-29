@@ -110,13 +110,12 @@ export default function WarmupScreen({
   }, [choices, humor, line]);
 
   useEffect(() => {
-    if (!choices) return undefined;
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") onBack?.();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [choices, onBack]);
+  }, [onBack]);
 
   return (
     <section
@@ -126,6 +125,14 @@ export default function WarmupScreen({
       data-choices={choices ? "true" : "false"}
       data-humor={humor}
     >
+      <button
+        type="button"
+        className="warmup-back title-cta title-cta-ghost"
+        onClick={onBack}
+        data-testid="warmup-back"
+      >
+        Back
+      </button>
       <div className="warmup-art" aria-hidden="true">
         {backdrop ? (
           <img
@@ -144,17 +151,18 @@ export default function WarmupScreen({
         <div className="warmup-scrim" />
         {humor !== "off" && !reduced ? <div className="warmup-beam" /> : null}
       </div>
-      <div className="warmup-copy" aria-hidden="true">
+      <div className="warmup-identity" aria-hidden="true">
         <p className="warmup-kicker">{room ? `Now starting · ${room}` : "Now starting"}</p>
         {title ? <h1 className="warmup-title">{title}</h1> : null}
         {meta ? <p className="warmup-meta">{meta}</p> : null}
+      </div>
+      <div className="warmup-joke-band" aria-hidden="true">
         {joke ? (
           <p className="warmup-line" data-testid="warmup-line">
             {joke}
           </p>
         ) : null}
         {humor === "off" ? <p className="warmup-spinner" /> : null}
-        {!choices ? <p className="warmup-cancel">Press Back to cancel</p> : null}
       </div>
       <p className="warmup-status" role="status" aria-live="polite" data-testid="warmup-status">
         {status}
