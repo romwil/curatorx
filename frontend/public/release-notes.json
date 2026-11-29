@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-29T18:52:54Z",
+  "generated_at": "2026-11-29T18:53:17Z",
   "releases": [
     {
       "version": "1.46.5",
@@ -37,6 +37,7 @@
             "Backend: `tests/test_engine_routes.py`, `tests/test_warmup_lines.py`.",
             "Frontend: `frontend/src/lib/warmupScreen.test.mjs`.",
             "`./scripts/patch-release.sh 1.46.5` lockstep + `frontend/public/release-notes.json`.",
+            "`docs/api/fixtures/get-api-health.json` records 1.46.5.",
             "CI on the release pull request.",
             "Hub image `romwil/projectionist:1.46.5`; Path B QA on `:8792` before Automat prod `rollout.sh`."
           ]

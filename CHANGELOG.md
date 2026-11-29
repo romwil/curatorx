@@ -31,6 +31,7 @@ Engine play resumes quietly when you already had a place in the title, and the w
 - Backend: `tests/test_engine_routes.py`, `tests/test_warmup_lines.py`.
 - Frontend: `frontend/src/lib/warmupScreen.test.mjs`.
 - `./scripts/patch-release.sh 1.46.5` lockstep + `frontend/public/release-notes.json`.
+- `docs/api/fixtures/get-api-health.json` records 1.46.5.
 - CI on the release pull request.
 - Hub image `romwil/projectionist:1.46.5`; Path B QA on `:8792` before Automat prod `rollout.sh`.
 
