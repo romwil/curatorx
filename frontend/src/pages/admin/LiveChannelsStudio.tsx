@@ -455,9 +455,8 @@ export default function LiveChannelsStudio({
           <p className="eyebrow">Live</p>
           <h2>Put your library on the air</h2>
           <p className="live-studio-lede">
-            Turn your shows and movies into always-on channels. They appear in Projectionist Live and in
-            Plex Live TV, right beside any antenna channels you already have. You pick what’s on;
-            Projectionist runs the lineup.
+            Turn your shows and movies into always-on channels for Projectionist Live. You pick what’s on;
+            Projectionist runs the lineup. If you already use Plex Live TV with your own tuner, that stays yours.
           </p>
           <ul className="live-studio-promises">
             <li>Channels built from a show, a collection, or a mood</li>

@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 
+## [1.47.0] — 2026-11-29
+
+The Live Guide behaves like a cable box again: focus previews, Watch tunes, and the same picture stays when you open Guide from Watch. Admin Live drops Tunarr install jargon. Owners can hand a defined channel to the curator for LLM fill. PRD-007’s schedule freeze is lifted; Tunarr/HDHomeRun orchestration stays parked.
+
+### Highlights
+
+- **Selecting is not tuning.** Focus updates the preview and Share; Watch, Enter, a second tap, or double-click starts the channel.
+- **Guide from Watch keeps the same picture.** The player shrinks into the preview slot — no second stream, Esc returns to fullscreen.
+- **Share is a QR and a clean link.** Icon-only Share builds a local QR for `/live/watch?channel=…` with no session token.
+- **Curator fill per channel.** Turn on LLM fill for a defined station and Chat opens with that channel’s details so intent continues from Admin.
+
+### Added
+
+- Dual-axis Guide scroll with sticky chrome; 6h horizon extending +3h to 12h; `◂ ends` for in-progress cells; Jump to now / Home.
+- `LiveGuidePreview` (150 ms settle) and compact `LiveProgramSheet`; EXP-008 hairline fillers and empty/Youth sentences.
+- Per-channel `llm_fill` / `llm_fill_intent` on craft + publish; Chat seed handoff and coverage-thin Admin nudge.
+- Playwright coverage for select-vs-tune; Help section **Using the Live Guide**.
+
+### Changed
+
+- Admin Live copy and glossary use native Projectionist Live vocabulary (no Tunarr install journey as the path).
+- Craft honesty: genre ∩ decade when LLM fill is off; theme line in the preview.
+- Warm-up / OSD reuse focused program metadata from the Guide preview.
+- PRODUCT / EXPERIENCE / roadmap: PRD-007 freeze lifted; EXP-008 absorbed into the Live Guide redesign.
+
+### Verification
+
+- Frontend: `npm run test:unit` (liveGuide*, liveLlmFill, liveChannelsOwnerCopy, glossary, accentInk).
+- Backend: `tests/test_live_llm_fill.py`.
+- `./scripts/patch-release.sh 1.47.0` lockstep + `frontend/public/release-notes.json`.
+- CI on the release pull request.
+- Hub image `romwil/projectionist:1.47.0`; Path B QA on `:8792` before Automat prod `rollout.sh`.
+
 ## [1.46.5] — 2026-11-29
 
 Engine play resumes quietly when you already had a place in the title, and the warm-up screen looks more like a theater booth than a status panel. This Hub image follows 1.46.4.

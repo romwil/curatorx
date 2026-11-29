@@ -18,6 +18,10 @@ import {
 } from "../lib/liveChannels.js";
 import { liveUserEmptyCopy } from "../lib/liveChannelsCopy.js";
 import {
+  GUIDE_HORIZON_CAP_HOURS,
+  GUIDE_HORIZON_INITIAL_HOURS,
+} from "../lib/liveGuideUx.js";
+import {
   LIVE_GUIDE_WAIT_MS,
   guideStallError,
   readLiveGuideCache,
@@ -27,12 +31,6 @@ import {
 import { saveLiveStickyOsd } from "../lib/liveTuneLink.js";
 import { plexLiveTvUrl } from "../lib/titleLinks.js";
 
-/**
- * In-app `/live` uses the shared AppShell top bar (hamburger, logo, Search,
- * Chat, Explore, and the other role-gated peers). Guide and Watch stay on
- * the Live row. The pop-out TV window keeps its own compact chrome.
- * @param {import("react").ReactNode} children
- */
 type LivePlatformFrameProps = {
   children?: React.ReactNode;
 };
@@ -45,21 +43,17 @@ function LivePlatformFrame({ children }: LivePlatformFrameProps) {
   );
 }
 
-/**
- * Gasp-worthy Live Channels surface: Guide ↔ Watch, auth’d HLS, pop-out TV.
- * @param {{ popout?: boolean }} props
- */
-/** Props for LivePage. `any` = API/handler bags until Wave 4 client generics. */
 type LivePageProps = {
   popout?: any;
 };
 
+/**
+ * Live Channels: Guide ↔ Watch. Selecting is not tuning.
+ * Guide-from-Watch keeps the same LivePlayer mounted (CSS shrink into preview) —
+ * never move the `<video>` node, never start a second HLS session.
+ */
 export default function LivePage({ popout = false }: LivePageProps) {
   const navigate = useNavigate();
-  // Best-effort, synchronous role read from the shared auth cache — never an
-  // extra fetch here (the guide must paint without waiting on auth). Owner
-  // copy only differs once that cache is warm; the universal phrasing is the
-  // safe default before then.
   const isOwner = Boolean(peekAuthSnapshot()?.isOwner);
   const [searchParams, setSearchParams] = useSearchParams();
   const channelParam = String(searchParams.get("channel") || "").trim();
@@ -72,12 +66,14 @@ export default function LivePage({ popout = false }: LivePageProps) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(() => !readLiveGuideCache()?.ready);
   const [gaveUp, setGaveUp] = useState(false);
+  const [horizonHours, setHorizonHours] = useState(GUIDE_HORIZON_INITIAL_HOURS);
   const guideRef = useRef(guide);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     guideRef.current = guide;
   }, [guide]);
   const [selectedProgram, setSelectedProgram] = useState<any | null>(null);
+  const [focusedProgram, setFocusedProgram] = useState<any | null>(null);
   const [mode, setMode] = useState(() => {
     if (popout) return "watch";
     if (modeParam === "guide") return "guide";
@@ -85,64 +81,63 @@ export default function LivePage({ popout = false }: LivePageProps) {
     return "guide";
   });
   const [activeChannelId, setActiveChannelId] = useState(channelParam);
+  const [sessionChannelId, setSessionChannelId] = useState(
+    () => (modeParam === "watch" || channelParam ? channelParam : ""),
+  );
   const [plexUrl, setPlexUrl] = useState(plexLiveTvUrl());
 
-  const loadGuide = useCallback(async ({ silent = false } = {}) => {
-    if (!silent && !guideRef.current?.ready) setLoading(true);
-    try {
-      // The guide is server-precached (SWR). Do not wait on /api/features or
-      // /api/auth/me — those can sit on SQLite's 30s busy timeout, and the
-      // warming poll never starts until this request returns.
-      const snapshot = await getLiveChannelsGuide({
-        hours: 6,
-        timeoutMs: LIVE_GUIDE_WAIT_MS,
-      });
-      const enabled = Boolean(snapshot?.enabled);
-      setFeatureOn(enabled);
-      // Ready when Live is on and we are not stuck on an empty-lineup reason
-      // (legacy tunarr_url_missing still appears in old cached snapshots).
-      const emptyLineup =
-        snapshot?.reason === "lineup_missing" ||
-        snapshot?.reason === "tunarr_url_missing" ||
-        snapshot?.reason === "no_lineup";
-      setFeatureReady(enabled && !emptyLineup);
-      if (!enabled) {
-        setGuide(null);
-        setError("");
+  const loadGuide = useCallback(
+    async ({ silent = false, hours = horizonHours }: { silent?: boolean; hours?: number } = {}) => {
+      if (!silent && !guideRef.current?.ready) setLoading(true);
+      try {
+        const snapshot = await getLiveChannelsGuide({
+          hours: Math.min(GUIDE_HORIZON_CAP_HOURS, Math.max(GUIDE_HORIZON_INITIAL_HOURS, hours)),
+          timeoutMs: LIVE_GUIDE_WAIT_MS,
+        });
+        const enabled = Boolean(snapshot?.enabled);
+        setFeatureOn(enabled);
+        const emptyLineup =
+          snapshot?.reason === "lineup_missing" ||
+          snapshot?.reason === "tunarr_url_missing" ||
+          snapshot?.reason === "no_lineup";
+        setFeatureReady(enabled && !emptyLineup);
+        if (!enabled) {
+          setGuide(null);
+          setError("");
+          setLoading(false);
+          return;
+        }
+        const model = appendWeatherChannel(normalizeGuide(snapshot));
+        if (model?.ready) {
+          writeLiveGuideCache(model);
+          setGuide(model);
+          setError("");
+          setActiveChannelId((current) => current || model?.channels?.[0]?.id || "");
+        } else if (guideRef.current?.ready) {
+          setGuide((current: any) => (current?.ready ? { ...current, stale: true } : current));
+        } else {
+          setGuide(model);
+        }
+        if (!silent) {
+          getPlexMachineId()
+            .catch(() => "")
+            .then((machineId) => setPlexUrl(plexLiveTvUrl(machineId)));
+        }
+      } catch (err: any) {
+        if (!guideRef.current?.ready) {
+          setError((err as { message?: string }).message || "Could not load the live guide.");
+        }
+      } finally {
         setLoading(false);
-        return;
       }
-      const model = appendWeatherChannel(normalizeGuide(snapshot));
-      if (model?.ready) {
-        writeLiveGuideCache(model);
-        setGuide(model);
-        setError("");
-        setActiveChannelId((current) => current || model?.channels?.[0]?.id || "");
-      } else if (guideRef.current?.ready) {
-        setGuide((current: any) => (current?.ready ? { ...current, stale: true } : current));
-      } else {
-        setGuide(model);
-      }
-      if (!silent) {
-        getPlexMachineId()
-          .catch(() => "")
-          .then((machineId) => setPlexUrl(plexLiveTvUrl(machineId)));
-      }
-    } catch (err: any) {
-      if (!guideRef.current?.ready) {
-        setError((err as { message?: string }).message || "Could not load the live guide.");
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    [horizonHours],
+  );
 
   useEffect(() => {
-    loadGuide();
-  }, [loadGuide]);
+    loadGuide({ hours: horizonHours });
+  }, [loadGuide, horizonHours]);
 
-  // Hard stop. The old poll only ran after a warming payload, so a hung
-  // features/auth/guide call left "Filling in the guide…" up forever.
   useEffect(() => {
     if (guide?.ready) {
       if (settleTimerRef.current) {
@@ -163,7 +158,6 @@ export default function LivePage({ popout = false }: LivePageProps) {
 
   useEffect(() => {
     if (!gaveUp || guide?.ready) return;
-    // A finished "not on the air" response is not a hung guide.
     if (!loading && !guide?.warming) return;
     setLoading(false);
     setGuide((current: any) =>
@@ -192,7 +186,10 @@ export default function LivePage({ popout = false }: LivePageProps) {
     if (channelParam && channelParam !== activeChannelId) {
       setActiveChannelId(channelParam);
       setSelectedProgram(null);
-      if (!popout && modeParam !== "guide") setMode("watch");
+      if (!popout && modeParam !== "guide") {
+        setMode("watch");
+        setSessionChannelId(channelParam);
+      }
     }
   }, [channelParam, activeChannelId, popout, modeParam]);
 
@@ -201,13 +198,26 @@ export default function LivePage({ popout = false }: LivePageProps) {
     () => channels.find((c: any) => c.id === activeChannelId) || channels[0] || null,
     [channels, activeChannelId],
   );
+  const sessionChannel = useMemo(
+    () => channels.find((c: any) => c.id === sessionChannelId) || null,
+    [channels, sessionChannelId],
+  );
 
-  function handleTune(channelId: any, program = null) {
+  function handleTune(channelId: any, program: any = null) {
     const id = String(channelId || "").trim();
     if (!id) return;
-    // LivePlayer warms the native lineup stream before loadSource — do not race tune here.
+    const withMeta =
+      program && typeof program === "object"
+        ? {
+            ...program,
+            year: program.year ?? program.Year ?? null,
+            channel_name: activeChannel?.name,
+            channel_number: activeChannel?.number,
+          }
+        : null;
     setActiveChannelId(id);
-    setSelectedProgram(program && typeof program === "object" ? program : null);
+    setSessionChannelId(id);
+    setSelectedProgram(withMeta);
     setMode("watch");
     setSearchParams(
       (prev) => {
@@ -221,7 +231,6 @@ export default function LivePage({ popout = false }: LivePageProps) {
   }
 
   function handleChannelChange(channelId: any) {
-    // Ch+/Ch− clears guide-cell selection so OSD follows wall-clock again.
     handleTune(channelId, null);
   }
 
@@ -236,6 +245,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
       channelId: activeChannel.id,
       channelName: String(activeChannel.name || "Live"),
       nowTitle,
+      year: selectedProgram?.year ?? activeChannel?.now?.year ?? null,
     });
     window.dispatchEvent(new Event("projectionist:live-sticky"));
   }, [activeChannel, mode, selectedProgram]);
@@ -245,11 +255,10 @@ export default function LivePage({ popout = false }: LivePageProps) {
     const { popoutHref } = popoutHandoff(channelId);
     const features =
       "popup=yes,width=960,height=540,menubar=no,toolbar=no,location=no,status=no";
-    // Must open synchronously inside the click gesture (popup blockers).
     const popup = window.open(popoutHref, "projectionist-live-tv", features);
     if (!popup) return;
-    // Hand off: unload opener LivePlayer so only the pop-out holds the Live session.
     setMode("guide");
+    setSessionChannelId("");
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -262,7 +271,10 @@ export default function LivePage({ popout = false }: LivePageProps) {
     );
   }
 
-  function goGuideMode() {
+  function goGuideMode({ fromWatch = false }: { fromWatch?: boolean } = {}) {
+    if (fromWatch && (sessionChannelId || mode === "watch")) {
+      setSessionChannelId(activeChannelId || sessionChannelId);
+    }
     setMode("guide");
     setSearchParams(
       (prev) => {
@@ -274,6 +286,43 @@ export default function LivePage({ popout = false }: LivePageProps) {
     );
   }
 
+  function goFullscreenWatch() {
+    const id = sessionChannelId || activeChannelId;
+    if (!id) return;
+    setMode("watch");
+    setActiveChannelId(id);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("channel", id);
+        next.set("mode", "watch");
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  const guideFromWatch = mode === "guide" && Boolean(sessionChannelId) && !popout;
+
+  useEffect(() => {
+    if (popout) return undefined;
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (event.key === "g" || event.key === "G") {
+        if (mode === "watch") {
+          event.preventDefault();
+          goGuideMode({ fromWatch: true });
+        }
+      } else if (event.key === "Escape" && guideFromWatch) {
+        event.preventDefault();
+        goFullscreenWatch();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const stallMessage = guideStallError({ guide, gaveUp, error });
   const guidePending = shouldShowGuideSkeleton({
     guide,
@@ -281,10 +330,6 @@ export default function LivePage({ popout = false }: LivePageProps) {
     loading,
     gaveUp,
   });
-  // UX-017/UX-045: when Live is off, show the off card unconditionally — a
-  // stale cached guide or a leftover guide-stall message must never keep the
-  // full chrome (including the tune-share "hand off to a phone" button) up
-  // over what is really just "Live is off".
   const empty =
     !featureOn || (!guidePending && !stallMessage && !guide?.ready)
       ? liveUserEmptyCopy({
@@ -315,11 +360,19 @@ export default function LivePage({ popout = false }: LivePageProps) {
     );
   }
 
+  const playerChannel = mode === "watch" ? activeChannel : sessionChannel || activeChannel;
+  const showPlayer = Boolean(
+    (mode === "watch" || guideFromWatch) && playerChannel && !weatherMode,
+  );
+
   return withPlatformNav(
     <div
-      className={`live-page${popout ? " live-page--popout" : ""}${mode === "watch" ? " live-page--watch" : " live-page--guide"}`}
+      className={`live-page${popout ? " live-page--popout" : ""}${
+        mode === "watch" ? " live-page--watch" : " live-page--guide"
+      }${guideFromWatch ? " live-page--guide-watching" : ""}`}
       data-testid={popout ? "live-watch-page" : "live-page"}
       data-mode={mode}
+      data-guide-watching={guideFromWatch ? "true" : undefined}
     >
       <header className="live-chrome" data-testid="live-chrome">
         <div className="live-chrome-brand">
@@ -341,7 +394,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
                 type="button"
                 className={mode === "guide" ? "is-active" : ""}
                 data-testid="live-mode-guide"
-                onClick={() => goGuideMode()}
+                onClick={() => goGuideMode({ fromWatch: mode === "watch" })}
               >
                 Guide
               </button>
@@ -349,7 +402,10 @@ export default function LivePage({ popout = false }: LivePageProps) {
                 type="button"
                 className={mode === "watch" ? "is-active" : ""}
                 data-testid="live-mode-watch"
-                onClick={() => activeChannel && handleTune(activeChannel.id)}
+                onClick={() => {
+                  if (guideFromWatch) goFullscreenWatch();
+                  else if (activeChannel) handleTune(activeChannel.id, focusedProgram);
+                }}
               >
                 Watch
               </button>
@@ -360,7 +416,6 @@ export default function LivePage({ popout = false }: LivePageProps) {
               className="ghost live-chrome-link"
               data-testid="live-open-guide"
               onClick={(event) => {
-                // Prefer focusing an existing /live tab when possible.
                 if (window.opener && !window.opener.closed) {
                   event.preventDefault();
                   window.opener.focus();
@@ -381,6 +436,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
               <LiveTuneShare
                 channelId={activeChannel?.id || activeChannelId}
                 channelName={activeChannel?.name || ""}
+                iconOnly
               />
             ) : null}
             {!popout ? (
@@ -406,9 +462,9 @@ export default function LivePage({ popout = false }: LivePageProps) {
               target="_blank"
               rel="noreferrer"
               data-testid="live-plex-secondary"
-              aria-label="Also in Plex Live TV — same stations, living-room apps"
+              aria-label="Also in Plex Live TV"
               data-tooltip="Plex Live TV"
-              title="Also in Plex Live TV — same stations, living-room apps"
+              title="Same stations may appear in Plex Live TV when you set that up yourself."
             >
               <span className="material-symbols-outlined" aria-hidden="true">
                 live_tv
@@ -443,24 +499,52 @@ export default function LivePage({ popout = false }: LivePageProps) {
               return next;
             });
             setMode("guide");
+            setSessionChannelId("");
           }}
         />
-      ) : mode === "guide" && !popout ? (
-        <LiveGuide
-          guide={guide}
-          selectedChannelId={activeChannel?.id || ""}
-          selectedProgramKey={selectedProgramKey}
-          onSelectChannel={setActiveChannelId}
-          onTune={(id, program) => handleTune(id, (program as any))}
-        />
       ) : (
-        <LivePlayer
-          channel={activeChannel}
-          channels={channels}
-          selectedProgram={selectedProgram}
-          onChannelChange={handleChannelChange}
-          compact={popout}
-        />
+        <>
+          {showPlayer ? (
+            <div
+              className={`live-player-slot${
+                guideFromWatch ? " live-player-slot--preview" : " live-player-slot--stage"
+              }`}
+              data-testid="live-player-slot"
+              data-preview={guideFromWatch ? "true" : undefined}
+            >
+              {guideFromWatch ? (
+                <span className="live-guide-preview-watching-badge" data-testid="live-watching-badge">
+                  WATCHING
+                </span>
+              ) : null}
+              <LivePlayer
+                channel={playerChannel}
+                channels={channels}
+                selectedProgram={selectedProgram}
+                onChannelChange={handleChannelChange}
+                compact={popout || guideFromWatch}
+                className={guideFromWatch ? "live-player--guide-preview" : ""}
+                muted={guideFromWatch}
+              />
+            </div>
+          ) : null}
+
+          {mode === "guide" && !popout ? (
+            <LiveGuide
+              guide={guide}
+              selectedChannelId={activeChannel?.id || ""}
+              selectedProgramKey={selectedProgramKey}
+              horizonHours={horizonHours}
+              onExtendHorizon={(hours) => setHorizonHours(hours)}
+              onSelectChannel={setActiveChannelId}
+              onFocusProgram={(_id, program) => setFocusedProgram(program)}
+              onTune={(id, program) => handleTune(id, program as any)}
+              watching={guideFromWatch}
+              watchingChannelId={sessionChannelId}
+              onBackFullscreen={goFullscreenWatch}
+            />
+          ) : null}
+        </>
       )}
     </div>,
   );

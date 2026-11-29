@@ -229,7 +229,7 @@ Plex sync → SQLite upsert → TMDB enrichment (sync + idle trickle) → layere
 
 ### Playback engine (*planned*)
 
-Today library Play and Live watch use Plex HLS rewritten onto `/api/library/playback/{session}`. The planned household engine remuxes or transcodes from mapped library files into session-scoped fMP4 HLS, with captions and device profiles — see [PLAYBACK_ENGINE.md](PLAYBACK_ENGINE.md). Live’s PRD-007 freeze still holds: ENG-009 replaces the *stream* under existing stations only. New ENG / SES / TML / TRK routes belong in their own router modules (ARCH-005), not more weight on `app.py`.
+Today library Play and Live watch use Plex HLS rewritten onto `/api/library/playback/{session}`. The planned household engine remuxes or transcodes from mapped library files into session-scoped fMP4 HLS, with captions and device profiles — see [PLAYBACK_ENGINE.md](PLAYBACK_ENGINE.md). Live’s PRD-007 freeze is lifted for schedule/lineup sources; ENG-009 may still replace the *stream* under existing stations. Tunarr/HDHomeRun orchestration stays parked. New ENG / SES / TML / TRK routes belong in their own router modules (ARCH-005), not more weight on `app.py`.
 
 ### Connectors
 

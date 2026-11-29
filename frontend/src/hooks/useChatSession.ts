@@ -105,6 +105,7 @@ import {
   stripRateFlowParam,
 } from "../lib/backNav.js";
 import { mergeRailSeedCards, takeRailSeed } from "../lib/railChatSeed.js";
+import { liveLlmFillPrompt, takeLiveLlmFillSeed } from "../lib/liveLlmFill.js";
 import {
   ADD_FEEDBACK_DISMISS_MS,
   THREAD_DELETE_UNDO_MS,
@@ -264,6 +265,7 @@ export default function useChatSession({
   const recommendLikeStartedRef = useRef(false);
   const chatFromRailStartedRef = useRef(false);
   const chatFromRailSeedRef = useRef<JsParam>(null);
+  const liveLlmFillStartedRef = useRef(false);
   const savedLibraryStartedRef = useRef(false);
   const [slashPaletteIndex, setSlashPaletteIndex] = useState(0);
   const [savedShelf, setSavedShelf] = useState<JsParam[]>([]);
@@ -1003,6 +1005,25 @@ export default function useChatSession({
       stashed?.items?.length ? stashed.items : packedItems.length ? packedItems : null;
     setSearchParams(stripChatFromRailParam(searchParams), { replace: true });
     sendMessage(prompt);
+  }, [authReady, threadsReady, loading, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (!authReady || !threadsReady || loading || liveLlmFillStartedRef.current) return;
+    if (String(searchParams.get("live_fill") || "") !== "1") {
+      liveLlmFillStartedRef.current = false;
+      return;
+    }
+    const seed = takeLiveLlmFillSeed();
+    if (!seed) {
+      liveLlmFillStartedRef.current = false;
+      return;
+    }
+    liveLlmFillStartedRef.current = true;
+    const next = new URLSearchParams(searchParams);
+    next.delete("live_fill");
+    next.delete("channel");
+    setSearchParams(next, { replace: true });
+    sendMessage(liveLlmFillPrompt(seed));
   }, [authReady, threadsReady, loading, searchParams, setSearchParams]);
 
   useEffect(() => {

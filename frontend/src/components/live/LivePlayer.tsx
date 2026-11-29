@@ -71,6 +71,8 @@ type LivePlayerProps = {
   compact?: boolean;
   autoFullscreen?: boolean;
   className?: string;
+  /** Guide-from-Watch preview: mute without remounting the video. */
+  muted?: boolean;
 };
 
 export default function LivePlayer({
@@ -81,6 +83,7 @@ export default function LivePlayer({
   compact = false,
   autoFullscreen = false,
   className = "",
+  muted = false,
 }: LivePlayerProps) {
   const videoRef = useRef<any>(null);
   const nextHoverLeaveTimer = useRef<any>(null);
@@ -972,6 +975,12 @@ export default function LivePlayer({
           </p>
           <h2 className="live-osd-title" data-testid="live-osd-title">
             {osd?.title || (status === "loading" ? "Tuning…" : "Nothing scheduled")}
+            {osd?.year ? (
+              <span className="live-osd-year" data-testid="live-osd-year">
+                {" "}
+                ({osd.year})
+              </span>
+            ) : null}
           </h2>
           {osd?.poolNotice ? (
             <p className="live-osd-pool-notice" data-testid="live-osd-pool-notice">
@@ -1117,6 +1126,7 @@ export default function LivePlayer({
       videoTestId="live-player-video"
       osdTestId="live-osd"
       autoFullscreen={autoFullscreen}
+      muted={muted}
       loading={!preroll && status === "loading"}
       loadingCopy="Tuning…"
       error={error}

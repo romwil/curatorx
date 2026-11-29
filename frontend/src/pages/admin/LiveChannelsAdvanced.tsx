@@ -9,17 +9,25 @@ import {
   patchLiveChannelsStationSettings,
   postLiveChannelsPreflight,
 } from "../../api/client";
+import { useNavigate } from "react-router-dom";
 import { buildCraftFiltersPayload } from "../../lib/liveChannelsCraft.js";
 import QueuePadControl from "../../components/live/QueuePadControl";
 import { queuePadPayload } from "../../lib/liveQueuePad.js";
 import { liveSetupStepNumbers } from "../../lib/liveChannelsCopy.js";
 import { isLiveMutatingDisabled } from "../../lib/liveChannelsJob.js";
+import {
+  buildLiveLlmFillSeed,
+  channelIsDefinedForLlmFill,
+  liveLlmFillChatHref,
+  llmFillCoverageNudge,
+  stashLiveLlmFillSeed,
+} from "../../lib/liveLlmFill.js";
 import { useConfirmModal } from "../../hooks/useConfirmModal";
 import { LiveReadyBadge, LiveStatusCheck } from "./LiveChannelsParts";
 
 /**
- * Behind-the-scenes panels for Live: broadcast connection, ready check, breaks,
- * Plex hookup, logs (panel="setup") and per-channel craft settings (panel="station").
+ * Behind-the-scenes panels for Live: ready check, between-show breaks,
+ * household Plex note, and per-channel craft settings (panel="station").
  * The owner-facing flow lives in LiveChannelsStudio; this stays reachable but tucked away.
  */
 
@@ -92,14 +100,16 @@ export default function LiveChannelsAdvanced({
   renderContinuityProgress,
   startBroadcastEngine,
   runContinuityJob,
-  tunarrLogsOpen,
-  setTunarrLogsOpen,
-  tunarrLogs,
-  tunarrLogsBusy,
-  refreshTunarrLogs,
 }: LiveChannelsAdvancedProps) {
+  void startBroadcastEngine;
+  const navigate = useNavigate();
   const { confirm, modal } = useConfirmModal();
   const liveLaunched = true;
+  const householdLlmOn = Boolean(
+    settings?.features?.llm_enabled ??
+      settings?.llm?.enabled ??
+      settings?.services?.llm?.configured,
+  );
   const effectiveLiveTab = "setup";
   const setupSteps = liveSetupStepNumbers({
     dockerOrchestration: false,
@@ -178,8 +188,7 @@ export default function LiveChannelsAdvanced({
                         }}
                       />
                       <span>
-                        I have an active Plex Pass (needed for Live TV / DVR). Projectionist can't check this
-                        for you.
+                        I have an active Plex Pass (library streaming). Projectionist can’t check this for you.
                       </span>
                     </label>
                     {livePreflight?.checks?.length ? (
@@ -336,7 +345,7 @@ export default function LiveChannelsAdvanced({
                             .then(() =>
                               setActionFeedback?.("live-channels",
                                 "success",
-                                "Filler path saved. Restart the broadcast engine if it is already running so the broadcast picks up the new mount, then Rescan filler.",
+                                "Filler path saved. Rescan filler so Live picks up the new folder.",
                               { block: "filler" },
                               ),
                             )
@@ -497,16 +506,11 @@ export default function LiveChannelsAdvanced({
                           </p>
                         ) : null}
                         <h3>Plex Live TV</h3>
-                        <LiveReadyBadge
-                          ready={mappingOk}
-                          label="Attached"
-                          testId="live-channels-attach-ready"
-                        />
                       </div>
                     </div>
                     <p className="wizard-note" data-testid="live-channels-plex-writes">
-                      In-app Live plays from Projectionist&apos;s lineup through library Play.
-                      Plex Live TV has no Projectionist tuner, so there is nothing to paste or install.
+                      Household Live plays in Projectionist. If you already use Plex Live TV with your
+                      own tuner, that stays yours — Projectionist does not manage or attach it.
                     </p>
                   </div>
 
@@ -610,6 +614,102 @@ export default function LiveChannelsAdvanced({
                           ? ` · ${stationCraftDraft.collection_title}`
                           : ""}
                       </p>
+                      <label className="checkbox-row" data-testid={`live-channels-station-llm-fill-${settingsStationId}`}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(stationCraftDraft.llm_fill)}
+                          disabled={!householdLlmOn || !channelIsDefinedForLlmFill({
+                            id: settingsStationId,
+                            name: stationCraftDraft.name || settingsStation?.name,
+                          })}
+                          onChange={async (event) => {
+                            const on = event.target.checked;
+                            setStationCraftDraft?.((prev: any) => ({
+                              ...prev,
+                              llm_fill: on,
+                            }));
+                            if (!on || !settingsStationId) return;
+                            const seed = buildLiveLlmFillSeed({
+                              id: settingsStationId,
+                              name: stationCraftDraft.name || settingsStation?.name,
+                              number: settingsStation?.number,
+                              motif: stationCraftDraft.motif,
+                              craft_filters: buildCraftFiltersPayload(stationCraftDraft),
+                              programming_mode: stationCraftDraft.programming_mode,
+                              media_scope: stationCraftDraft.media_scope,
+                              source: stationCraftDraft.source,
+                              programs: settingsStation?.programs,
+                              now: settingsStation?.now,
+                              next: settingsStation?.next,
+                              llm_fill_intent: stationCraftDraft.llm_fill_intent,
+                            });
+                            stashLiveLlmFillSeed(seed);
+                            try {
+                              await patchLiveChannelsStationSettings(settingsStationId, {
+                                llm_fill: true,
+                                confirm: true,
+                              });
+                            } catch {
+                              // Still open Chat — owner can retry save.
+                            }
+                            navigate(liveLlmFillChatHref(settingsStationId));
+                          }}
+                        />
+                        <span>
+                          Curator LLM fill
+                          {!householdLlmOn
+                            ? " — turn on a household LLM first"
+                            : " — opens Chat with this channel’s craft as context"}
+                        </span>
+                      </label>
+                      {stationCraftDraft.llm_fill ? (
+                        <>
+                          <button
+                            type="button"
+                            className="ghost"
+                            data-testid={`live-channels-station-llm-reopen-${settingsStationId}`}
+                            onClick={() => {
+                              if (!settingsStationId) return;
+                              const seed = buildLiveLlmFillSeed({
+                                id: settingsStationId,
+                                name: stationCraftDraft.name || settingsStation?.name,
+                                number: settingsStation?.number,
+                                motif: stationCraftDraft.motif,
+                                craft_filters: buildCraftFiltersPayload(stationCraftDraft),
+                                programming_mode: stationCraftDraft.programming_mode,
+                                media_scope: stationCraftDraft.media_scope,
+                                source: stationCraftDraft.source,
+                                programs: settingsStation?.programs,
+                                now: settingsStation?.now,
+                                next: settingsStation?.next,
+                                llm_fill_intent: stationCraftDraft.llm_fill_intent,
+                              });
+                              stashLiveLlmFillSeed(seed);
+                              navigate(liveLlmFillChatHref(settingsStationId));
+                            }}
+                          >
+                            Set intent with curator
+                          </button>
+                          {llmFillCoverageNudge({
+                            llm_fill: true,
+                            llm_fill_intent: stationCraftDraft.llm_fill_intent,
+                            programs: settingsStation?.programs,
+                            now: settingsStation?.now,
+                          }) ? (
+                            <p
+                              className="muted"
+                              data-testid={`live-channels-station-llm-coverage-${settingsStationId}`}
+                            >
+                              {llmFillCoverageNudge({
+                                llm_fill: true,
+                                llm_fill_intent: stationCraftDraft.llm_fill_intent,
+                                programs: settingsStation?.programs,
+                                now: settingsStation?.now,
+                              })}
+                            </p>
+                          ) : null}
+                        </>
+                      ) : null}
                       {stationCraftDraft.source === "motif" ||
                       stationCraftDraft.motif ||
                       (liveCraftOptions?.motifs || []).length ? (
@@ -815,6 +915,8 @@ export default function LiveChannelsAdvanced({
                                 cluster_tag: stationCraftDraft.cluster_tag || "",
                                 craft_filters: buildCraftFiltersPayload(stationCraftDraft),
                                 queue_pad: queuePadPayload(stationCraftDraft),
+                                llm_fill: Boolean(stationCraftDraft.llm_fill),
+                                llm_fill_intent: stationCraftDraft.llm_fill_intent || "",
                               });
                               setActionFeedback?.(
                                 "live-channels",

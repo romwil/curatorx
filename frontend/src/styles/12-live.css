@@ -708,6 +708,8 @@
   grid-template-columns: minmax(8.5rem, 11rem) max-content;
   align-content: start;
   overflow: auto;
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
 }
 
 .live-guide-rail {
@@ -2035,4 +2037,372 @@ html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live
 
 html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live-osd-logo {
   background: var(--surface-2);
+}
+
+/* —— Live Guide overhaul (R1/R2) —— */
+.live-guide {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.live-guide-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.35rem 0.75rem;
+}
+
+.live-guide-jump {
+  font-size: var(--text-sm);
+}
+
+.live-guide-station.is-focused-row .live-guide-station-num {
+  color: var(--accent-ink);
+}
+
+.live-guide-cell.is-focused {
+  outline: 2px solid color-mix(in srgb, var(--accent) 90%, #f5c06a);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-raised));
+}
+
+.live-guide-cell-info {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.35rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 85%, #111);
+  color: #111;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.live-guide-cell.is-hairline {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.live-guide-cell-hairline {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 2.4rem;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--text) 28%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--text) 28%, transparent);
+}
+
+.live-guide-row-empty {
+  margin: 0;
+  padding: 0.85rem 0.75rem;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* Preview header */
+.live-guide-preview {
+  display: grid;
+  grid-template-columns: minmax(12rem, 38%) 1fr;
+  gap: 1rem;
+  padding: 0.75rem 1rem 0.5rem;
+  border-bottom: 1px solid var(--live-line);
+  min-height: 10rem;
+}
+
+.live-guide-preview--compact {
+  display: block;
+  min-height: 0;
+  padding: 0.5rem 0.75rem;
+}
+
+.live-guide-preview-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.live-guide-preview-thumb {
+  width: 4.5rem;
+  height: 2.55rem;
+  object-fit: cover;
+  border-radius: 4px;
+  flex: none;
+  background: var(--surface-raised);
+}
+
+.live-guide-preview-thumb--empty {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.live-guide-preview-thumb--video {
+  position: relative;
+  overflow: hidden;
+}
+
+.live-guide-preview-strip-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.live-guide-preview-strip-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-guide-preview-strip-meta {
+  margin: 0.15rem 0 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.live-guide-preview-art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.live-guide-preview-art img,
+.live-guide-preview-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.live-guide-preview-art-empty {
+  width: 100%;
+  height: 100%;
+}
+
+.live-guide-preview-channel-chip,
+.live-guide-preview-live-badge,
+.live-guide-preview-watching-badge {
+  position: absolute;
+  z-index: 2;
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.45rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, #111 72%, transparent);
+  color: #f4f1ea;
+}
+
+.live-guide-preview-channel-chip {
+  top: 0.45rem;
+  left: 0.45rem;
+}
+
+.live-guide-preview-live-badge,
+.live-guide-preview-watching-badge {
+  top: 0.45rem;
+  right: 0.45rem;
+  text-transform: uppercase;
+}
+
+.live-guide-preview-watching-badge {
+  background: color-mix(in srgb, var(--accent) 85%, #111);
+  color: #111;
+  font-weight: 700;
+}
+
+.live-guide-preview-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.live-guide-preview-eyebrow {
+  margin: 0;
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.live-guide-preview-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.4vw, 1.85rem);
+  line-height: 1.15;
+}
+
+.live-guide-preview-year {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.85em;
+}
+
+.live-guide-preview-episode,
+.live-guide-preview-meta,
+.live-guide-preview-theme {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.live-guide-preview-synopsis {
+  margin: 0.25rem 0 0;
+  font-size: var(--text-sm);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.live-guide-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+/* Guide-from-Watch: same player shell shrunk into preview (never move <video>). */
+.live-page--guide-watching {
+  position: relative;
+}
+
+.live-page--guide-watching .live-player-slot--preview {
+  position: absolute;
+  top: 3.6rem;
+  left: 1rem;
+  width: min(38%, 22rem);
+  aspect-ratio: 16 / 9;
+  z-index: 5;
+  overflow: hidden;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.live-page--guide-watching .live-player-slot--preview .live-guide-preview-watching-badge {
+  pointer-events: none;
+}
+
+.live-page--guide-watching .live-player--guide-preview,
+.live-page--guide-watching .live-player--shell {
+  width: 100%;
+  height: 100%;
+}
+
+.live-page--guide-watching .live-osd,
+.live-page--guide-watching .live-flex-l3 {
+  display: none;
+}
+
+.live-page--guide-watching .live-guide-preview-art {
+  visibility: hidden;
+}
+
+.live-player-slot--stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.live-player-slot--stage .live-player--shell {
+  flex: 1;
+}
+
+/* Program sheet */
+.live-program-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.live-program-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: color-mix(in srgb, #000 45%, transparent);
+  cursor: pointer;
+}
+
+.live-program-sheet {
+  position: relative;
+  z-index: 1;
+  width: min(36rem, 100%);
+  max-height: min(85vh, 40rem);
+  overflow: auto;
+  background: var(--workspace-base);
+  border-radius: 12px 12px 0 0;
+  border: 1px solid var(--live-line);
+  padding: 1rem 1.1rem 1.25rem;
+}
+
+.live-program-sheet-art {
+  width: 100%;
+  max-height: 10rem;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 0.75rem;
+}
+
+.live-program-sheet-channel,
+.live-program-sheet-episode,
+.live-program-sheet-theme {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.live-program-sheet-title {
+  margin: 0.25rem 0;
+  font-family: var(--font-display);
+}
+
+.live-program-sheet-synopsis {
+  margin: 0.5rem 0 0;
+  font-size: var(--text-sm);
+}
+
+.live-program-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  align-items: center;
+}
+
+/* Share QR */
+.live-tune-share-qr {
+  width: 10rem;
+  height: 10rem;
+  margin: 0.5rem 0;
+  background: #fff;
+  padding: 0.35rem;
+  border-radius: 6px;
+}
+
+.live-tune-share-qr svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.live-osd-year {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.85em;
 }

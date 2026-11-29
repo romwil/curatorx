@@ -119,6 +119,8 @@ export type TheaterPlayerProps = {
   holdToDoubleSpeed?: boolean;
   /** Library Play: hide the blurred poster border and use a black letterbox. */
   blackFrame?: boolean;
+  /** External mute (Guide-from-Watch preview). Does not remount the video. */
+  muted?: boolean;
   /** Library Play only: delayed buffering OSD. Live has its own chips. */
   bufferingEnabled?: boolean;
   /** Load the playlist without starting playback. The preroll is still on screen. */
@@ -217,6 +219,7 @@ export default function TheaterPlayer({
   holdToDoubleSpeed = false,
   /** Library Play: hide the blurred poster border and use a black letterbox. */
   blackFrame = false,
+  muted = false,
   /** Library Play only: delayed buffering OSD. Live has its own chips. */
   bufferingEnabled = false,
   deferPlay = false,
@@ -459,6 +462,12 @@ export default function TheaterPlayer({
     const video = videoRef.current;
     if (video?.dataset?.shrunkHoldMute === "1") video.muted = true;
   });
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = Boolean(muted);
+  }, [muted]);
 
   useEffect(() => {
     bumpOsd();
@@ -859,7 +868,7 @@ export default function TheaterPlayer({
         className="live-player-video theater-player-video"
         playsInline
         autoPlay
-        muted={false}
+        muted={muted}
         controls={false}
         hidden={!showVideo}
         data-testid={videoTestId}

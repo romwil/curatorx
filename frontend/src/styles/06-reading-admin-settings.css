@@ -1450,6 +1450,35 @@
   scroll-margin-top: 5rem;
 }
 
+/* Live Guide help: keep input-map tables readable on narrow Help. */
+.help-page .help-article.privacy-prose table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.help-page .help-article.privacy-prose th,
+.help-page .help-article.privacy-prose td {
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--border-subtle, var(--border));
+  text-align: left;
+  vertical-align: top;
+}
+
+.help-page .help-article.privacy-prose h4,
+.help-page .help-article.privacy-prose h3 {
+  line-height: 1.35;
+  max-width: 40rem;
+}
+
+.help-page .help-article.privacy-prose p,
+.help-page .help-article.privacy-prose li {
+  max-width: 65ch;
+}
+
 /* Unobtrusive contextual help affordance (HelpHint). */
 .help-hint {
   color: var(--muted);

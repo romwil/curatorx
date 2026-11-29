@@ -515,6 +515,8 @@ def admin_channel_rows(settings: Any, doc: Mapping[str, Any]) -> List[Dict[str, 
                 "craft_filters": dict(craft.get("craft_filters") or {}),
                 "youth_safe": bool(craft.get("youth_safe")),
                 "queue_pad": dict(craft.get("queue_pad") or {}),
+                "llm_fill": bool(craft.get("llm_fill")),
+                "llm_fill_intent": str(craft.get("llm_fill_intent") or "").strip(),
             }
         )
     rows.sort(

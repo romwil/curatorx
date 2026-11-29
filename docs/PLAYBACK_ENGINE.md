@@ -303,7 +303,7 @@ The fix on main, not in the 1.42.0 image: a client gets a playable engine sessio
 - **Dolby Vision profile 7** (dual-layer UHD rips) cannot be passed through to Apple devices as-is; the plan falls back to HDR10 base layer or transcode, and says which.
 - **OCR is not perfect.** Image-caption OCR can misread italics and stylized fonts. OCR’d tracks are labeled as such in the caption menu.
 - **The engine needs file access.** If Projectionist cannot read the media (no mount, no mapping), the Plex fallback plan remains the path.
-- **Live Channels** keep their scope freeze (PRD-007): the engine replaces the *stream* under existing stations; it adds no channel types.
+- **Live Channels** (PRD-007 freeze lifted for schedule/lineup sources): the engine may replace the *stream* under existing stations; Tunarr/HDHomeRun orchestration stays parked.
 
 ---
 
@@ -338,7 +338,7 @@ curl -s -b 'curatorx_session=YOUR_SESSION' \
   http://your-host:8788/api/playback/sessions
 ```
 
-**Honest limits.** Preparation shares the audio-encode and library-transcode caps. A preroll that is off, or a title that does not take one, starts the film the way it does today. Live's scope freeze (PRD-007) is unchanged: this is on-demand playback, not a new channel type.
+**Honest limits.** Preparation shares the audio-encode and library-transcode caps. A preroll that is off, or a title that does not take one, starts the film the way it does today. This is on-demand playback, not a new Live channel type (PRD-007 schedule/lineup work is separate).
 
 **Privacy.** Preparation time stays on the household session record. Nothing new leaves the house.
 
@@ -363,7 +363,7 @@ curl -s -b 'curatorx_session=YOUR_SESSION' \
 | ENG-014 | Pre-optimized versions. The owner chooses a folder outside every Plex library and a disk budget (200 GiB unless they change it). The job follows the copy ranking: above 1080p first, then watch count. One idle-priority encode runs from 1:00 a.m. to 6:00 a.m. A partial file is not a ready copy. A finished copy plays as direct or remux instead of a live transcode. Admin → Household → Playback shows the queue, used space, and remove | ENG-011 |
 | ENG-015 | Prepare the film while the preroll plays. The film session starts at Play and reports `preparing`, then `ready` when the first segments exist. Back during the preroll stops that work. The server session and the web hand-off are on main (pull request 298, `54649269`). Not in production 1.45.5. See [Prepare the film during the preroll](#prepare-the-film-during-the-preroll) | ENG-003 |
 | ENG-008 | Scrub thumbnails (trickplay image sprites / I-frame playlist) | ENG-003 |
-| ENG-009 | Live Channels on engine sessions (same stations, new stream). Build as the Live facade ARCH-007 asked for; PRD-007 freeze still holds (no new channel types) | ENG-003; ARCH-007 |
+| ENG-009 | Live Channels on engine sessions (same stations, new stream). Build as the Live facade ARCH-007 asked for; PRD-007 freeze is lifted (schedule/lineup sources allowed; Tunarr orchestration stays parked) | ENG-003; ARCH-007 |
 | ENG-010 | Jellyfin media source. Follows ENG-012, ENG-013, ENG-005, and ENG-014, includes the Jellyfin side of the source-transcode tier, and comes before any public community launch | ENG-001 |
 
 ## Open decisions

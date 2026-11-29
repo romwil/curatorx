@@ -89,7 +89,9 @@ def craft_soft_cap_honesty(
         payload["note"] = (
             f"Motif / taste craft samples about {_DEFAULT_FILL_LIMIT}–{_SOFT_FILL_CAP} "
             f"programs (soft cap) — not the full-run {_FULL_RUN_FILL_CAP} used for "
-            f"collection/show stations.{count_bit}"
+            f"collection/show stations.{count_bit} "
+            "Genre and decade both apply when set; a short pool repeats on-theme "
+            "titles or shortens blocks rather than airing off-theme."
         )
     return payload
 

@@ -93,5 +93,7 @@ export function craftDraftFromStation(station: JsParam = {}) {
       Array.isArray(filters.content_ratings) && filters.content_ratings[0]
         ? String(filters.content_ratings[0])
         : "",
+    llm_fill: Boolean(station?.llm_fill),
+    llm_fill_intent: String(station?.llm_fill_intent || "").trim(),
   };
 }
