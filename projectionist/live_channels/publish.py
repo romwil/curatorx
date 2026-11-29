@@ -423,6 +423,8 @@ def set_station_meta(
     item_rating_keys: Optional[Sequence[str]] = None,
     item_hints: Optional[Sequence[str]] = None,
     queue_pad: Optional[Mapping[str, Any]] = None,
+    llm_fill: Optional[bool] = None,
+    llm_fill_intent: Optional[str] = None,
 ) -> None:
     """Persist station recipe fields on ``settings.tunarr.station_meta`` (in-memory).
 
@@ -482,6 +484,14 @@ def set_station_meta(
             row["queue_pad"] = normalized_pad
         else:
             row.pop("queue_pad", None)
+    if llm_fill is not None:
+        row["llm_fill"] = bool(llm_fill)
+    if llm_fill_intent is not None:
+        intent = str(llm_fill_intent or "").strip()
+        if intent:
+            row["llm_fill_intent"] = intent[:4000]
+        else:
+            row.pop("llm_fill_intent", None)
     meta[cid] = row
 
 
@@ -517,6 +527,8 @@ def station_craft_snapshot(settings: Any, channel_id: str) -> Dict[str, Any]:
             bool(row["subtitles_enabled"]) if "subtitles_enabled" in row else None
         ),
         "queue_pad": _stored_queue_pad(row),
+        "llm_fill": bool(row.get("llm_fill")),
+        "llm_fill_intent": str(row.get("llm_fill_intent") or "").strip(),
     }
 
 

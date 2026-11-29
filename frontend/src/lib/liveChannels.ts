@@ -811,9 +811,11 @@ function toOsdProgram(program: JsParam) {
   if (!title) return null;
   const { start, stop } = programAiringBounds(program);
   const episodeTitle = String(program.episode_title || "").trim();
+  const yearRaw = Number(program.year);
   return {
     ...program,
     title,
+    year: Number.isFinite(yearRaw) && yearRaw > 1000 ? Math.trunc(yearRaw) : program.year ?? null,
     episode_title: episodeTitle || null,
     episode: program.episode ?? program.episode_number ?? null,
     content_rating: String(program.content_rating || program.rating || "").trim() || null,
@@ -1026,12 +1028,16 @@ export function buildOsdModel(channel: JsParam, nowMs = Date.now(), { selectedPr
     episode = `Up next: ${nextTitle}`;
   }
   const poolNotice = String(channel.pool_notice || channel.poolNotice || "").trim();
+  const yearRaw = Number(now?.year);
+  const year =
+    !isFlex && Number.isFinite(yearRaw) && yearRaw > 1000 ? Math.trunc(yearRaw) : null;
   return {
     id: String(channel.id || ""),
     number: channel.number == null ? null : Number(channel.number),
     name: String(channel.name || "Channel").trim() || "Channel",
     iconUrl: String(channel.icon_url || channel.iconUrl || "").trim(),
     title,
+    year,
     episode,
     poolNotice,
     rating: isFlex ? "" : String(now?.content_rating || "").trim(),

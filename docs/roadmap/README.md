@@ -35,7 +35,7 @@ The numbered list is the subject order inside that plan.
 | ENG-006 | Own video transcode: software 1080p H.264 above a benchmark, plus VAAPI/NVENC. The report names the codecs that would need it and can rank a copy ahead of time. This stays waiting | accepted | [PLAYBACK_ENGINE](../PLAYBACK_ENGINE.md#roadmap-items) |
 | ENG-007 | Web player on engine sessions, behind an off-by-default setting. The profile comes from the browser's codec checks | done | [PLAYBACK_ENGINE](../PLAYBACK_ENGINE.md#roadmap-items) |
 | ENG-008 | Scrub thumbnails | proposed | [PLAYBACK_ENGINE](../PLAYBACK_ENGINE.md#roadmap-items) |
-| ENG-009 | Live Channels on engine sessions (ARCH-007 facade; PRD-007 freeze) | proposed | [PLAYBACK_ENGINE](../PLAYBACK_ENGINE.md#roadmap-items) |
+| ENG-009 | Live Channels on engine sessions (ARCH-007 facade; PRD-007 freeze lifted) | proposed | [PLAYBACK_ENGINE](../PLAYBACK_ENGINE.md#roadmap-items) |
 | ENG-010 | Jellyfin media source | proposed | [PLAYBACK_ENGINE](../PLAYBACK_ENGINE.md#roadmap-items) |
 | ENG-011 | Library playability report for each device profile | done | [PLAYBACK_ENGINE](../PLAYBACK_ENGINE.md#library-playability-report) |
 | ENG-012 | Audio-only transcode tier | done | [PLAYBACK_ENGINE](../PLAYBACK_ENGINE.md#roadmap-items) |
@@ -82,7 +82,7 @@ The numbered list is the subject order inside that plan.
 | EXP-005 | Member-vocabulary sweep | done | [EXPERIENCE](../EXPERIENCE.md#roadmap-items) |
 | EXP-006 | Art never looks broken | done | [EXPERIENCE](../EXPERIENCE.md#roadmap-items) |
 | EXP-007 | Search for watching, not managing | proposed | [EXPERIENCE](../EXPERIENCE.md#roadmap-items) |
-| EXP-008 | Live guide polish (PRD-007 fixes only) | proposed | [EXPERIENCE](../EXPERIENCE.md#roadmap-items) |
+| EXP-008 | Live guide polish (absorbed into Live Guide redesign) | accepted | [EXPERIENCE](../EXPERIENCE.md#roadmap-items) |
 | EXP-009 | Inbox as letters | proposed | [EXPERIENCE](../EXPERIENCE.md#roadmap-items) |
 | EXP-010 | Chat, quieter | proposed | [EXPERIENCE](../EXPERIENCE.md#roadmap-items) |
 | EXP-011 | Design gallery | proposed | [EXPERIENCE](../EXPERIENCE.md#roadmap-items) |

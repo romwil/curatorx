@@ -145,12 +145,26 @@ Those discovery rails only appear when your library has enough matching metadata
 
 ### Live
 
-When the household owner turns **Live Channels** on and publishes stations, **[Live](/live)** appears in the top bar after Explore. It's cable-box TV from *your* library — Guide, Watch, and Weather in Projectionist, playing through the same library player as **Play**. Antenna / **Plex → Live TV** (if you have it) is separate Plex gear; Projectionist does not run that tuner stack.
+When the household owner turns **Live Channels** on and publishes stations, **[Live](/live)** appears in the top bar after Explore. It's cable-box TV from *your* library — Guide, Watch, and Weather in Projectionist, playing through the same library player as **Play**. Antenna / **Plex → Live TV** (if you have it) is separate Plex gear; Projectionist does not manage that tuner stack.
+
+#### Using the Live Guide
+
+Selecting is not tuning. Focus moves freely; the preview (and Share) follow what you select. Playback starts only when you ask.
+
+| Input | Focus | Details | Tune |
+|---|---|---|---|
+| Touch, wide | tap a cell | `i` badge or long-press opens the sheet | tap the focused cell again, or **Watch** |
+| Phone (compact) | — | tap opens the program sheet | **Watch** in the sheet or strip |
+| Mouse | hover previews; click focuses | **Details** | double-click, or **Watch** |
+| Keyboard | arrows; Page Up/Down ≈ ±1 hour; Home = now | `i` | Enter |
+| From Watch | **Guide** button or `G` | — | Esc / **Back to fullscreen** returns |
+
+Share is the icon only — it builds a QR and a `/live/watch?channel=…` link with no session token. Short between-program pads collapse to a hairline; empty rows say so in one sentence.
 
 **Shortest path tonight**
 
 1. Open **[Live](/live)** from the top bar (after Explore).
-2. On Live, use **Guide** for the channel × time grid, or **Watch** to tune the selected station. Click a channel’s name and number on the left — or a show in the grid — to start watching. Hover a show to read the synopsis; near the bottom of the guide the card opens upward so **Open title details** stays on screen. **Weather** sits at the end of the lineup. A guide you have already seen paints immediately; if a refresh never finishes, Live says so instead of leaving “Filling in the guide…” up.
+2. On Live, use **Guide** for the channel × time grid. Tap or click a show to focus it in the preview — then **Watch** (or Enter / a second tap) to tune. On a phone, the first tap opens a sheet with Watch. **Weather** sits at the end of the lineup. A guide you have already seen paints immediately; if a refresh never finishes, Live says so instead of leaving “Filling in the guide…” up.
 3. Prefer a dedicated TV window? Tap **Pop out** — Projectionist opens a watch-first window and leaves the original tab on the guide so you aren't running two streams of the same channel.
 
 **While you watch.** Arrow keys change channels; Space / `K` pauses; `C` opens captions when we have a text track; `F` toggles fullscreen. Live captions start at the part of the show that’s on now, not at the top of the file. Tap the video stage to pause or resume. **Paused · tap to play** is only when you paused or autoplay needs a tap — recovering the stream does not flash it. When a station is between shows (Continuity / pad), a quiet lower-third stays on screen with what’s up next and a countdown to the next real title — even after the full cable OSD fades. Ch±, captions, and fullscreen still motion-reveal on idle.

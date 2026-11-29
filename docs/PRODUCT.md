@@ -1,6 +1,6 @@
 # Product map
 
-Living product truth for Projectionist — positioning, surface map, SWOT, sequenced priorities, and parked Tunarr-era non-goals. Baseline tip: Automat **1.40.1** (trust residuals on **1.40.0** Admin + YIR). Do not reopen Tunarr dual-watch, Phase 6 gift queue, or Live **new** channel types (PRD-007 freeze).
+Living product truth for Projectionist — positioning, surface map, SWOT, sequenced priorities, and parked Tunarr-era non-goals. Baseline tip: Automat **1.40.1** (trust residuals on **1.40.0** Admin + YIR). Do not reopen Tunarr dual-watch, Phase 6 gift queue, or Tunarr/HDHomeRun orchestration. Live schedule and lineup sources are open again (PRD-007 freeze lifted).
 
 Related: [HELP.md](HELP.md) · [MEDIA_INTELLIGENCE.md](MEDIA_INTELLIGENCE.md) · [DELIGHT-WISHLIST.md](DELIGHT-WISHLIST.md) · [RELEASE.md](RELEASE.md) · [README](../README.md) · [roadmap board](roadmap/README.md) · [EXPERIENCE.md](EXPERIENCE.md)
 
@@ -78,15 +78,15 @@ Runtime watch surfaces: **library Play** (`/watch`) and **native Live** (`/live`
 6. **Growth / join leftovers** — GRO-013–017/022; join first-run (PRD-006) aligns with NAT-002.
 7. **Explore e2e flake** — CI hygiene when touching Explore.
 
-Live’s **PRD-007** freeze still holds: ENG-009 changes the *stream* under existing stations only.
+Live’s **PRD-007** freeze is **lifted**: schedule features and lineup sources (including curator LLM fill per channel) are allowed. ENG-009 may still replace the *stream* under existing stations. Tunarr/HDHomeRun orchestration stays parked.
 
 Path-to-A: after the 2026-11-18 check-in, do **not** claim department **A** until Highs stay closed in the running Hub-pulled build and a later check-in says so. Living sequencing is the [roadmap board](roadmap/README.md).
 
 ---
 
-## Live scope freeze (PRD-007)
+## Live after PRD-007
 
-Live takes **no new channel types and no new schedule features**: no new station kinds, dayparts, slot rules, rotation modes, or lineup sources. Work on Live is limited to fixes, accessibility, captions on existing stations, and performance. Weather channel expansion (existing station) remains the only carve-out.
+The Live scope freeze is lifted. Household Live may add schedule features and lineup sources (heuristic craft and optional per-channel curator LLM fill). Weather remains a first-class station. **Still parked:** Projectionist-managed Tunarr Docker, HDHomeRun/XMLTV attach, and daypart/Chaos via Tunarr OpenAPI — see *Parked / sunset* below. Admin and HELP use native Live vocabulary; do not present Tunarr as the running engine.
 
 ## Community launch
 

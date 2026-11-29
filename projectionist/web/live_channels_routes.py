@@ -194,6 +194,9 @@ class LiveChannelsStationSettingsPayload(BaseModel):
     craft_filters: Optional[Dict[str, Any]] = None
     # Rotational queue padding. Omit to leave unchanged; {} clears it.
     queue_pad: Optional[Dict[str, Any]] = None
+    # Per-channel curator LLM fill (PRD-007 lifted). Default off.
+    llm_fill: Optional[bool] = None
+    llm_fill_intent: Optional[str] = None
     confirm: bool = False
 
 
@@ -993,6 +996,17 @@ def live_channels_station_settings_endpoint(
     if payload.queue_pad is not None:
         set_station_meta(settings, cid, queue_pad=payload.queue_pad)
         notes.append("Queue padding saved.")
+    if payload.llm_fill is not None or payload.llm_fill_intent is not None:
+        set_station_meta(
+            settings,
+            cid,
+            llm_fill=payload.llm_fill,
+            llm_fill_intent=payload.llm_fill_intent,
+        )
+        if payload.llm_fill:
+            notes.append("Curator LLM fill on — set intent in Chat, then publish.")
+        elif payload.llm_fill is False:
+            notes.append("Curator LLM fill off — heuristic craft applies.")
     notes.append("Refill to apply filters and scope to the lineup.")
     subtitles_enabled = None
     if payload.subtitles_enabled is not None:
