@@ -10,6 +10,7 @@ import {
   progressEnginePlayback,
   readEnginePlayback,
   reportEngineFirstFrame,
+  pingLibraryPlayback,
   progressLibraryPlayback,
   seekLibraryPlayback,
   setLibraryPlaybackSubtitles,
@@ -185,6 +186,7 @@ export default function LibraryPlayer({
   const seekPaintTimerRef = useRef<any>(null);
   const pictureHoldRef = useRef(false);
   const engineFallbackRef = useRef(false);
+  const plexRecoverRef = useRef(0);
   const engineCreatedAtRef = useRef(0);
   const engineReadyAtRef = useRef(0);
   const engineClockSessionRef = useRef("");
@@ -679,6 +681,16 @@ export default function LibraryPlayer({
     void runEngineFirstFrameFallback(decision);
     return true;
   }, [engineClock, runEngineFirstFrameFallback]);
+
+  useEffect(() => {
+    if (status !== "paused" || !session?.session_id || session?.engine) return undefined;
+    const id = window.setInterval(() => {
+      const current = sessionRef.current;
+      if (!current?.session_id || current.engine) return;
+      void pingLibraryPlayback(current.session_id).catch(() => {});
+    }, 25_000);
+    return () => window.clearInterval(id);
+  }, [status, session?.session_id, session?.engine]);
 
   useEffect(() => {
     if (!waitSince || preroll || pictureOn) return undefined;
@@ -1346,6 +1358,18 @@ export default function LibraryPlayer({
     }, SEEK_RESTART_DEBOUNCE_MS);
   }
 
+  const handleHlsError = useCallback((data: any) => {
+    if (handleEngineHlsError(data)) return true;
+    const current = sessionRef.current;
+    if (!data?.fatal || !current?.session_id || current.engine) return false;
+    if (data.type !== "networkError") return false;
+    const now = Date.now();
+    if (now - plexRecoverRef.current < 15_000) return false;
+    plexRecoverRef.current = now;
+    applySeekRestart(Math.max(0, Math.round(displayedPlayheadMs())));
+    return true;
+  }, [handleEngineHlsError]);
+
   /** Switching to/from Plex burn-in restarts the transcode at the playhead. */
   async function restartPlaybackCaptions(subtitleStreamId: any, offsetMs: any) {
     const current = sessionRef.current;
@@ -1755,7 +1779,7 @@ export default function LibraryPlayer({
         onStatus={handlePlayerStatus}
         onVideoRef={handleVideoRef}
         onHlsRef={handleHlsRef}
-        onHlsError={handleEngineHlsError}
+        onHlsError={handleHlsError}
         playlistSubtitles={Boolean(session?.engine)}
         resumeMutedIfBlocked={continueAtMs != null}
         onAutoplayResult={(result) => {
