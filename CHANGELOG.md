@@ -2,6 +2,31 @@
 
 ## [Unreleased]
 
+## [1.47.2] — 2026-11-30
+
+Plex seek and pause fixes; engine finds household media.
+
+### Highlights
+
+- **Scrub back stays where you put it.** Seeking before the resume offset no longer snaps back to the old Plex transcode.
+- **Pause no longer dies after a minute.** While you are paused, Projectionist keeps the Plex session alive, and a dead session restarts from your playhead.
+- **Direct play and remux can see your files.** The engine uses the same media roots the rest of the app already knows, so titles stop falling through to Plex-only when the files are mounted.
+
+### Fixed
+
+- Fresh Plex universal `session=` id on every seek; public proxy URL unchanged.
+- `POST /api/library/playback/{id}/ping` plus a 25s pause keepalive in `LibraryPlayer`.
+- One Plex HLS network-error recover via seek-restart (15s guard).
+- Engine `PlexMediaSource` falls back to `resolve_engine_media_path` (Investigate roots + Plex library locations).
+- Remux/copied HLS `-nostats`; remux stderr to `ffmpeg.log` so the pipe cannot fill and stall.
+
+### Verification
+
+- `tests/test_plex_seek_session.py`, engine source/resolver + remux nostats tests.
+- Frontend unit + build; CI on the fix PRs and this release PR.
+- Path B QA on `:8792` for seek/pause and engine plan on 185344 / 238667.
+- Hub image `romwil/projectionist:1.47.2`; `pj roll 1.47.2` when asked.
+
 ## [1.47.1] — 2026-11-29
 
 Guide-from-Watch keeps the same picture when you return to fullscreen: the preview slot no longer blanks the video while audio keeps playing. You can unmute the Guide preview without leaving the grid.
