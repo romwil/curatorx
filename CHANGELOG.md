@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [1.47.3] — 2026-11-30
+
+Sub-threshold Continue Watching progress no longer hijacks a fresh start.
+
+### Highlights
+
+- **Short progress under 2 minutes no longer hijacks a fresh start.** Opening a title starts at the beginning unless you have enough progress for the resume prompt.
+
+### Fixed
+
+- `effective_start_offset_ms` only applies saved `view_offset_ms` when `should_resume_from_offset` would open the resume gate (≥ `RESUME_THRESHOLD_MS`); library and engine open paths share that rule. Explicit join offsets (e.g. Live) stay unchanged.
+
+### Verification
+
+- `tests/test_library_playback.py`, `tests/test_engine_routes.py` for sub-threshold / start-over / explicit offset.
+- CI on the fix PR (#357) and this release bump.
+- Hub image `romwil/projectionist:1.47.3`; `pj roll 1.47.3` when asked.
+
 ## [1.47.2] — 2026-11-30
 
 Plex seek and pause fixes; engine finds household media.

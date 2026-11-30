@@ -27,6 +27,7 @@ from projectionist.library.playback import (
     resolve_playable_item,
     rewrite_plex_hls_playlist,
     seek_playback,
+    effective_start_offset_ms,
     should_resume_from_offset,
     should_send_progress,
     start_playback,
@@ -423,6 +424,16 @@ class YouthAndProgressTests(unittest.TestCase):
         self.assertFalse(should_resume_from_offset(119_999))
         self.assertTrue(should_resume_from_offset(120_000))
 
+    def test_effective_start_offset_ignores_subthreshold_progress(self) -> None:
+        """Sub-threshold leftovers must not open mid-title without a resume gate."""
+        self.assertEqual(effective_start_offset_ms(0), 0)
+        self.assertEqual(effective_start_offset_ms(60_000), 0)
+        self.assertEqual(effective_start_offset_ms(119_999), 0)
+        self.assertEqual(effective_start_offset_ms(120_000), 120_000)
+        self.assertEqual(effective_start_offset_ms(180_000), 180_000)
+        self.assertEqual(effective_start_offset_ms(180_000, start_over=True), 0)
+        self.assertEqual(effective_start_offset_ms("nope"), 0)
+
     def test_progress_throttle(self) -> None:
         self.assertTrue(should_send_progress(None, 10))
         self.assertFalse(should_send_progress(1.0, 9.0))
@@ -603,6 +614,67 @@ class PlaybackStartMockTests(unittest.TestCase):
         self.assertNotIn("server-token", json.dumps(payload))
         self.assertEqual(payload["title"], "Heat")
         self.assertEqual(payload["subtitle_stream_id"], "")
+
+    def test_start_ignores_subthreshold_view_offset(self) -> None:
+        """QA scrub / brief play under 2 minutes must not land mid-title with no resume UI."""
+        settings = Settings(plex_url="http://plex.test:32400", plex_token="server-token")
+        user = type("U", (), {"id": "owner", "is_youth": False})()
+        self.db.upsert_library_item(
+            {
+                "rating_key": "movie-1",
+                "media_type": "movie",
+                "title": "Heat",
+                "content_rating": "R",
+                "view_offset_ms": 60_000,
+                "duration_ms": 10_200_000,
+            }
+        )
+        calls: list[str] = []
+
+        def fake_fetch(url, **_kwargs):
+            calls.append(url)
+            return b"#EXTM3U\n", "application/vnd.apple.mpegurl", 200, url
+
+        payload = start_playback(
+            self.db,
+            settings,
+            rating_key="movie-1",
+            user=user,
+            fetch=fake_fetch,
+        )
+        self.assertEqual(payload["view_offset_ms"], 0)
+        self.assertFalse(payload["can_resume"])
+        self.assertTrue(any("offset=0&" in url or url.endswith("offset=0") for url in calls if "start.m3u8" in url))
+
+    def test_start_resumes_at_or_above_threshold(self) -> None:
+        settings = Settings(plex_url="http://plex.test:32400", plex_token="server-token")
+        user = type("U", (), {"id": "owner", "is_youth": False})()
+        self.db.upsert_library_item(
+            {
+                "rating_key": "movie-1",
+                "media_type": "movie",
+                "title": "Heat",
+                "content_rating": "R",
+                "view_offset_ms": 180_000,
+                "duration_ms": 10_200_000,
+            }
+        )
+        calls: list[str] = []
+
+        def fake_fetch(url, **_kwargs):
+            calls.append(url)
+            return b"#EXTM3U\n", "application/vnd.apple.mpegurl", 200, url
+
+        payload = start_playback(
+            self.db,
+            settings,
+            rating_key="movie-1",
+            user=user,
+            fetch=fake_fetch,
+        )
+        self.assertEqual(payload["view_offset_ms"], 180_000)
+        self.assertTrue(payload["can_resume"])
+        self.assertTrue(any("offset=180&" in url for url in calls if "start.m3u8" in url))
 
     def test_a_4k_start_is_not_cut_off_at_thirty_seconds(self) -> None:
         """Mulholland Drive's HEVC software transcode exceeded the 30s urlopen

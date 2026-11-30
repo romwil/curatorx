@@ -18,7 +18,11 @@ from pydantic import BaseModel, Field
 from projectionist.config_store import Settings, save_settings
 from projectionist.engine.pathmap import PathMapError, normalize_mappings
 from projectionist.engine.source import PlexMediaSource, public_media
-from projectionist.library.playback import PlaybackError, validate_rating_key
+from projectionist.library.playback import (
+    PlaybackError,
+    effective_start_offset_ms,
+    validate_rating_key,
+)
 from projectionist.web.auth import get_current_user_dep, require_role
 
 logger = logging.getLogger(__name__)
@@ -302,12 +306,14 @@ def open_playback_session(
         str(playable.get("rating_key") or key),
         source=source,
     )
-    if payload.start_over:
-        offset = 0
-    elif payload.offset_ms is not None:
-        offset = int(payload.offset_ms)
+    if payload.offset_ms is not None and not payload.start_over:
+        # Explicit join point (e.g. Live) — not Continue Watching resume.
+        offset = max(0, int(payload.offset_ms))
     else:
-        offset = int(playable.get("view_offset_ms") or 0)
+        offset = effective_start_offset_ms(
+            playable.get("view_offset_ms"),
+            start_over=bool(payload.start_over),
+        )
     from projectionist.engine.caption_prep import has_unprepared_text, note_caption_titles
     from projectionist.engine.captions import caption_fallback_reason, prepare_webvtt_renditions
     from projectionist.library.subtitle_cache import title_subtitle_context
