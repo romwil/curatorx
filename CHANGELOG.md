@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [1.47.1] — 2026-11-29
+
+Guide-from-Watch keeps the same picture when you return to fullscreen: the preview slot no longer blanks the video while audio keeps playing. You can unmute the Guide preview without leaving the grid.
+
+### Highlights
+
+- **Preview to Watch keeps the picture.** Opening Guide from Watch and going back no longer leaves a blank video with sound still on.
+- **Unmute in the Guide preview.** A mute control on the shrunk player lets you hear the channel without leaving the grid.
+
+### Fixed
+
+- Absolute-fill the Live player shell in both Watch stage and Guide preview so preview↔stage is a geometry change only (not absolute↔flex).
+- `nudgeLiveVideoPaint` after large container resizes / `previewLayout` toggles (opacity compositor nudge + `requestVideoFrameCallback`).
+- Promote the video layer with `translateZ(0)` for reliable repaint across the resize.
+- Guide preview mute toggle (`previewMuted`) instead of always-muted; clicks pass through the slot except the mute button.
+
+### Verification
+
+- Frontend: `frontend/src/lib/liveChannels.test.mjs` (`nudgeLiveVideoPaint`).
+- Playwright: `e2e/live-guide-select-vs-tune.spec.ts` (Guide-from-Watch same video + preview unmute).
+- `./scripts/patch-release.sh 1.47.1` lockstep + `frontend/public/release-notes.json`.
+- CI on the release pull request.
+- Hub image `romwil/projectionist:1.47.1`; Automat prod `rollout.sh` (heavy Path B UI QA skipped per ship request).
+
 ## [1.47.0] — 2026-11-29
 
 The Live Guide behaves like a cable box again: focus previews, Watch tunes, and the same picture stays when you open Guide from Watch. Admin Live drops Tunarr install jargon. Owners can hand a defined channel to the curator for LLM fill. PRD-007’s schedule freeze is lifted; Tunarr/HDHomeRun orchestration stays parked.
