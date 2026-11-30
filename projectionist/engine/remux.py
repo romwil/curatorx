@@ -231,6 +231,9 @@ def remux_command(ffmpeg: str, source: Path) -> list[str]:
     """
     return [
         ffmpeg,
+        "-nostats",
+        "-loglevel",
+        "error",
         "-y",
         "-i",
         str(source),
@@ -287,9 +290,12 @@ def start_remux(
         return None
     if not binary:
         raise FileNotFoundError("ffmpeg is not available")
-    return subprocess.Popen(
+    log = open(av / "ffmpeg.log", "ab")
+    process = subprocess.Popen(
         remux_command(binary, source),
         cwd=av,
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
+        stderr=log,
     )
+    log.close()
+    return process
