@@ -15,6 +15,7 @@ from projectionist.library.playback import (
     YouthBlockedError,
     get_session,
     iter_chunked,
+    ping_plex_session,
     proxy_session_asset,
     report_progress,
     seek_playback,
@@ -223,6 +224,17 @@ def library_playback_stop(
     except Exception as error:  # noqa: BLE001
         _raise_playback(error, "Could not stop playback")
         raise
+
+
+@router.post("/api/library/playback/{session_id}/ping")
+def library_playback_ping(session_id: str, user=Depends(get_current_user_dep)) -> Dict[str, Any]:
+    try:
+        session = get_session(validate_session_id(session_id), user_id=_user_id(user))
+    except PlaybackError as error:
+        _raise_playback(error, "Could not keep playback alive")
+        raise
+    ping_plex_session(session)
+    return {"ok": True}
 
 
 @router.get("/api/library/playback/{session_id}/index.m3u8")

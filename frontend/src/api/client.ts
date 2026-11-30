@@ -1313,6 +1313,10 @@ export async function seekLibraryPlayback(sessionId: string, offsetMs: number) {
   });
 }
 
+export async function pingLibraryPlayback(sessionId: string) {
+  return api(`/library/playback/${encodeURIComponent(sessionId)}/ping`, { method: "POST" });
+}
+
 /** Restart the Plex transcode with a burn-in stream, or Off (`subtitles=none`). */
 export async function setLibraryPlaybackSubtitles(
   sessionId: string,

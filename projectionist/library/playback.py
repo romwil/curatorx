@@ -111,6 +111,8 @@ class PlaybackSession:
     rating_key: str
     plex_base: str
     token: str
+    # Plex universal transcode id; may rotate on seek while session_id stays public.
+    plex_session_id: str = ""
     token_source: Optional[str] = None
     duration_ms: int = 0
     view_offset_ms: int = 0
@@ -144,6 +146,10 @@ class PlaybackSession:
     # of the picture instead of a video transcode.
     video_codecs: str = ""
     copy_video: bool = False
+
+
+def plex_transcode_id(session: "PlaybackSession") -> str:
+    return session.plex_session_id or session.session_id
 
 
 _sessions: Dict[str, PlaybackSession] = {}
@@ -1175,11 +1181,24 @@ def stop_plex_session(
 ) -> None:
     fetch = fetch or fetch_plex_bytes
     base = session.plex_base.rstrip("/")
-    url = f"{base}/video/:/transcode/universal/stop?session={quote(session.session_id)}"
+    url = (
+        f"{base}/video/:/transcode/universal/stop"
+        f"?session={quote(plex_transcode_id(session))}"
+    )
     try:
         fetch(url, headers=plex_identity_headers(session.token), timeout=10)
     except PlaybackError:
         logger.debug("Plex universal/stop failed for %s", session.session_id, exc_info=True)
+
+
+def ping_plex_session(session: PlaybackSession, *, fetch: Optional[FetchFn] = None) -> None:
+    fetch = fetch or fetch_plex_bytes
+    base = session.plex_base.rstrip("/")
+    url = f"{base}/video/:/transcode/universal/ping?session={quote(plex_transcode_id(session))}"
+    try:
+        fetch(url, headers=plex_identity_headers(session.token), timeout=10)
+    except PlaybackError:
+        logger.debug("Plex universal/ping failed for %s", session.session_id, exc_info=True)
 
 
 def start_plex_hls(
@@ -1192,7 +1211,7 @@ def start_plex_hls(
     url = universal_start_url(
         session.plex_base,
         session.rating_key,
-        session_id=session.session_id,
+        session_id=plex_transcode_id(session),
         offset_seconds=offset_seconds,
         subtitle_stream_id=session.subtitle_stream_id,
         video_codecs=session.video_codecs,
@@ -1302,6 +1321,7 @@ def start_playback(
             facts = read_playback_video(plex_url, token, str(playable["rating_key"]))
         session = PlaybackSession(
             session_id=session_id,
+            plex_session_id=session_id,
             user_id=str(getattr(user, "id", "") or ""),
             rating_key=str(playable["rating_key"]),
             plex_base=plex_url.rstrip("/"),
@@ -1368,6 +1388,7 @@ def seek_playback(
     if subtitle_stream_id is not _KEEP_SUBTITLES:
         session.subtitle_stream_id = normalize_burn_in_stream_id(subtitle_stream_id)
     stop_plex_session(session, fetch=fetch)
+    session.plex_session_id = str(uuid.uuid4())
     session.view_offset_ms = offset
     try:
         start_plex_hls(session, offset_seconds=offset / 1000.0, fetch=fetch)
@@ -1375,6 +1396,7 @@ def seek_playback(
         session.view_offset_ms = previous_ms
         session.subtitle_stream_id = previous_sub
         try:
+            session.plex_session_id = str(uuid.uuid4())
             start_plex_hls(session, offset_seconds=previous_s, fetch=fetch)
         except Exception:
             logger.debug("Plex seek restore failed for %s", session.session_id, exc_info=True)
@@ -1473,7 +1495,8 @@ def _master_peak_bps(session: PlaybackSession, fetch: FetchFn) -> Optional[int]:
     """
     base = str(session.plex_base or "").strip().rstrip("/")
     media_url = (
-        f"{base}/video/:/transcode/universal/session/{session.session_id}/base/index.m3u8"
+        f"{base}/video/:/transcode/universal/session/"
+        f"{plex_transcode_id(session)}/base/index.m3u8"
     )
     headers = plex_identity_headers(session.token)
     try:
@@ -1506,7 +1529,7 @@ def proxy_session_asset(
         url = universal_start_url(
             session.plex_base,
             session.rating_key,
-            session_id=session.session_id,
+            session_id=plex_transcode_id(session),
             offset_seconds=session.last_offset_s,
             video_codecs=session.video_codecs,
             copy_video=session.copy_video,
