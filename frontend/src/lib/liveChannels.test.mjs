@@ -48,6 +48,7 @@ import {
   liveUiStatusFromTheater,
   commitLiveUserPlaybackStatus,
   toggleLiveVideoPlayback,
+  nudgeLiveVideoPaint,
   tryPlayLiveVideo,
 } from "./liveChannels.ts";
 
@@ -324,6 +325,25 @@ describe("liveChannels helpers", () => {
     recordLivePlaybackDiag("c", {}, { sink: null, ringMax: 2 });
     assert.equal(globalThis.__projectionistLiveDiag.length, 2);
     assert.equal(globalThis.__projectionistLiveDiag[1].event, "c");
+  });
+
+  it("nudges the video layer after a Guide preview resize", () => {
+    assert.equal(nudgeLiveVideoPaint(null), false);
+    const calls = [];
+    const video = {
+      style: { opacity: "" },
+      offsetWidth: 320,
+      getBoundingClientRect() {
+        return { width: 320, height: 180 };
+      },
+      requestVideoFrameCallback(cb) {
+        calls.push("rvfc");
+        cb(0);
+      },
+    };
+    assert.equal(nudgeLiveVideoPaint(video), true);
+    assert.equal(video.style.opacity, "");
+    assert.deepEqual(calls, ["rvfc"]);
   });
 
   it("toggles live playback and muted-first autoplay recovery", async () => {

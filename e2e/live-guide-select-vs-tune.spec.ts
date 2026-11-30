@@ -40,4 +40,44 @@ test.describe("Live Guide select ≠ tune", () => {
       timeout: 10_000,
     });
   });
+
+  test("Guide-from-Watch keeps the same video and allows preview unmute", async ({ page }) => {
+    await page.goto("/live?mode=guide");
+    const guide = page.getByTestId("live-guide");
+    await expect(guide).toBeVisible({ timeout: 20_000 });
+
+    await page.getByTestId("live-guide-preview-watch").click();
+    await expect(page.getByTestId("live-page")).toHaveAttribute("data-mode", "watch", {
+      timeout: 10_000,
+    });
+
+    const video = page.getByTestId("live-player-video");
+    await expect(video).toBeAttached({ timeout: 15_000 });
+    const videoId = await video.evaluate((el) => {
+      const mark = `v-${Date.now()}`;
+      (el as HTMLElement).dataset.e2eVideo = mark;
+      return mark;
+    });
+
+    await page.getByTestId("live-mode-guide").click();
+    const livePage = page.getByTestId("live-page");
+    await expect(livePage).toHaveAttribute("data-mode", "guide");
+    await expect(livePage).toHaveAttribute("data-guide-watching", "true");
+    await expect(page.getByTestId("live-player-slot")).toHaveAttribute("data-preview", "true");
+
+    const previewVideo = page.getByTestId("live-player-video");
+    await expect(previewVideo).toHaveAttribute("data-e2e-video", videoId);
+    await expect(previewVideo).toHaveJSProperty("muted", true);
+
+    const muteBtn = page.getByTestId("live-preview-mute");
+    await expect(muteBtn).toBeVisible();
+    await muteBtn.click();
+    await expect(previewVideo).toHaveJSProperty("muted", false);
+    await expect(muteBtn).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByTestId("live-guide-preview-back").click();
+    await expect(livePage).toHaveAttribute("data-mode", "watch");
+    await expect(page.getByTestId("live-player-video")).toHaveAttribute("data-e2e-video", videoId);
+    await expect(page.getByTestId("live-player-slot")).not.toHaveAttribute("data-preview", "true");
+  });
 });

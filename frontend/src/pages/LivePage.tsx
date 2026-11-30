@@ -85,6 +85,8 @@ export default function LivePage({ popout = false }: LivePageProps) {
     () => (modeParam === "watch" || channelParam ? channelParam : ""),
   );
   const [plexUrl, setPlexUrl] = useState(plexLiveTvUrl());
+  /** Guide preview defaults muted (autoplay); user can unmute without leaving Guide. */
+  const [previewMuted, setPreviewMuted] = useState(true);
 
   const loadGuide = useCallback(
     async ({ silent = false, hours = horizonHours }: { silent?: boolean; hours?: number } = {}) => {
@@ -305,6 +307,10 @@ export default function LivePage({ popout = false }: LivePageProps) {
   const guideFromWatch = mode === "guide" && Boolean(sessionChannelId) && !popout;
 
   useEffect(() => {
+    if (guideFromWatch) setPreviewMuted(true);
+  }, [guideFromWatch]);
+
+  useEffect(() => {
     if (popout) return undefined;
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
@@ -517,6 +523,20 @@ export default function LivePage({ popout = false }: LivePageProps) {
                   WATCHING
                 </span>
               ) : null}
+              {guideFromWatch ? (
+                <button
+                  type="button"
+                  className="live-preview-mute"
+                  data-testid="live-preview-mute"
+                  aria-pressed={!previewMuted}
+                  aria-label={previewMuted ? "Unmute preview" : "Mute preview"}
+                  onClick={() => setPreviewMuted((m) => !m)}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    {previewMuted ? "volume_off" : "volume_up"}
+                  </span>
+                </button>
+              ) : null}
               <LivePlayer
                 channel={playerChannel}
                 channels={channels}
@@ -524,7 +544,8 @@ export default function LivePage({ popout = false }: LivePageProps) {
                 onChannelChange={handleChannelChange}
                 compact={popout || guideFromWatch}
                 className={guideFromWatch ? "live-player--guide-preview" : ""}
-                muted={guideFromWatch}
+                muted={guideFromWatch ? previewMuted : false}
+                previewLayout={guideFromWatch}
               />
             </div>
           ) : null}
