@@ -227,6 +227,23 @@ def should_resume_from_offset(view_offset_ms: Any) -> bool:
     return offset >= RESUME_THRESHOLD_MS
 
 
+def effective_start_offset_ms(view_offset_ms: Any, *, start_over: bool = False) -> int:
+    """Offset used when opening a title (not a live join or in-session seek).
+
+    Progress below ``RESUME_THRESHOLD_MS`` does not open the resume gate, so it
+    must not silently start the stream mid-title either — treat it as beginning.
+    """
+    if start_over:
+        return 0
+    try:
+        offset = int(view_offset_ms or 0)
+    except (TypeError, ValueError):
+        return 0
+    if offset <= 0:
+        return 0
+    return offset if should_resume_from_offset(offset) else 0
+
+
 def should_send_progress(last_sent_at: Any, now: Optional[float] = None) -> bool:
     stamp = time.time() if now is None else float(now)
     if last_sent_at in (None, 0, 0.0):
@@ -1294,10 +1311,11 @@ def start_playback(
     live_join = offset_ms is not None
     if live_join:
         offset_ms = max(0, int(offset_ms))
-    elif start_over:
-        offset_ms = 0
     else:
-        offset_ms = int(playable.get("view_offset_ms") or 0)
+        offset_ms = effective_start_offset_ms(
+            playable.get("view_offset_ms"),
+            start_over=start_over,
+        )
     session_id = str(uuid.uuid4())
     next_ep = None
     show_item_id = int(playable.get("show_item_id") or 0)

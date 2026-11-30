@@ -340,6 +340,11 @@ class EngineRouteTests(unittest.TestCase):
                     "start_over": True,
                 },
             )
+            update_local_view_offset(self.db, "121986", 60_000, 600_000)
+            subthreshold = self.client.post(
+                "/api/playback/sessions",
+                json={"rating_key": "121986", "profile": "apple-tv-4k-3", "engine_opt_in": True},
+            )
         self.assertEqual(resumed.status_code, 200, resumed.text)
         resume_body = resumed.json()
         self.assertEqual(resume_body["view_offset_ms"], 180_000)
@@ -349,6 +354,10 @@ class EngineRouteTests(unittest.TestCase):
         over_body = started_over.json()
         self.assertEqual(over_body["view_offset_ms"], 0)
         self.assertFalse(over_body["can_resume"])
+        self.assertEqual(subthreshold.status_code, 200, subthreshold.text)
+        quiet = subthreshold.json()
+        self.assertEqual(quiet["view_offset_ms"], 0)
+        self.assertFalse(quiet["can_resume"])
 
     def test_household_webvtt_plays_through_the_engine(self) -> None:
         from projectionist.engine.captions import CAPTION_FALLBACK_REASON
