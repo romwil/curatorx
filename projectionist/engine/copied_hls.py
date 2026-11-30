@@ -278,6 +278,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         max_channels=args.max_channels,
         output="frag",
     )
+    if command:
+        command = [command[0], "-nostats"] + list(command[1:])
     pack_copied_hls(Path.cwd(), command, video_codec=args.video_codec)
     return 0
 

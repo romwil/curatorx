@@ -94,12 +94,15 @@ def household_media_source(settings: Settings, db: Any):
 
 def plex_media_source(settings: Settings, db: Any) -> PlexMediaSource:
     """The household media source. Plex is the first one that can transcode."""
+    from projectionist.library.episode_investigate.path_map import resolve_engine_media_path
+
     engine = getattr(settings, "engine", None)
     mappings = list(getattr(engine, "path_mappings", []) or [])
     return PlexMediaSource(
         mappings=mappings,
         path_lookup=lambda key: plex_part_paths(settings, key),
         identity_lookup=lambda key: identity_from_db(db, key),
+        resolve_local=lambda path: resolve_engine_media_path(path, settings),
     )
 
 
