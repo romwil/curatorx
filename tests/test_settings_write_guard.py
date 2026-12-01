@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from projectionist.config_store import Settings, load_merged_settings, save_settings
+from projectionist.config_store import ENV_TO_FIELD, Settings, load_merged_settings, save_settings
 from projectionist.web.rate_limit import clear_rate_limits
 from projectionist.web.session_tokens import clear_session_secret_cache
 from tests.owner_claim_helpers import grant_owner_claim
@@ -27,7 +27,9 @@ _OS_ENV = (
 
 
 def _clean_env() -> dict:
-    return {key: value for key, value in os.environ.items() if key not in _OS_ENV}
+    """No variable that maps to a setting: other tests may leave one behind."""
+    drop = set(_OS_ENV) | set(ENV_TO_FIELD)
+    return {key: value for key, value in os.environ.items() if key not in drop}
 
 
 class WriteGuardTests(unittest.TestCase):
@@ -64,7 +66,8 @@ class WriteGuardTests(unittest.TestCase):
         raw = self.path.read_text(encoding="utf-8")
         self.assertNotIn(ENV, raw)
         joined = "\n".join(logs.output)
-        self.assertIn("kept the saved value of opensubtitles_api_key", joined)
+        kept = next(row for row in logs.output if "kept the saved value of" in row)
+        self.assertIn("opensubtitles_api_key", kept)
         self.assertNotIn(ENV, joined)
         self.assertNotIn(SAVED, joined)
 
