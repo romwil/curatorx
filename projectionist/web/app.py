@@ -212,6 +212,7 @@ from projectionist.web.setup import (
     sync_settings_to_db,
     normalize_plex_type,
     test_fanart,
+    test_opensubtitles,
     test_llm,
     test_plex,
     test_radarr,
@@ -961,6 +962,7 @@ class SettingsPayload(BaseModel):
     tmdb_api_key: str = ""
     tvdb_api_key: str = ""
     fanart_api_key: str = ""
+    opensubtitles_api_key: str = ""
     omdb_api_key: str = ""
     long_synopsis_source: str = "wikipedia"
     tautulli_url: str = ""
@@ -1028,6 +1030,7 @@ class TestPayload(BaseModel):
     sonarr_api_key: str = ""
     tmdb_api_key: str = ""
     fanart_api_key: str = ""
+    opensubtitles_api_key: str = ""
     tautulli_url: str = ""
     tautulli_api_key: str = ""
     llm_provider: str = "openai"

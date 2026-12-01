@@ -68,6 +68,7 @@ def llm_accepts_images(settings: Any) -> bool:
 
 
 def opensubtitles_api_key(settings: Any = None) -> str:
+    """OpenSubtitles key. The environment wins over the saved key (Admin → Connections)."""
     env = str(
         os.environ.get("PROJECTIONIST_OPENSUBTITLES_API_KEY")
         or os.environ.get("OPENSUBTITLES_API_KEY")

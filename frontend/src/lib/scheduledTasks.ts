@@ -49,7 +49,7 @@ export function describeSubtitleBackfill(status: JsParam) {
     errorLine: lastError ? `Last error: ${lastError}` : "",
     keyNote: status.opensubtitles_configured
       ? ""
-      : "OpenSubtitles isn’t set up, so only subtitles Plex already has are saved.",
+      : "OpenSubtitles isn’t set up (Admin → Connections), so only subtitles Plex already has are saved.",
   };
 }
 

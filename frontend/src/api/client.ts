@@ -1744,6 +1744,7 @@ export const AUTO_CERTIFY_SERVICES = [
   "sonarr",
   "tmdb",
   "fanart",
+  "opensubtitles",
   "tautulli",
   "seerr",
 ];

@@ -38,6 +38,7 @@ SECRET_FIELDS = (
     "tmdb_api_key",
     "tvdb_api_key",
     "fanart_api_key",
+    "opensubtitles_api_key",
     "omdb_api_key",
     "tautulli_api_key",
     "llm_api_key",
@@ -65,6 +66,7 @@ CERTIFIED_SERVICES = (
     "sonarr",
     "tmdb",
     "fanart",
+    "opensubtitles",
     "tautulli",
     "seerr",
 )
@@ -101,6 +103,7 @@ _SERVICE_FIELDS = {
     "sonarr": ("sonarr_url", "sonarr_api_key"),
     "tmdb": ("tmdb_api_key",),
     "fanart": ("fanart_api_key",),
+    "opensubtitles": ("opensubtitles_api_key",),
     "tautulli": ("tautulli_url", "tautulli_api_key"),
     "llm": ("llm_provider", "llm_base_url", "llm_api_key", "llm_model"),
     "seerr": ("seerr_url", "seerr_api_key"),
@@ -126,6 +129,8 @@ def service_credential_stored(settings: Any, service_name: str) -> bool:
         return bool(str(settings.tmdb_api_key or "").strip())
     if service_name == "fanart":
         return bool(str(settings.fanart_api_key or "").strip())
+    if service_name == "opensubtitles":
+        return bool(str(settings.opensubtitles_api_key or "").strip())
     if service_name == "tautulli":
         return bool(
             str(settings.tautulli_url or "").strip() and str(settings.tautulli_api_key or "").strip()
@@ -343,6 +348,18 @@ def test_fanart(api_key: str) -> CheckResult:
     try:
         FanartClient(api_key.strip()).movie(550)
         return {"ok": True, "message": "Fanart.tv connected."}
+    except Exception as error:  # noqa: BLE001
+        return {"ok": False, "message": str(error)}
+
+
+def test_opensubtitles(api_key: str) -> CheckResult:
+    if not api_key:
+        return {"ok": False, "message": "OpenSubtitles API key is required."}
+    try:
+        from projectionist.library.subtitle_cache import OpenSubtitlesClient
+
+        OpenSubtitlesClient(api_key.strip(), timeout=10).search({"imdb_id": 133093, "languages": "en"})
+        return {"ok": True, "message": "OpenSubtitles connected."}
     except Exception as error:  # noqa: BLE001
         return {"ok": False, "message": str(error)}
 
@@ -583,6 +600,12 @@ def invalidate_certifications_on_settings_change(
         "fanart": (
             before.fanart_api_key != after.fanart_api_key
             or _incoming_secret_changed(incoming, "fanart_api_key", before.fanart_api_key)
+        ),
+        "opensubtitles": (
+            before.opensubtitles_api_key != after.opensubtitles_api_key
+            or _incoming_secret_changed(
+                incoming, "opensubtitles_api_key", before.opensubtitles_api_key
+            )
         ),
         "tautulli": (
             before.tautulli_url != after.tautulli_url
@@ -991,7 +1014,7 @@ def resolve_test_payload(payload: Mapping[str, Any], existing: Settings) -> Dict
         merged["llm_provider"] = existing.llm_provider
     if not str(merged.get("llm_model") or "").strip():
         merged["llm_model"] = existing.llm_model
-    for key_field in ("tmdb_api_key", "fanart_api_key", "tvdb_api_key"):
+    for key_field in ("tmdb_api_key", "fanart_api_key", "tvdb_api_key", "opensubtitles_api_key"):
         if not str(merged.get(key_field) or "").strip():
             merged[key_field] = getattr(existing, key_field)
 
