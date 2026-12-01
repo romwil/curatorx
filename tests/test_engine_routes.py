@@ -359,6 +359,58 @@ class EngineRouteTests(unittest.TestCase):
         self.assertEqual(quiet["view_offset_ms"], 0)
         self.assertFalse(quiet["can_resume"])
 
+    def test_stop_logs_the_players_reason_on_one_line(self) -> None:
+        """A first-frame fallback says why; the log line is one line, and no body still stops."""
+        self._map_movie()
+
+        def fake_start(source, directory, **kwargs):
+            from projectionist.engine.remux import write_master
+
+            directory = Path(directory)
+            write_master(
+                directory,
+                kwargs.get("probe"),
+                file_size=100,
+                duration_ms=int(kwargs.get("duration_ms") or 600_000),
+                captions=kwargs.get("captions"),
+            )
+            av = directory / "av"
+            av.mkdir(parents=True, exist_ok=True)
+            (av / "stream.m3u8").write_text("#EXTM3U\n#EXT-X-ENDLIST\n", encoding="utf-8")
+            return None
+
+        def open_session() -> str:
+            opened = self.client.post(
+                "/api/playback/sessions",
+                json={"rating_key": "121986", "profile": "apple-tv-4k-3", "engine_opt_in": True},
+            )
+            self.assertEqual(opened.status_code, 200, opened.text)
+            return opened.json()["session_id"]
+
+        with patch(
+            "projectionist.engine.routes.plex_part_paths",
+            return_value=["/data/media/movies/film.mkv"],
+        ), patch("projectionist.engine.source.probe_file", return_value=_probe()), patch(
+            "projectionist.engine.session.start_remux",
+            side_effect=fake_start,
+        ):
+            first = open_session()
+            with self.assertLogs("projectionist.engine.routes", level="INFO") as logs:
+                stopped = self.client.post(
+                    f"/api/playback/sessions/{first}/stop",
+                    json={"reason": "Engine session made no progress\nfor 10 seconds\x1b[31m"},
+                )
+            self.assertEqual(stopped.status_code, 200, stopped.text)
+            line = next(row for row in logs.output if "left by the player" in row)
+            self.assertIn("Engine session made no progress for 10 seconds", line)
+            self.assertIn(first, line)
+            self.assertNotIn("\n", line)
+            self.assertNotIn("\x1b", line)
+
+            second = open_session()
+            bare = self.client.post(f"/api/playback/sessions/{second}/stop")
+            self.assertEqual(bare.status_code, 200, bare.text)
+
     def test_household_webvtt_plays_through_the_engine(self) -> None:
         from projectionist.engine.captions import CAPTION_FALLBACK_REASON
 

@@ -139,6 +139,15 @@ test("an engine playlist lets hls.js paint WebVTT while Live stays off", () => {
   assert.equal(engine.renderTextTracksNatively, true);
 });
 
+test("an engine start position reaches hls.js; without one hls.js keeps its default", () => {
+  assert.equal("startPosition" in theaterHlsConfig(), false);
+  assert.equal("startPosition" in theaterHlsConfig({ engine: true }), false);
+  assert.equal(theaterHlsConfig({ engine: true, startPositionSec: 0 }).startPosition, 0);
+  assert.equal(theaterHlsConfig({ engine: true, startPositionSec: 430 }).startPosition, 430);
+  assert.equal("startPosition" in theaterHlsConfig({ startPositionSec: Number.NaN }), false);
+  assert.equal("startPosition" in theaterHlsConfig({ startPositionSec: -1 }), false);
+});
+
 test("theaterHlsConfig uses credentialed XHR (session cookies on proxy)", () => {
   const cfg = theaterHlsConfig();
   assert.equal(cfg.enableWorker, false);
@@ -1096,4 +1105,43 @@ test("Start over reuses an open engine session; Plex and bare engine stop on the
   );
   assert.match(beginBody, /startLibraryPlayback\(key,\s*\{[\s\S]*?startOver/);
   assert.match(beginBody, /openEnginePlayback\(key,\s*\{[\s\S]*?startOver/);
+});
+
+test("Start over on an engine remux starts at 0:00, not the EVENT playlist's live edge", () => {
+  const root = dirname(fileURLToPath(import.meta.url));
+  const library = readFileSync(join(root, "../components/theater/LibraryPlayer.tsx"), "utf8");
+  const theater = readFileSync(join(root, "../components/theater/TheaterPlayer.tsx"), "utf8");
+
+  // The engine session's offset (0 after Start over) is the stream's start.
+  assert.match(
+    library,
+    /startPositionSec=\{\s*session\?\.engine \? Math\.max\(0, Number\(session\.view_offset_ms\) \|\| 0\) \/ 1000 : undefined\s*\}/,
+  );
+  // hls.js gets it on the first attach; a recovery remount keeps the playhead.
+  assert.match(
+    theater,
+    /hlsAttached && video\.currentTime > 0 \? video\.currentTime : startPositionRef\.current/,
+  );
+  assert.match(theater, /theaterHlsConfig\(\{ engine: playlistSubtitles, startPositionSec \}\)/);
+  // Native HLS (Safari) seeks to it on loadedmetadata.
+  assert.match(
+    theater,
+    /Native HLS \(Safari\) has no startPosition[\s\S]*?video\.currentTime = start;/,
+  );
+});
+
+test("an engine first-frame fallback to Plex keeps Start over (no jump to the old resume point)", () => {
+  const root = dirname(fileURLToPath(import.meta.url));
+  const library = readFileSync(join(root, "../components/theater/LibraryPlayer.tsx"), "utf8");
+  const start = library.indexOf("const runEngineFirstFrameFallback = useCallback(");
+  assert.ok(start >= 0, "fallback callback");
+  const body = library.slice(
+    start,
+    library.indexOf("[applyEngineFallback, key, noteTryFrame]", start),
+  );
+  assert.match(
+    body,
+    /startLibraryPlayback\(key, \{\s*startOver: !\(Number\(current\.view_offset_ms\) > 0\),/,
+  );
+  assert.doesNotMatch(body, /startOver: false/);
 });

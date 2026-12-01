@@ -294,8 +294,18 @@ export function libraryBufferingCopy(health: JsParam) {
   return "";
 }
 
-export function theaterHlsConfig({ engine = false }: { engine?: boolean } = {}) {
+export function theaterHlsConfig({
+  engine = false,
+  startPositionSec,
+}: { engine?: boolean; startPositionSec?: number } = {}) {
+  // An engine remux playlist is EVENT (no ENDLIST) while ffmpeg copies, so
+  // hls.js treats it as live and starts near the newest segment unless told
+  // where to start. That edge can be minutes in when Start over attaches.
+  const start = Number(startPositionSec);
   return {
+    ...(startPositionSec != null && Number.isFinite(start) && start >= 0
+      ? { startPosition: start }
+      : {}),
     enableWorker: false,
     lowLatencyMode: false,
     backBufferLength: 30,
