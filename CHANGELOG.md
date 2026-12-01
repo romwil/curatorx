@@ -2,10 +2,19 @@
 
 ## [Unreleased]
 
-### Fixed (settings)
+### Fixed
 
 - **A key set on the host no longer overwrites the key saved in Admin.** Every settings writer loads the merged settings, where the host environment wins for secrets, and saves the whole object. So any save while, say, `PROJECTIONIST_OPENSUBTITLES_API_KEY` was set copied that key over the one saved in Connections (production, 2026-12-01: clearing the OpenSubtitles username replaced the saved Light key with the host's free key). `Settings.save` now keeps the file's own value for a secret that still equals its environment value. A new value typed while the environment is set is still saved.
 - **Each settings.json write names its writer.** The log says which code wrote the file and which fields changed (names only, never values), and warns when a write clears a saved secret.
+
+## [1.47.6] — 2026-12-01
+
+OpenSubtitles says why a sign-in failed, and a diagnostics check shows each step.
+
+### Highlights
+
+- **Run diagnostics on the OpenSubtitles card** shows, one line per step, which key is used, whether search and sign-in work, VIP status, and downloads left today, without showing any secret.
+- **A refused OpenSubtitles sign-in says why.** An email address in the username field gets a plain hint to use the username.
 
 ### Added
 
@@ -18,6 +27,12 @@
 ### Changed
 
 - `scripts/unraid-rollout.sh` no longer passes Tunarr settings (`PROJECTIONIST_TUNARR_*`, `PROJECTIONIST_HOST_IP` / `HOST_IP`, `CURATORX_TUNARR_PUBLIC_URL`, `CURATORX_HOST_IP`) or `PROJECTIONIST_HOST_DATA_DIR` into the container. Live uses the local lineup; those were only for the old Tunarr orchestration. The socket refusal now says to unset the `.env` lines, since Projectionist does not use the socket.
+
+### Verification
+
+- `tests/test_opensubtitles_diagnostics.py` (messages, every diagnostics path, owner-only route, no secret in any output), `e2e/config-maintenance.spec.ts` (the diagnostics panel); `bash -n scripts/unraid-rollout.sh`.
+- Production check before the fix: OpenSubtitles answered the sign-in with HTTP 400 "use your username and not your email".
+- CI on #368, #369 and this release.
 
 ## [1.47.5] — 2026-12-01
 
