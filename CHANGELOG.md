@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed (subtitles)
+
+- **A new OpenSubtitles key is not held back by the old key's limit.** When OpenSubtitles reports a download limit, subtitle enrichment pauses until it resets. That pause was global, so after switching to a key with a paid API package, the job still skipped with "OpenSubtitles quota" until midnight UTC. The pause now records a one-way tag of the key and account that hit the limit, and applies only while those stay the same. A pause stored before this change is ignored.
+
 ### Added
 
 - **OpenSubtitles diagnostics on Admin → Connections.** **Run diagnostics** on the OpenSubtitles card checks each step on its own line: which key is used (typed, saved, or the host environment, and whether a saved key is being ignored), a key-only search, the username, the password, a fresh sign-in (VIP and the API server it returns), and the downloads left today. When the signed-in account is not VIP, it says that a paid API package on the key applies to downloads without sign-in. It uses what is typed on the card, saves nothing, and never shows the key, password or token. Owner only.
