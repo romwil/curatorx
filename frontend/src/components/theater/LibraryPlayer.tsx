@@ -597,9 +597,11 @@ export default function LibraryPlayer({
         reason: decision.reason,
         retried: false,
         stopEngine: () => stopEnginePlayback(current.session_id),
+        // Plex starts where the engine session started: 0 after Start over (or a
+        // fresh title), otherwise Plex's saved resume point.
         startLibrary: async () =>
           startLibraryPlayback(key, {
-            startOver: false,
+            startOver: !(Number(current.view_offset_ms) > 0),
             rec: recRef.current,
             profile: await detectBrowserPlaybackProfile(),
           }),
@@ -1868,6 +1870,9 @@ export default function LibraryPlayer({
         onHlsRef={handleHlsRef}
         onHlsError={handleHlsError}
         playlistSubtitles={Boolean(session?.engine)}
+        startPositionSec={
+          session?.engine ? Math.max(0, Number(session.view_offset_ms) || 0) / 1000 : undefined
+        }
         resumeMutedIfBlocked={continueAtMs != null}
         onAutoplayResult={(result) => {
           pendingUnmuteRef.current = Boolean(result?.unmuteOnTap && result?.playing);

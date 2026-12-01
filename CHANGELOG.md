@@ -7,6 +7,10 @@
 - **OpenSubtitles key can be set in Admin → Connections.** One masked key field with Test and the Connected badge, stored encrypted like the other keys. `PROJECTIONIST_OPENSUBTITLES_API_KEY` (or `OPENSUBTITLES_API_KEY`) still wins when set. The Unraid template has a field for it.
 - **OpenSubtitles account sign-in: downloads use your account's daily allowance (VIP: 1,000 a day).** Add the account username and password next to the key. Projectionist signs in, keeps the session in memory, renews it about daily, and uses the server address the sign-in returns. The password is stored encrypted and is never shown again.
 
+### Fixed
+
+- **Start over plays from the beginning when Projectionist hands the title to Plex.** If the engine could not show a first frame after Start over, it switched to Plex at the old resume point (for example 7:10) instead of 0:00. The switch now keeps Start over. Engine streams also start where the session says (0:00 after Start over) instead of at the newest segment of a remux that is still being written.
+
 ## [1.47.3] — 2026-11-30
 
 Sub-threshold Continue Watching progress no longer hijacks a fresh start.

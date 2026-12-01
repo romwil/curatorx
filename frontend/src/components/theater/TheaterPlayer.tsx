@@ -141,6 +141,12 @@ export type TheaterPlayerProps = {
   onHlsError?: (data: ErrorData, ctx: TheaterHlsErrorContext) => boolean | void;
   /** Engine playlist WebVTT. Live and the Plex path keep their own overlay. */
   playlistSubtitles?: boolean;
+  /**
+   * Where a new `src` starts, in seconds (engine sessions). Without it an
+   * EVENT playlist starts at its live edge. A recovery remount keeps the
+   * current playhead instead.
+   */
+  startPositionSec?: number;
   onManifestParsed?: (hls: Hls) => void;
   onSubtitleTracks?: (hls: Hls) => void;
   onAttachApi?: (api: TheaterAttachApi | null) => void;
@@ -238,6 +244,7 @@ export default function TheaterPlayer({
    */
   onHlsError,
   playlistSubtitles = false,
+  startPositionSec,
   onManifestParsed,
   onSubtitleTracks,
   onAttachApi,
@@ -272,6 +279,7 @@ export default function TheaterPlayer({
   const holdToDoubleSpeedRef = useRef(holdToDoubleSpeed);
   const bufferingEnabledRef = useRef(bufferingEnabled);
   const deferPlayRef = useRef(deferPlay);
+  const startPositionRef = useRef(startPositionSec);
   const playMediaRef = useRef(playMedia);
   const onHlsErrorRef = useRef(onHlsError);
   const onManifestParsedRef = useRef(onManifestParsed);
@@ -299,6 +307,7 @@ export default function TheaterPlayer({
     holdToDoubleSpeedRef.current = holdToDoubleSpeed;
     bufferingEnabledRef.current = bufferingEnabled;
     deferPlayRef.current = deferPlay;
+    startPositionRef.current = startPositionSec;
     playMediaRef.current = playMedia;
     onHlsErrorRef.current = onHlsError;
     onManifestParsedRef.current = onManifestParsed;
@@ -483,6 +492,7 @@ export default function TheaterPlayer({
     if (!video || !src) return undefined;
 
     let destroyed = false;
+    let hlsAttached = false;
     let attachTimer: ReturnType<typeof setTimeout> | null = null;
     let stallTimer: ReturnType<typeof setTimeout> | null = null;
     ignoreMediaPauseRef.current = true;
@@ -550,8 +560,14 @@ export default function TheaterPlayer({
         hlsRef.current.destroy();
         hlsRef.current = null;
       }
+      // First attach of this src: the caller's start. A recovery remount: stay put.
+      const startPositionSec =
+        hlsAttached && video.currentTime > 0 ? video.currentTime : startPositionRef.current;
+      hlsAttached = true;
       const hls = new Hls(
-        theaterHlsConfig({ engine: playlistSubtitles }) as ConstructorParameters<typeof Hls>[0],
+        theaterHlsConfig({ engine: playlistSubtitles, startPositionSec }) as ConstructorParameters<
+          typeof Hls
+        >[0],
       );
       hlsRef.current = hls;
       onHlsRefRef.current?.(hls);
@@ -637,6 +653,17 @@ export default function TheaterPlayer({
       video.src = src;
       video.addEventListener("loadedmetadata", () => {
         if (!destroyed) {
+          // Native HLS (Safari) has no startPosition: seek before playing.
+          const start = Number(startPositionRef.current);
+          if (startPositionRef.current != null && Number.isFinite(start) && start >= 0) {
+            if (Math.abs(video.currentTime - start) > 1.5) {
+              try {
+                video.currentTime = start;
+              } catch {
+                // Seeking may be refused until the first segment is in.
+              }
+            }
+          }
           muteNativeSubs();
           startAutoplay();
         }
