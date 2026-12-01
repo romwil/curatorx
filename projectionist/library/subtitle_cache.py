@@ -405,6 +405,44 @@ def _http_status(error: BaseException) -> Optional[int]:
     return int(match.group(1)) if match else None
 
 
+def opensubtitles_error_message(error: BaseException, *, limit: int = 200) -> str:
+    """OpenSubtitles' own ``message`` from a failed call, as one short printable line.
+
+    The HTTP helper raises ``HTTP <status> from <url>: <body>``. The body is
+    OpenSubtitles' JSON reply; it never holds the key, password or token.
+    """
+    import json
+
+    _, _, detail = str(error).partition(": ")
+    detail = detail.strip()
+    message = ""
+    if detail.startswith("{"):
+        try:
+            payload = json.loads(detail)
+        except ValueError:
+            payload = None
+        if isinstance(payload, Mapping):
+            raw = payload.get("message")
+            if not raw and isinstance(payload.get("errors"), list) and payload["errors"]:
+                raw = payload["errors"][0]
+            message = str(raw or "")
+    cleaned = "".join(ch if ch.isprintable() else " " for ch in message)
+    return " ".join(cleaned.split())[:limit]
+
+
+def sign_in_rejected_message(username: str, error: Optional[BaseException] = None) -> str:
+    """What to tell the owner when OpenSubtitles refuses the account."""
+    if "@" in str(username or ""):
+        return (
+            "OpenSubtitles signs in with your username, not your email address. "
+            "Enter the username shown on your OpenSubtitles profile."
+        )
+    said = opensubtitles_error_message(error) if error is not None else ""
+    if said:
+        return f"OpenSubtitles refused the sign-in: {said}"
+    return "OpenSubtitles rejected the username or password."
+
+
 def _warn_sign_in_fallback() -> None:
     global _os_fallback_warned_at
     now = _now()
@@ -469,7 +507,7 @@ class OpenSubtitlesClient:
                 status = _http_status(error)
                 if status in (400, 401, 403):
                     raise OpenSubtitlesAuthError(
-                        "OpenSubtitles rejected the username or password."
+                        sign_in_rejected_message(self.username, error)
                     ) from None
                 if status in (406, 429):
                     raise OpenSubtitlesAuthError(
@@ -568,6 +606,14 @@ class OpenSubtitlesClient:
         payload = self._call(f"/subtitles?{query}")
         rows = payload.get("data") if isinstance(payload, Mapping) else None
         return [row for row in rows or [] if isinstance(row, Mapping)]
+
+    def user_info(self) -> Dict[str, Any]:
+        """The signed-in account's allowance (``/infos/user``). Empty in key-only mode."""
+        if not self.username or not self._password:
+            return {}
+        payload = self._call("/infos/user")
+        data = payload.get("data") if isinstance(payload, Mapping) else None
+        return dict(data) if isinstance(data, Mapping) else {}
 
     def download(self, file_id: Any) -> Tuple[bytes, Optional[int], Optional[float]]:
         payload = self._call(

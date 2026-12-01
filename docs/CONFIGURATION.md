@@ -35,7 +35,7 @@ Canonical branded variables use the `PROJECTIONIST_*` prefix.
 |---------|---------|-------------|
 | Fanart.tv key | `FANART_API_KEY` | Rich poster/backdrop art |
 | OpenSubtitles key | `PROJECTIONIST_OPENSUBTITLES_API_KEY` (wins when set) or `OPENSUBTITLES_API_KEY` | Subtitle downloads and the Investigate hash. Also settable in **Admin → Connections**; the environment wins over the saved key. |
-| OpenSubtitles account | `PROJECTIONIST_OPENSUBTITLES_USERNAME`, `PROJECTIONIST_OPENSUBTITLES_PASSWORD` | Optional sign-in so downloads use the account's daily allowance (VIP: 1,000 a day). Also settable in **Admin → Connections**; the environment wins. |
+| OpenSubtitles account | `PROJECTIONIST_OPENSUBTITLES_USERNAME`, `PROJECTIONIST_OPENSUBTITLES_PASSWORD` | Optional sign-in so downloads use the account's daily allowance (VIP: 1,000 a day). Use the OpenSubtitles **username**, not the email address. The allowance belongs to the account: a free account gets 20 a day. Also settable in **Admin → Connections**, where **Run diagnostics** checks the key, the sign-in and the downloads left today; the environment wins. |
 | TVDB key | `TVDB_API_KEY` | TV metadata parity (client present; sync wiring partial) |
 | Long synopsis source | `PROJECTIONIST_LONG_SYNOPSIS_SOURCE` | Idle long plots. Default **`wikipedia`** (free, no key, deeper plot without LLM). Prefer **`off`** to disable (also empty/`none`/`disabled`). Or `omdb` / `auto`. Never overwrites Plex/TMDB. |
 | OMDb API key | `OMDB_API_KEY` | Required only when synopsis source is `omdb` (or `auto` fallback). Free OMDb key. |

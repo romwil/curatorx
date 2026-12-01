@@ -2284,6 +2284,18 @@ export async function testService(service: string, settings: JsonObject) {
   });
 }
 
+/** Owner-only, step-by-step OpenSubtitles check. Saves nothing; never returns a secret. */
+export async function runOpenSubtitlesDiagnostics(settings: JsonObject) {
+  return api("/setup/opensubtitles/diagnostics", {
+    method: "POST",
+    body: JSON.stringify({
+      opensubtitles_api_key: settings?.opensubtitles_api_key ?? "",
+      opensubtitles_username: settings?.opensubtitles_username ?? "",
+      opensubtitles_password: settings?.opensubtitles_password ?? "",
+    }),
+  });
+}
+
 export async function getLiveChannelsStatus() {
   return api("/admin/live-channels/status");
 }

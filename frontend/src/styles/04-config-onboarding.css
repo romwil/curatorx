@@ -1065,6 +1065,44 @@
   font-weight: 600;
 }
 
+.os-diagnostics {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  justify-items: start;
+}
+
+.os-diagnostics-steps {
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.os-diagnostics-mark {
+  display: inline-block;
+  width: 1.2em;
+  font-weight: 700;
+}
+
+.os-diagnostics-fail .os-diagnostics-mark {
+  color: var(--danger);
+}
+
+.os-diagnostics-warn .os-diagnostics-mark {
+  color: var(--warning);
+}
+
+.os-diagnostics-ok .os-diagnostics-mark {
+  color: var(--success);
+}
+
 @media (max-width: 960px) {
   .connections-field-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

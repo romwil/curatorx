@@ -43,6 +43,7 @@ import {
   saveSettings,
   syncUserSeerr,
   testService,
+  runOpenSubtitlesDiagnostics,
   updateUserRole,
 } from "../api/client";
 import AdvancedSettings from "../components/AdvancedSettings";
@@ -159,7 +160,7 @@ const FIELD_HELP: Record<string, string> = {
   opensubtitles_api_key:
     "Optional. Downloads subtitles your Plex files don’t have, and helps Investigate match episodes. Uses opensubtitles.com (consumer API key).",
   opensubtitles_username:
-    "Optional. Sign in so downloads use your account’s daily allowance (VIP: 1,000 a day). Projectionist signs in for you and renews the session every day.",
+    "Optional. Your OpenSubtitles username (not your email address). Sign in so downloads use your account’s daily allowance (VIP: 1,000 a day). If your API key has a paid API package instead, leave this blank: that quota applies without sign-in.",
   opensubtitles_password: "Stored encrypted. Leave blank to keep the saved password.",
   omdb_api_key:
     "Optional. Adds IMDb-aligned plot research when configured; also supports long synopsis enrichment.",
@@ -505,6 +506,7 @@ export default function ConfigPage() {
   const [modelCatalogLoading, setModelCatalogLoading] = useState(false);
   const [connectionDrafts, setConnectionDrafts] = useState<ConnectionDrafts>({});
   const [savingConnection, setSavingConnection] = useState<string | null>(null);
+  const [osDiagnostics, setOsDiagnostics] = useState<JsParam>(null);
   const { confirm, modal } = useConfirmModal();
 
   const hasUnsavedConnections = hasDrafts(connectionDrafts);
@@ -768,6 +770,16 @@ export default function ConfigPage() {
   function editConnectionField(field: string, value: unknown) {
     setConnectionDrafts((prev) => markDraft(prev, field, settings?.[field] ?? ""));
     updateSettings({ [field]: value });
+  }
+
+  async function runOsDiagnostics() {
+    setOsDiagnostics({ loading: true });
+    try {
+      const result = await runOpenSubtitlesDiagnostics(settings);
+      setOsDiagnostics({ loading: false, result });
+    } catch (error) {
+      setOsDiagnostics({ loading: false, error: (error as ApiError).message });
+    }
   }
 
   async function saveConnection(area: string) {
@@ -2148,6 +2160,8 @@ export default function ConfigPage() {
             editField={editConnectionField}
             saveConnection={saveConnection}
             savingConnection={savingConnection}
+            osDiagnostics={osDiagnostics}
+            runOsDiagnostics={runOsDiagnostics}
             unsavedConnection={(area: string) =>
               hasDrafts(connectionDrafts, CONNECTION_FIELDS[area] || [])
             }
