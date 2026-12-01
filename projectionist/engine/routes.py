@@ -520,14 +520,38 @@ def record_playback_first_frame(
     }
 
 
+class StopSessionBody(BaseModel):
+    # Why the player left the engine (its first-frame fallback). Logged only.
+    reason: str = Field(default="", max_length=500)
+
+
+def _log_line(text: str, *, limit: int = 200) -> str:
+    """One printable line: no newlines or control characters in the log."""
+    cleaned = "".join(ch if ch.isprintable() else " " for ch in str(text or ""))
+    return " ".join(cleaned.split())[:limit]
+
+
 @router.post("/api/playback/sessions/{session_id}/stop")
-def close_playback_session(session_id: str, user=Depends(get_current_user_dep)) -> dict[str, Any]:
+def close_playback_session(
+    session_id: str,
+    body: Optional[StopSessionBody] = None,
+    user=Depends(get_current_user_dep),
+) -> dict[str, Any]:
     from projectionist.engine.session import get_engine_session, stop_engine_session
 
     try:
         session = get_engine_session(session_id, user_id=str(getattr(user, "id", "") or ""))
     except PlaybackError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message) from error
+    reason = _log_line(body.reason if body else "")
+    if reason:
+        logger.info(
+            "engine session %s (title %s, plan %s) left by the player: %s",
+            session.session_id,
+            session.rating_key,
+            getattr(session, "plan", ""),
+            reason,
+        )
     _stop_library_fallback(session, user)
     return stop_engine_session(session)
 

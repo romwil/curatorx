@@ -1214,10 +1214,10 @@ export async function reportEngineFirstFrame(sessionId: string, arrived: boolean
   });
 }
 
-export async function stopEnginePlayback(sessionId: string) {
+export async function stopEnginePlayback(sessionId: string, { reason = "" } = {}) {
   return api(`/playback/sessions/${encodeURIComponent(sessionId)}/stop`, {
     method: "POST",
-    body: "{}",
+    body: JSON.stringify(reason ? { reason: String(reason).slice(0, 500) } : {}),
   });
 }
 
