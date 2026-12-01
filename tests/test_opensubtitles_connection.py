@@ -20,7 +20,12 @@ from projectionist.web.setup import service_credential_stored
 from projectionist.web.setup import test_opensubtitles as check_opensubtitles
 from tests.owner_claim_helpers import grant_owner_claim
 
-_OS_ENV = ("PROJECTIONIST_OPENSUBTITLES_API_KEY", "OPENSUBTITLES_API_KEY")
+_OS_ENV = (
+    "PROJECTIONIST_OPENSUBTITLES_API_KEY",
+    "OPENSUBTITLES_API_KEY",
+    "PROJECTIONIST_OPENSUBTITLES_USERNAME",
+    "PROJECTIONIST_OPENSUBTITLES_PASSWORD",
+)
 _SEARCH = "projectionist.library.subtitle_cache.OpenSubtitlesClient.search"
 
 
@@ -145,6 +150,55 @@ class OpenSubtitlesConnectionApiTests(unittest.TestCase):
             revealed.json().get("value") or revealed.json().get("secret"), "saved-os-key"
         )
 
+    def test_account_password_is_encrypted_masked_and_never_revealed(self) -> None:
+        saved = self.client.put(
+            "/api/settings",
+            json={"opensubtitles_username": "will", "opensubtitles_password": "os-password"},
+        )
+        self.assertEqual(saved.status_code, 200, saved.text)
+        raw = (Path(self._tmpdir.name) / "settings.json").read_text(encoding="utf-8")
+        self.assertNotIn("os-password", raw)
+        self.assertIn('"opensubtitles_username": "will"', raw)
+        body = self.client.get("/api/settings").json()
+        self.assertEqual(body["opensubtitles_username"], "will")
+        self.assertTrue(body["opensubtitles_password_set"])
+        self.assertEqual(body["opensubtitles_password"], "")
+        revealed = self.client.post(
+            "/api/settings/secrets/reveal", json={"field": "opensubtitles_password"}
+        )
+        self.assertGreaterEqual(revealed.status_code, 400, revealed.text)
+        self.assertNotIn("os-password", revealed.text)
+
+    def test_blank_password_on_save_keeps_the_stored_one(self) -> None:
+        self.client.put(
+            "/api/settings",
+            json={"opensubtitles_username": "will", "opensubtitles_password": "os-password"},
+        )
+        again = self.client.put(
+            "/api/settings",
+            json={"opensubtitles_username": "will", "opensubtitles_password": ""},
+        )
+        self.assertEqual(again.status_code, 200, again.text)
+        stored = load_merged_settings(Path(self._tmpdir.name))
+        self.assertEqual(stored.opensubtitles_password, "os-password")
+
+    def test_owner_test_with_blank_password_uses_the_stored_one(self) -> None:
+        self.client.put(
+            "/api/settings",
+            json={
+                "opensubtitles_api_key": "k",
+                "opensubtitles_username": "will",
+                "opensubtitles_password": "os-password",
+            },
+        )
+        import projectionist.web.app as app_mod
+
+        resolved = app_mod._resolve_test_payload(
+            app_mod.TestPayload(opensubtitles_username="", opensubtitles_password="")
+        )
+        self.assertEqual(resolved["opensubtitles_username"], "will")
+        self.assertEqual(resolved["opensubtitles_password"], "os-password")
+
     def test_env_key_reports_env_source(self) -> None:
         os.environ["PROJECTIONIST_OPENSUBTITLES_API_KEY"] = "env-os-key"
         body = self.client.get("/api/settings").json()
@@ -157,7 +211,13 @@ class OpenSubtitlesConnectionApiTests(unittest.TestCase):
                 "/api/setup/test/opensubtitles", json={"opensubtitles_api_key": "good-os-key"}
             )
         self.assertEqual(ok.status_code, 200, ok.text)
-        self.assertEqual(ok.json(), {"ok": True, "message": "OpenSubtitles connected."})
+        self.assertEqual(
+            ok.json(),
+            {
+                "ok": True,
+                "message": "OpenSubtitles connected (API key only, anonymous download allowance).",
+            },
+        )
         search.assert_called_once()
         self.assertTrue(self.client.get("/api/settings").json()["opensubtitles_api_key_set"])
         certs = self.client.get("/api/setup/certifications").json()

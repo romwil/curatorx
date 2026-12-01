@@ -515,7 +515,11 @@ def register_setup_routes(app):
     ) -> Dict[str, Any]:
         del user
         resolved = _resolve_test_payload(payload)
-        result = test_opensubtitles(resolved["opensubtitles_api_key"])
+        result = test_opensubtitles(
+            resolved["opensubtitles_api_key"],
+            resolved.get("opensubtitles_username", ""),
+            resolved.get("opensubtitles_password", ""),
+        )
         _finish_test(
             "opensubtitles", payload, result, api_token=resolved["opensubtitles_api_key"]
         )

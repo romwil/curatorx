@@ -39,6 +39,7 @@ SECRET_FIELDS = (
     "tvdb_api_key",
     "fanart_api_key",
     "opensubtitles_api_key",
+    "opensubtitles_password",
     "omdb_api_key",
     "tautulli_api_key",
     "llm_api_key",
@@ -49,8 +50,11 @@ SECRET_FIELDS = (
 
 # Owner-only reveal via POST /api/settings/secrets/reveal.
 # MCP keys use rotate (one-time plaintext) instead of reveal-in-place.
+# A saved OpenSubtitles account password is replaced, never shown again.
 REVEALABLE_SECRET_FIELDS = frozenset(
-    field for field in SECRET_FIELDS if field not in {"mcp_api_key", "mcp_full_api_key"}
+    field
+    for field in SECRET_FIELDS
+    if field not in {"mcp_api_key", "mcp_full_api_key", "opensubtitles_password"}
 ) | frozenset({"seerr.api_key"})
 
 # Masked or omitted in partial PUT payloads — preserve existing when incoming is empty.
@@ -103,7 +107,7 @@ _SERVICE_FIELDS = {
     "sonarr": ("sonarr_url", "sonarr_api_key"),
     "tmdb": ("tmdb_api_key",),
     "fanart": ("fanart_api_key",),
-    "opensubtitles": ("opensubtitles_api_key",),
+    "opensubtitles": ("opensubtitles_api_key", "opensubtitles_username", "opensubtitles_password"),
     "tautulli": ("tautulli_url", "tautulli_api_key"),
     "llm": ("llm_provider", "llm_base_url", "llm_api_key", "llm_model"),
     "seerr": ("seerr_url", "seerr_api_key"),
@@ -352,16 +356,44 @@ def test_fanart(api_key: str) -> CheckResult:
         return {"ok": False, "message": str(error)}
 
 
-def test_opensubtitles(api_key: str) -> CheckResult:
+def test_opensubtitles(api_key: str, username: str = "", password: str = "") -> CheckResult:
+    """Key only: a search. With an account: a forced fresh sign-in. Never echoes secrets."""
     if not api_key:
         return {"ok": False, "message": "OpenSubtitles API key is required."}
-    try:
-        from projectionist.library.subtitle_cache import OpenSubtitlesClient
+    from projectionist.library.subtitle_cache import (
+        OpenSubtitlesAuthError,
+        OpenSubtitlesClient,
+    )
 
-        OpenSubtitlesClient(api_key.strip(), timeout=10).search({"imdb_id": 133093, "languages": "en"})
-        return {"ok": True, "message": "OpenSubtitles connected."}
-    except Exception as error:  # noqa: BLE001
+    user = str(username or "").strip()
+    client = OpenSubtitlesClient(
+        api_key.strip(), username=user, password=str(password or ""), timeout=10
+    )
+    if not user:
+        try:
+            client.search({"imdb_id": 133093, "languages": "en"})
+            return {
+                "ok": True,
+                "message": "OpenSubtitles connected (API key only, anonymous download allowance).",
+            }
+        except Exception as error:  # noqa: BLE001
+            return {"ok": False, "message": str(error)}
+    if not str(password or ""):
+        return {"ok": False, "message": "Enter the OpenSubtitles account password to sign in."}
+    try:
+        session = client._session(force=True)
+    except OpenSubtitlesAuthError as error:
         return {"ok": False, "message": str(error)}
+    except Exception:  # noqa: BLE001
+        return {"ok": False, "message": "OpenSubtitles sign-in failed."}
+    if not session:
+        return {"ok": False, "message": "OpenSubtitles sign-in failed."}
+    allowed = session.get("allowed")
+    if allowed is None:
+        return {"ok": True, "message": f"Signed in as {user}."}
+    if session.get("vip"):
+        return {"ok": True, "message": f"Signed in as {user} — VIP, {allowed} downloads a day."}
+    return {"ok": True, "message": f"Signed in as {user} — {allowed} downloads a day."}
 
 
 def test_tautulli(url: str, api_key: str) -> CheckResult:
@@ -605,6 +637,10 @@ def invalidate_certifications_on_settings_change(
             before.opensubtitles_api_key != after.opensubtitles_api_key
             or _incoming_secret_changed(
                 incoming, "opensubtitles_api_key", before.opensubtitles_api_key
+            )
+            or before.opensubtitles_username != after.opensubtitles_username
+            or _incoming_secret_changed(
+                incoming, "opensubtitles_password", before.opensubtitles_password
             )
         ),
         "tautulli": (
@@ -1014,7 +1050,14 @@ def resolve_test_payload(payload: Mapping[str, Any], existing: Settings) -> Dict
         merged["llm_provider"] = existing.llm_provider
     if not str(merged.get("llm_model") or "").strip():
         merged["llm_model"] = existing.llm_model
-    for key_field in ("tmdb_api_key", "fanart_api_key", "tvdb_api_key", "opensubtitles_api_key"):
+    for key_field in (
+        "tmdb_api_key",
+        "fanart_api_key",
+        "tvdb_api_key",
+        "opensubtitles_api_key",
+        "opensubtitles_username",
+        "opensubtitles_password",
+    ):
         if not str(merged.get(key_field) or "").strip():
             merged[key_field] = getattr(existing, key_field)
 

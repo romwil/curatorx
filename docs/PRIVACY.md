@@ -159,6 +159,8 @@ A place you save is stored on your profile and reused, so it isn't looked up aga
 
 Subtitle enrichment, the owner's **Backfill subtitles**, Play, or Live may download a caption file from OpenSubtitles and keep it on the server; the lookup sends a file hash or an IMDB id, and there is no OpenSubtitles call when the key is empty.
 
+When an OpenSubtitles account is set, Projectionist sends its username and password to opensubtitles.com to sign in, about once a day. The password is stored encrypted and never shown again.
+
 ### Watchlist and your Plex account
 
 Watchlist pins are yours. When watchlist sync with Plex is on, Projectionist uses the encrypted Plex account token from your sign-in to read and update your Plex watchlist. If that token is missing, it asks you to sign in again. It never uses the household's server token in its place.
