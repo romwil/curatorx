@@ -228,6 +228,13 @@ function persistMockedServiceTest(service: string, body: Record<string, unknown>
     if (nonEmptyString(body.fanart_api_key)) mockSettingsOverlay.fanart_api_key_set = true;
     return;
   }
+  if (service === "opensubtitles") {
+    if (nonEmptyString(body.opensubtitles_api_key)) mockSettingsOverlay.opensubtitles_api_key_set = true;
+    const osUser = nonEmptyString(body.opensubtitles_username);
+    if (osUser) mockSettingsOverlay.opensubtitles_username = osUser;
+    if (nonEmptyString(body.opensubtitles_password)) mockSettingsOverlay.opensubtitles_password_set = true;
+    return;
+  }
   if (service === "tautulli") {
     const url = nonEmptyString(body.tautulli_url);
     const key = nonEmptyString(body.tautulli_api_key);
@@ -263,6 +270,8 @@ function mergeSettingsWithMockOverlay(body: Record<string, unknown>) {
   merged.sonarr_api_key = "";
   merged.tmdb_api_key = "";
   merged.fanart_api_key = "";
+  merged.opensubtitles_api_key = "";
+  merged.opensubtitles_password = "";
   merged.tautulli_api_key = "";
   return merged;
 }
@@ -516,7 +525,7 @@ export async function mockCuratorApis(page: Page) {
     });
   });
 
-  for (const service of ["llm", "plex", "radarr", "sonarr", "tmdb", "fanart", "tautulli", "seerr"]) {
+  for (const service of ["llm", "plex", "radarr", "sonarr", "tmdb", "fanart", "opensubtitles", "tautulli", "seerr"]) {
     await page.route(`**/api/setup/test/${service}`, async (route: Route) => {
       let body: Record<string, unknown> = {};
       try {
@@ -941,6 +950,10 @@ export async function mockCuratorApis(page: Page) {
     if (nonEmptyString(body.sonarr_api_key)) mockSettingsOverlay.sonarr_api_key_set = true;
     if (nonEmptyString(body.tmdb_api_key)) mockSettingsOverlay.tmdb_api_key_set = true;
     if (nonEmptyString(body.fanart_api_key)) mockSettingsOverlay.fanart_api_key_set = true;
+    if (nonEmptyString(body.opensubtitles_api_key)) mockSettingsOverlay.opensubtitles_api_key_set = true;
+    if (nonEmptyString(body.opensubtitles_username))
+      mockSettingsOverlay.opensubtitles_username = nonEmptyString(body.opensubtitles_username);
+    if (nonEmptyString(body.opensubtitles_password)) mockSettingsOverlay.opensubtitles_password_set = true;
     if (nonEmptyString(body.tautulli_url)) mockSettingsOverlay.tautulli_url = nonEmptyString(body.tautulli_url);
     if (nonEmptyString(body.tautulli_api_key)) mockSettingsOverlay.tautulli_api_key_set = true;
 
@@ -959,6 +972,10 @@ export async function mockCuratorApis(page: Page) {
           tmdb_api_key_set: Boolean(body.tmdb_api_key) || Boolean(mockSettingsOverlay.tmdb_api_key_set),
           fanart_api_key_set:
             Boolean(body.fanart_api_key) || Boolean(mockSettingsOverlay.fanart_api_key_set),
+          opensubtitles_api_key_set:
+            Boolean(body.opensubtitles_api_key) || Boolean(mockSettingsOverlay.opensubtitles_api_key_set),
+          opensubtitles_password_set:
+            Boolean(body.opensubtitles_password) || Boolean(mockSettingsOverlay.opensubtitles_password_set),
           tautulli_api_key_set:
             Boolean(body.tautulli_api_key) || Boolean(mockSettingsOverlay.tautulli_api_key_set),
         }),

@@ -57,6 +57,7 @@ import { seerrSyncConfirmOptions } from "../lib/seerrHousehold.js";
 import {
   canToggleSecretVisibility,
   isSecretConfigured,
+  isSecretRevealable,
   secretPlaceholder,
   seerrSecretPlaceholder,
 } from "../lib/secretField.js";
@@ -96,6 +97,8 @@ const SECRET_FIELDS = [
   "tmdb_api_key",
   "tvdb_api_key",
   "fanart_api_key",
+  "opensubtitles_api_key",
+  "opensubtitles_password",
   "omdb_api_key",
   "tautulli_api_key",
   "llm_api_key",
@@ -113,6 +116,9 @@ const FIELD_LABELS: Record<string, string> = {
   tmdb_api_key: "API key",
   tvdb_api_key: "TVDB API key",
   fanart_api_key: "API key",
+  opensubtitles_api_key: "API key",
+  opensubtitles_username: "Account username",
+  opensubtitles_password: "Account password",
   omdb_api_key: "OMDb API key",
   long_synopsis_source: "Long synopsis source",
   tautulli_url: "Tautulli URL",
@@ -141,6 +147,11 @@ const FIELD_HELP: Record<string, string> = {
   tmdb_api_key: "Powers posters, details, and discovery for titles not yet in your library.",
   tvdb_api_key: "Optional TV metadata research. A TVDB v4 API key/subscription is required.",
   fanart_api_key: "Optional richer backdrop art. Leave blank if you only need TMDB.",
+  opensubtitles_api_key:
+    "Optional. Downloads subtitles your Plex files don’t have, and helps Investigate match episodes. Uses opensubtitles.com (consumer API key).",
+  opensubtitles_username:
+    "Optional. Sign in so downloads use your account’s daily allowance (VIP: 1,000 a day). Projectionist signs in for you and renews the session every day.",
+  opensubtitles_password: "Stored encrypted. Leave blank to keep the saved password.",
   omdb_api_key:
     "Optional. Adds IMDb-aligned plot research when configured; also supports long synopsis enrichment.",
   long_synopsis_source:
@@ -191,7 +202,8 @@ function SecretInput({
   onToggleVisible: () => void;
 }) {
   // Drafts reveal client-side; stored secrets load via owner-only reveal endpoint.
-  const configured = isSecretConfigured(settings, field);
+  // A write-only secret (the OpenSubtitles password) only toggles a typed draft.
+  const configured = isSecretConfigured(settings, field) && isSecretRevealable(field);
   const canReveal = canToggleSecretVisibility(value, { configured });
   const revealed = canReveal && visible && String(value ?? "").length > 0;
   return (
@@ -329,6 +341,8 @@ function serviceCredentialsPresent(service: string, settings: JsParam) {
       return Boolean(settings.tmdb_api_key_set);
     case "fanart":
       return Boolean(settings.fanart_api_key_set);
+    case "opensubtitles":
+      return Boolean(settings.opensubtitles_api_key_set);
     case "tautulli":
       return Boolean(settings.tautulli_url && settings.tautulli_api_key_set);
     case "seerr":
@@ -372,6 +386,11 @@ const INFRASTRUCTURE_SERVICES = [
 const OPTIONAL_SERVICES = [
   { id: "tmdb", label: "TMDB", fields: ["tmdb_api_key"] },
   { id: "fanart", label: "Fanart.tv", fields: ["fanart_api_key"] },
+  {
+    id: "opensubtitles",
+    label: "OpenSubtitles",
+    fields: ["opensubtitles_api_key", "opensubtitles_username", "opensubtitles_password"],
+  },
   { id: "tautulli", label: "Tautulli", fields: ["tautulli_url", "tautulli_api_key"] },
 ];
 

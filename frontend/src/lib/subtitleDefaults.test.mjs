@@ -189,6 +189,6 @@ test("Backfill card shows done, remaining, last error, and running state", () =>
   assert.equal(view.stateLabel, "Backfill running");
   assert.match(view.progressLine, /1,?200 done · 34 remaining/);
   assert.match(view.errorLine, /longer than 45s/);
-  assert.match(view.keyNote, /OpenSubtitles isn’t set up/);
+  assert.match(view.keyNote, /OpenSubtitles isn’t set up \(Admin → Connections\)/);
   assert.equal(describeSubtitleBackfill({ state: "done", done: 5, remaining: 0 }).active, false);
 });

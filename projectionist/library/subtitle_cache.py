@@ -10,8 +10,9 @@ How a file is obtained, in order (:func:`ensure_household_subtitle`):
 1. The cache already holds a usable file. Stop.
 2. Plex has a drawable household-language text track. Copy it. No
    OpenSubtitles call.
-3. OpenSubtitles, only when ``PROJECTIONIST_OPENSUBTITLES_API_KEY`` is set:
-   moviehash of the readable media file, then the IMDB id (and year) for a
+3. OpenSubtitles, only when an API key is set (Admin → Connections, or
+   ``PROJECTIONIST_OPENSUBTITLES_API_KEY``, which wins). With an optional
+   account sign-in, downloads use that account's daily allowance: moviehash of the readable media file, then the IMDB id (and year) for a
    movie, or the parent show's IMDB id plus season and episode for an episode.
 
 Bitmap tracks are skipped. An empty or malformed body is never cached.
@@ -22,12 +23,16 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import time
 import urllib.parse
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from projectionist.library import subtitle_state
-from projectionist.library.episode_investigate.capabilities import opensubtitles_api_key
+from projectionist.library.episode_investigate.capabilities import (
+    opensubtitles_api_key,
+    opensubtitles_credentials,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -381,13 +386,48 @@ def _fetch_plex_text(client: Any, stream: Mapping[str, Any]) -> str:
 # -- OpenSubtitles -----------------------------------------------------------
 
 
+class OpenSubtitlesAuthError(RuntimeError):
+    """The OpenSubtitles account sign-in failed. The message never carries a secret."""
+
+
+#: (api_key, username) -> {token, base_url, vip, allowed, expires_at}. Memory only.
+_OS_SESSIONS: Dict[Tuple[str, str], Dict[str, Any]] = {}
+_OS_SESSION_TTL_S = 23 * 3600
+_OS_SESSION_LOCK = threading.Lock()
+_OS_FALLBACK_WARN_EVERY_S = 3600
+_os_fallback_warned_at = 0.0
+#: Patched by tests to move the clock.
+_now = time.time
+
+
+def _http_status(error: BaseException) -> Optional[int]:
+    match = re.match(r"HTTP (\d{3})\b", str(error))
+    return int(match.group(1)) if match else None
+
+
+def _warn_sign_in_fallback() -> None:
+    global _os_fallback_warned_at
+    now = _now()
+    if now - _os_fallback_warned_at >= _OS_FALLBACK_WARN_EVERY_S:
+        _os_fallback_warned_at = now
+        logger.warning(
+            "OpenSubtitles sign-in failed; using the API key's anonymous allowance"
+        )
+
+
 class OpenSubtitlesClient:
-    """Minimal REST client: search, then download one file. Short timeouts."""
+    """Minimal REST client: search, then download one file. Short timeouts.
+
+    With a username and password it signs in once, reuses the token for about
+    a day, and sends downloads with it so they count against that account.
+    """
 
     def __init__(
         self,
         api_key: str,
         *,
+        username: str = "",
+        password: str = "",
         timeout: int = OPENSUBTITLES_TIMEOUT_SECONDS,
         request_json: Optional[Callable[..., Any]] = None,
         request_bytes: Optional[Callable[..., bytes]] = None,
@@ -395,43 +435,146 @@ class OpenSubtitlesClient:
         from projectionist.connectors import http
 
         self.api_key = api_key
+        self.username = str(username or "").strip()
+        self._password = str(password or "")
         self.timeout = timeout
         self._json = request_json or http.request_json
         self._bytes = request_bytes or http.request_bytes
 
-    def _headers(self) -> Dict[str, str]:
+    def __repr__(self) -> str:
+        return f"OpenSubtitlesClient(username={self.username!r})"
+
+    def _cache_key(self) -> Tuple[str, str]:
+        return (self.api_key, self.username)
+
+    def _session(self, force: bool = False) -> Optional[Dict[str, Any]]:
+        """The account session, signing in when needed. ``None`` in key-only mode."""
+        if not self.username or not self._password:
+            return None
+        key = self._cache_key()
+        with _OS_SESSION_LOCK:
+            cached = _OS_SESSIONS.get(key)
+            if cached and not force and float(cached.get("expires_at") or 0) > _now():
+                return cached
+            _OS_SESSIONS.pop(key, None)
+            try:
+                payload = self._json(
+                    f"{OPENSUBTITLES_API}/login",
+                    method="POST",
+                    headers=self._base_headers(),
+                    body={"username": self.username, "password": self._password},
+                    timeout=self.timeout,
+                )
+            except RuntimeError as error:
+                status = _http_status(error)
+                if status in (400, 401, 403):
+                    raise OpenSubtitlesAuthError(
+                        "OpenSubtitles rejected the username or password."
+                    ) from None
+                if status in (406, 429):
+                    raise OpenSubtitlesAuthError(
+                        "OpenSubtitles is limiting sign-ins right now. Try again in a minute."
+                    ) from None
+                raise OpenSubtitlesAuthError(
+                    f"OpenSubtitles sign-in failed (HTTP {status})." if status
+                    else "OpenSubtitles sign-in failed: the service did not answer."
+                ) from None
+            token = str((payload or {}).get("token") or "") if isinstance(payload, Mapping) else ""
+            if not token:
+                raise OpenSubtitlesAuthError("OpenSubtitles sign-in returned no session.")
+            user = payload.get("user") if isinstance(payload.get("user"), Mapping) else {}
+            allowed = user.get("allowed_downloads")
+            try:
+                allowed_i: Optional[int] = int(allowed) if allowed is not None else None
+            except (TypeError, ValueError):
+                allowed_i = None
+            base_url = str(payload.get("base_url") or "").strip()
+            base_url = re.sub(r"^https?://", "", base_url).strip("/") or "api.opensubtitles.com"
+            session = {
+                "token": token,
+                "base_url": base_url,
+                "vip": bool(user.get("vip")),
+                "allowed": allowed_i,
+                "expires_at": _now() + _OS_SESSION_TTL_S,
+            }
+            _OS_SESSIONS[key] = session
+            return session
+
+    def _active_session(self) -> Optional[Dict[str, Any]]:
+        """Session for a request; a failed sign-in falls back to key-only mode."""
+        try:
+            return self._session()
+        except OpenSubtitlesAuthError:
+            _warn_sign_in_fallback()
+            return None
+
+    def _drop_session(self) -> None:
+        with _OS_SESSION_LOCK:
+            _OS_SESSIONS.pop(self._cache_key(), None)
+
+    @staticmethod
+    def _api_base(session: Optional[Mapping[str, Any]]) -> str:
+        if session:
+            return f"https://{session['base_url']}/api/v1"
+        return OPENSUBTITLES_API
+
+    def _base_headers(self) -> Dict[str, str]:
         return {
             "Api-Key": self.api_key,
             "Accept": "application/json",
             "User-Agent": OPENSUBTITLES_USER_AGENT,
         }
 
-    def search(self, params: Mapping[str, Any]) -> List[Dict[str, Any]]:
-        query = urllib.parse.urlencode({k: v for k, v in sorted(params.items()) if v not in (None, "")})
+    def _headers(self, session: Optional[Mapping[str, Any]] = None) -> Dict[str, str]:
+        headers = self._base_headers()
+        if session:
+            headers["Authorization"] = f"Bearer {session['token']}"
+        return headers
+
+    def _call(self, path: str, **kwargs: Any) -> Any:
+        """One API call. A 401 with a session renews it once and retries."""
+        session = self._active_session()
         try:
-            payload = self._json(
-                f"{OPENSUBTITLES_API}/subtitles?{query}",
-                headers=self._headers(),
+            return self._json(
+                f"{self._api_base(session)}{path}",
+                headers=self._headers(session),
                 timeout=self.timeout,
+                **kwargs,
             )
         except RuntimeError as error:
+            if session is None or _http_status(error) != 401:
+                _raise_if_quota(error)
+                raise
+        self._drop_session()
+        session = self._session(force=True)
+        try:
+            return self._json(
+                f"{self._api_base(session)}{path}",
+                headers=self._headers(session),
+                timeout=self.timeout,
+                **kwargs,
+            )
+        except RuntimeError as error:
+            if _http_status(error) == 401:
+                self._drop_session()
+                raise OpenSubtitlesAuthError(
+                    "OpenSubtitles refused the renewed sign-in."
+                ) from None
             _raise_if_quota(error)
             raise
+
+    def search(self, params: Mapping[str, Any]) -> List[Dict[str, Any]]:
+        query = urllib.parse.urlencode({k: v for k, v in sorted(params.items()) if v not in (None, "")})
+        payload = self._call(f"/subtitles?{query}")
         rows = payload.get("data") if isinstance(payload, Mapping) else None
         return [row for row in rows or [] if isinstance(row, Mapping)]
 
     def download(self, file_id: Any) -> Tuple[bytes, Optional[int], Optional[float]]:
-        try:
-            payload = self._json(
-                f"{OPENSUBTITLES_API}/download",
-                method="POST",
-                headers=self._headers(),
-                body={"file_id": int(file_id), "sub_format": "srt"},
-                timeout=self.timeout,
-            )
-        except RuntimeError as error:
-            _raise_if_quota(error)
-            raise
+        payload = self._call(
+            "/download",
+            method="POST",
+            body={"file_id": int(file_id), "sub_format": "srt"},
+        )
         if not isinstance(payload, Mapping) or not payload.get("link"):
             raise RuntimeError("OpenSubtitles returned no download link")
         remaining = payload.get("remaining")
@@ -447,6 +590,14 @@ class OpenSubtitlesClient:
             max_bytes=MAX_SUBTITLE_BYTES,
         )
         return body, remaining_i, reset_at
+
+
+def opensubtitles_client(settings: Any, **kwargs: Any) -> OpenSubtitlesClient:
+    """The client for these settings: the key plus the optional account sign-in."""
+    user, password = opensubtitles_credentials(settings)
+    return OpenSubtitlesClient(
+        opensubtitles_api_key(settings), username=user, password=password, **kwargs
+    )
 
 
 def _parse_reset(value: Any) -> Optional[float]:
@@ -744,7 +895,7 @@ def ensure_household_subtitle(
         )
 
     ctx = title_subtitle_context(db, key)
-    os_client = opensubtitles or OpenSubtitlesClient(api_key)
+    os_client = opensubtitles or opensubtitles_client(settings)
 
     def _lookup() -> Dict[str, Any]:
         moviehash = _media_moviehash(settings, client, key)

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **OpenSubtitles key can be set in Admin → Connections.** One masked key field with Test and the Connected badge, stored encrypted like the other keys. `PROJECTIONIST_OPENSUBTITLES_API_KEY` (or `OPENSUBTITLES_API_KEY`) still wins when set. The Unraid template has a field for it.
+- **OpenSubtitles account sign-in: downloads use your account's daily allowance (VIP: 1,000 a day).** Add the account username and password next to the key. Projectionist signs in, keeps the session in memory, renews it about daily, and uses the server address the sign-in returns. The password is stored encrypted and is never shown again.
+
 ## [1.47.4] — 2026-12-01
 
 Start over no longer runs two streams at once.

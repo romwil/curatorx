@@ -74,6 +74,7 @@ def register_setup_routes(app):
     set_session_cookie = app_mod.set_session_cookie
     sync_settings_to_db = app_mod.sync_settings_to_db
     test_fanart = app_mod.test_fanart
+    test_opensubtitles = app_mod.test_opensubtitles
     test_llm = app_mod.test_llm
     test_plex = app_mod.test_plex
     test_radarr = app_mod.test_radarr
@@ -506,6 +507,22 @@ def register_setup_routes(app):
         resolved = _resolve_test_payload(payload)
         result = test_fanart(resolved["fanart_api_key"])
         _finish_test("fanart", payload, result, api_token=resolved["fanart_api_key"])
+        return result
+
+    @router.post("/api/setup/test/opensubtitles")
+    def api_test_opensubtitles(
+        payload: TestPayload, user=Depends(require_role("owner"))
+    ) -> Dict[str, Any]:
+        del user
+        resolved = _resolve_test_payload(payload)
+        result = test_opensubtitles(
+            resolved["opensubtitles_api_key"],
+            resolved.get("opensubtitles_username", ""),
+            resolved.get("opensubtitles_password", ""),
+        )
+        _finish_test(
+            "opensubtitles", payload, result, api_token=resolved["opensubtitles_api_key"]
+        )
         return result
 
     @router.post("/api/setup/test/tautulli")

@@ -159,6 +159,8 @@ A place you save is stored on your profile and reused, so it isn't looked up aga
 
 Subtitle enrichment, the owner's **Backfill subtitles**, Play, or Live may download a caption file from OpenSubtitles and keep it on the server; the lookup sends a file hash or an IMDB id, and there is no OpenSubtitles call when the key is empty.
 
+When an OpenSubtitles account is set, Projectionist sends its username and password to opensubtitles.com to sign in, about once a day. The password is stored encrypted and never shown again.
+
 ### Watchlist and your Plex account
 
 Watchlist pins are yours. When watchlist sync with Plex is on, Projectionist uses the encrypted Plex account token from your sign-in to read and update your Plex watchlist. If that token is missing, it asks you to sign in again. It never uses the household's server token in its place.
@@ -342,7 +344,7 @@ When the owner runs **Admin → Libraries → Investigate episodes**, Projection
 |--------|---------------------|------|
 | **Vision stills** | Up to five JPEG frames from the episode file to the chat LLM | Vision is on and the model accepts images |
 | **Identify (ACRCloud)** | A short (~12 s) audio clip to `identify-*.acrcloud.com` | Identify keys are configured |
-| **OpenSubtitles hash** | A file hash, not the video, to look up a subtitle match | `PROJECTIONIST_OPENSUBTITLES_API_KEY` (or the UI key) is set |
+| **OpenSubtitles hash** | A file hash, not the video, to look up a subtitle match | An OpenSubtitles key is set (Admin → Connections or `PROJECTIONIST_OPENSUBTITLES_API_KEY`) |
 
 Stills and clips are cached under the data directory for the current job so you can review them. Older job folders are removed when a new job starts.
 

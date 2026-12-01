@@ -34,6 +34,10 @@ ENV_TO_FIELD = {
     "TMDB_API_KEY": "tmdb_api_key",
     "TVDB_API_KEY": "tvdb_api_key",
     "FANART_API_KEY": "fanart_api_key",
+    "OPENSUBTITLES_API_KEY": "opensubtitles_api_key",
+    "PROJECTIONIST_OPENSUBTITLES_API_KEY": "opensubtitles_api_key",
+    "PROJECTIONIST_OPENSUBTITLES_USERNAME": "opensubtitles_username",
+    "PROJECTIONIST_OPENSUBTITLES_PASSWORD": "opensubtitles_password",
     "OMDB_API_KEY": "omdb_api_key",
     "PROJECTIONIST_LONG_SYNOPSIS_SOURCE": "long_synopsis_source",
     "TAUTULLI_URL": "tautulli_url",
@@ -829,6 +833,9 @@ class Settings:
     tmdb_api_key: str = ""
     tvdb_api_key: str = ""
     fanart_api_key: str = ""
+    opensubtitles_api_key: str = ""
+    opensubtitles_username: str = ""
+    opensubtitles_password: str = ""
     omdb_api_key: str = ""
     # Long-synopsis idle source: "wikipedia" (default), "omdb", "auto", or "off".
     # Missing/unset → wikipedia. Explicit empty / off / none / disabled → trickle off.
@@ -1171,6 +1178,8 @@ def secret_field_sources(data_dir: Path) -> Dict[str, str]:
         "tmdb_api_key",
         "tvdb_api_key",
         "fanart_api_key",
+        "opensubtitles_api_key",
+        "opensubtitles_password",
         "omdb_api_key",
         "tautulli_api_key",
         "llm_api_key",
