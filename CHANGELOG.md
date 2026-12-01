@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A new OpenSubtitles key is not held back by the old key's limit.** When OpenSubtitles reports a download limit, subtitle enrichment pauses until it resets. That pause was global, so after switching to a key with a paid API package, the job still skipped with "OpenSubtitles quota" until midnight UTC. The pause now records a one-way tag of the key and account that hit the limit, and applies only while those stay the same. A pause stored before this change is ignored.
+
 ## [1.47.6] — 2026-12-01
 
 OpenSubtitles says why a sign-in failed, and a diagnostics check shows each step.

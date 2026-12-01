@@ -251,6 +251,52 @@ class BackfillTests(_TaskBase):
         self.assertIn("remaining", second)
 
 
+class QuotaPauseCredentialsTests(_TaskBase):
+    """A download limit belongs to one key (or account); another key starts fresh."""
+
+    def _settings(self, key: str, username: str = "") -> Settings:
+        settings = Settings()
+        settings.opensubtitles_api_key = key
+        settings.opensubtitles_username = username
+        settings.opensubtitles_password = "pw" if username else ""
+        return settings
+
+    def test_a_new_key_is_not_held_by_the_old_keys_pause(self) -> None:
+        old = self._settings("free-key")
+        task._pause_opensubtitles(self.db, time.time() + 3600, old)
+        recorder = _Recorder()
+        with patch.object(task, "ensure_household_subtitle", new=recorder):
+            skipped = asyncio.run(task.run(self.db, old, lambda: False))
+            ran = asyncio.run(task.run(self.db, self._settings("light-package-key"), lambda: False))
+        self.assertEqual(skipped["status"], "skipped")
+        self.assertEqual(skipped["reason"], "opensubtitles_quota")
+        self.assertNotEqual(ran.get("status"), "skipped")
+        self.assertTrue(recorder.calls)
+
+    def test_signing_in_or_out_changes_whose_limit_applies(self) -> None:
+        keyed = self._settings("light-package-key")
+        task._pause_opensubtitles(self.db, time.time() + 3600, self._settings("light-package-key", "romwil"))
+        self.assertEqual(task.opensubtitles_paused_until(self.db, keyed), 0.0)
+        self.assertGreater(
+            task.opensubtitles_paused_until(self.db, self._settings("light-package-key", "romwil")),
+            time.time(),
+        )
+
+    def test_a_pause_from_before_this_change_is_ignored(self) -> None:
+        self.db.set_config(task.OPENSUBTITLES_PAUSE_KEY, str(time.time() + 3600))
+        self.assertEqual(task.opensubtitles_paused_until(self.db, self._settings("any-key")), 0.0)
+        status = task.backfill_status(self.db, self._settings("any-key"))
+        self.assertIsNone(status["opensubtitles_paused_until"])
+
+    def test_the_stored_pause_never_holds_the_key(self) -> None:
+        task._pause_opensubtitles(self.db, time.time() + 3600, self._settings("secret-key-value", "romwil"))
+        raw = self.db.get_config(task.OPENSUBTITLES_PAUSE_KEY)
+        self.assertNotIn("secret-key-value", raw)
+        self.assertNotIn("romwil", raw)
+        self.assertEqual(len(task.opensubtitles_credentials_tag(self._settings("k"))), 16)
+        self.assertEqual(task.opensubtitles_credentials_tag(Settings()), "")
+
+
 class BackfillRouteTests(_HouseholdApp):
     def test_backfill_route_is_owner_only(self) -> None:
         scheduler = IdleScheduler(self.db, self.data_dir)
