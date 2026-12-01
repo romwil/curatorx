@@ -7,6 +7,10 @@
 - **OpenSubtitles key can be set in Admin → Connections.** One masked key field with Test and the Connected badge, stored encrypted like the other keys. `PROJECTIONIST_OPENSUBTITLES_API_KEY` (or `OPENSUBTITLES_API_KEY`) still wins when set. The Unraid template has a field for it.
 - **OpenSubtitles account sign-in: downloads use your account's daily allowance (VIP: 1,000 a day).** Add the account username and password next to the key. Projectionist signs in, keeps the session in memory, renews it about daily, and uses the server address the sign-in returns. The password is stored encrypted and is never shown again.
 
+### Fixed
+
+- **Keys typed on Admin → Connections no longer vanish.** Before, a key was kept only when its Test passed, so a failed Test (or leaving the page) quietly dropped it, and the OMDb and TVDB keys had no way to save at all. Every Connections card, the library folders and the research keys now have a **Save** that stores what you typed without testing. A card with edits shows "Unsaved changes", a failed Test says "Not saved: …", and the browser warns before you leave with unsaved edits. Saving one card never stores another card's half-typed edits.
+
 ## [1.47.3] — 2026-11-30
 
 Sub-threshold Continue Watching progress no longer hijacks a fresh start.

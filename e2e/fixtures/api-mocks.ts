@@ -273,6 +273,8 @@ function mergeSettingsWithMockOverlay(body: Record<string, unknown>) {
   merged.opensubtitles_api_key = "";
   merged.opensubtitles_password = "";
   merged.tautulli_api_key = "";
+  merged.omdb_api_key = "";
+  merged.tvdb_api_key = "";
   return merged;
 }
 
