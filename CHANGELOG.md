@@ -7,6 +7,25 @@
 - **OpenSubtitles key can be set in Admin → Connections.** One masked key field with Test and the Connected badge, stored encrypted like the other keys. `PROJECTIONIST_OPENSUBTITLES_API_KEY` (or `OPENSUBTITLES_API_KEY`) still wins when set. The Unraid template has a field for it.
 - **OpenSubtitles account sign-in: downloads use your account's daily allowance (VIP: 1,000 a day).** Add the account username and password next to the key. Projectionist signs in, keeps the session in memory, renews it about daily, and uses the server address the sign-in returns. The password is stored encrypted and is never shown again.
 
+## [1.47.4] — 2026-12-01
+
+Start over no longer runs two streams at once.
+
+### Highlights
+
+- **Start over no longer runs two streams at once.** Choosing Start over on an engine title reuses the open remux instead of opening a second ffmpeg on top of the first.
+
+### Fixed
+
+- Engine Start over with an open stream seeks to 0 and reports progress; it does not call open/stop.
+- Remaining Start over stops use `stopEnginePlayback` vs `stopLibraryPlayback` by session type.
+- `generate-release-notes.sh` keeps `generated_at` when the releases array is unchanged.
+
+### Verification
+
+- Frontend unit contracts in `theaterPlayer.test.mjs`; `tests/test_generate_release_notes_stable.py`.
+- CI on #358; Hub image `romwil/projectionist:1.47.4`; QA `:8792` five manual checks; `pj roll 1.47.4` when asked.
+
 ## [1.47.3] — 2026-11-30
 
 Sub-threshold Continue Watching progress no longer hijacks a fresh start.
