@@ -2,15 +2,33 @@
 
 ## [Unreleased]
 
+## [1.47.5] — 2026-12-01
+
+OpenSubtitles in Admin → Connections, keys that stay saved, and Start over that starts over.
+
+### Highlights
+
+- **Set OpenSubtitles in Admin → Connections, and sign in so downloads use your account's daily allowance (VIP: 1,000 a day).** The key, username and password are stored encrypted; the password is never shown again. A host environment key still wins.
+- **Keys you type on Connections stay saved.** Every card has a Save. A failed Test says "Not saved", and the browser warns before you leave with unsaved edits.
+- **Start over plays from 0:00** even when Projectionist hands the title to Plex.
+
 ### Added
 
 - **OpenSubtitles key can be set in Admin → Connections.** One masked key field with Test and the Connected badge, stored encrypted like the other keys. `PROJECTIONIST_OPENSUBTITLES_API_KEY` (or `OPENSUBTITLES_API_KEY`) still wins when set. The Unraid template has a field for it.
 - **OpenSubtitles account sign-in: downloads use your account's daily allowance (VIP: 1,000 a day).** Add the account username and password next to the key. Projectionist signs in, keeps the session in memory, renews it about daily, and uses the server address the sign-in returns. The password is stored encrypted and is never shown again.
+- The engine logs why the player left an engine session (its first-frame fallback reason), on one sanitized line.
 
 ### Fixed
 
 - **Keys typed on Admin → Connections no longer vanish.** Before, a key was kept only when its Test passed, so a failed Test (or leaving the page) quietly dropped it, and the OMDb and TVDB keys had no way to save at all. Every Connections card, the library folders and the research keys now have a **Save** that stores what you typed without testing. A card with edits shows "Unsaved changes", a failed Test says "Not saved: …", and the browser warns before you leave with unsaved edits. Saving one card never stores another card's half-typed edits.
 - **Start over plays from the beginning when Projectionist hands the title to Plex.** If the engine could not show a first frame after Start over, it switched to Plex at the old resume point (for example 7:10) instead of 0:00. The switch now keeps Start over. Engine streams also start where the session says (0:00 after Start over) instead of at the newest segment of a remux that is still being written.
+- Test runs no longer read the developer's `.env`.
+
+### Verification
+
+- `tests/test_opensubtitles_connection.py`, `tests/test_opensubtitles_session.py`, `tests/test_just_for_me_and_connections.py`, `tests/test_engine_routes.py`; `frontend/src/lib/connectionDrafts.test.mjs`, `theaterPlayer.test.mjs`; `e2e/config-maintenance.spec.ts`; playback fixtures.
+- CI on #360, #362, #365, #366 and this release.
+- Hub image `romwil/projectionist:1.47.5`; QA `:8792`; `pj roll 1.47.5`.
 
 ## [1.47.4] — 2026-12-01
 
