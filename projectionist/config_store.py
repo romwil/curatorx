@@ -8,7 +8,7 @@ import os
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Type
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Type
 
 from projectionist.envcompat import resolve_env
 
@@ -958,8 +958,107 @@ class Settings:
     def save(self, path: Path) -> None:
         from projectionist.secrets_crypto import encrypt_settings_mapping
 
-        payload = encrypt_settings_mapping(asdict(self), data_dir=path.parent)
+        before = _saved_settings_or_none(path)
+        data = asdict(self)
+        kept = _keep_file_secrets_over_env(data, before)
+        payload = encrypt_settings_mapping(data, data_dir=path.parent)
         _atomic_write_json(path, payload)
+        _log_settings_write(before, data, kept=kept)
+
+
+def _saved_settings_or_none(path: Path) -> Optional[Dict[str, Any]]:
+    """What settings.json holds now (secrets decrypted), or None when it is absent or unreadable."""
+    if not path.exists():
+        return None
+    try:
+        return asdict(Settings.load(path))
+    except Exception:  # noqa: BLE001
+        logger.debug("Could not read %s before writing it", path, exc_info=True)
+        return None
+
+
+def _secret_env_overrides() -> Dict[str, str]:
+    """Top-level secret fields whose value comes from the environment right now."""
+    from projectionist.secrets_crypto import SETTINGS_SECRET_FIELDS
+
+    secrets = set(SETTINGS_SECRET_FIELDS)
+    out: Dict[str, str] = {}
+    for env_name, field_name in ENV_TO_FIELD.items():
+        if field_name not in secrets:
+            continue
+        value = resolve_env(env_name)
+        if value is not None:
+            out[field_name] = value
+    return out
+
+
+def _keep_file_secrets_over_env(data: Dict[str, Any], before: Optional[Mapping[str, Any]]) -> List[str]:
+    """Never write an environment secret into settings.json.
+
+    Writers load the merged settings, where the environment wins for secrets,
+    and save the whole object. Without this, any save while a key is set on
+    the host copies that key over the one saved in Admin. A secret that still
+    equals its environment value keeps the file's own value. A new value the
+    owner typed is written as usual. Returns the fields kept.
+    """
+    kept: List[str] = []
+    for field_name, env_value in _secret_env_overrides().items():
+        if str(data.get(field_name) or "") != env_value:
+            continue
+        data[field_name] = (before or {}).get(field_name, "") or ""
+        kept.append(field_name)
+    return kept
+
+
+def _settings_writer() -> str:
+    """``module:function`` of the code that asked for this write (outside this module)."""
+    import inspect
+
+    frame = inspect.currentframe()
+    try:
+        current = frame.f_back if frame else None
+        while current is not None:
+            module = str(current.f_globals.get("__name__") or "")
+            if module != __name__:
+                return f"{module}:{current.f_code.co_name}"
+            current = current.f_back
+    finally:
+        del frame
+    return "unknown"
+
+
+def _log_settings_write(
+    before: Optional[Mapping[str, Any]], after: Mapping[str, Any], *, kept: Sequence[str] = ()
+) -> None:
+    """Name the writer and the changed fields. Names only: values never reach the log."""
+    from projectionist.secrets_crypto import SETTINGS_SECRET_FIELDS
+
+    writer = _settings_writer()
+    if before is None:
+        logger.info("settings.json written by %s (new file)", writer)
+        return
+    changed = [
+        name
+        for name in sorted(set(before) | set(after))
+        if before.get(name) != after.get(name)
+    ]
+    if changed:
+        logger.info("settings.json written by %s (changed: %s)", writer, ", ".join(changed))
+    cleared = [
+        name
+        for name in SETTINGS_SECRET_FIELDS
+        if str(before.get(name) or "").strip() and not str(after.get(name) or "").strip()
+    ]
+    if cleared:
+        logger.warning(
+            "settings.json write by %s clears saved secret(s): %s", writer, ", ".join(cleared)
+        )
+    if kept:
+        logger.info(
+            "settings.json write by %s kept the saved value of %s (the environment sets it)",
+            writer,
+            ", ".join(kept),
+        )
 
 
 class SettingsCorruptError(RuntimeError):
