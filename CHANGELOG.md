@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- **Keys typed on Admin → Connections no longer vanish.** Before, a key was kept only when its Test passed, so a failed Test (or leaving the page) quietly dropped it, and the OMDb and TVDB keys had no way to save at all. Every Connections card, the library folders and the research keys now have a **Save** that stores what you typed without testing. A card with edits shows "Unsaved changes", a failed Test says "Not saved: …", and the browser warns before you leave with unsaved edits. Saving one card never stores another card's half-typed edits.
 - **Start over plays from the beginning when Projectionist hands the title to Plex.** If the engine could not show a first frame after Start over, it switched to Plex at the old resume point (for example 7:10) instead of 0:00. The switch now keeps Start over. Engine streams also start where the session says (0:00 after Start over) instead of at the newest segment of a remux that is still being written.
 
 ## [1.47.4] — 2026-12-01

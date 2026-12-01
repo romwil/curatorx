@@ -62,6 +62,15 @@ import {
   seerrSecretPlaceholder,
 } from "../lib/secretField.js";
 import { startVisibleBusyPoll } from "../lib/visibleBusyPoll.js";
+import {
+  cardSavePayload,
+  clearDrafts,
+  hasDrafts,
+  markDraft,
+  otherDraftValues,
+  testFailureMessage,
+} from "../lib/connectionDrafts.js";
+import type { ConnectionDrafts } from "../lib/connectionDrafts.js";
 
 const ADMIN_SECTIONS = new Set([
   "overview",
@@ -394,6 +403,17 @@ const OPTIONAL_SERVICES = [
   { id: "tautulli", label: "Tautulli", fields: ["tautulli_url", "tautulli_api_key"] },
 ];
 
+/** Fields each Connections block saves (its Save button, or a passing Test). */
+const CONNECTION_FIELDS: Record<string, string[]> = {
+  llm: ["llm_base_url", "llm_api_key", "llm_model"],
+  plex: ["plex_url", "plex_token"],
+  radarr: ["radarr_url", "radarr_api_key"],
+  sonarr: ["sonarr_url", "sonarr_api_key"],
+  folders: ["tv_root", "movies_root"],
+  research: ["omdb_api_key", "tvdb_api_key"],
+  ...Object.fromEntries(OPTIONAL_SERVICES.map(({ id, fields }) => [id, fields])),
+};
+
 function wizardPersonaPreview(persona: JsParam) {
   if (!persona) return "";
   const name = String(persona.curator_name || "Curator").trim() || "Curator";
@@ -483,7 +503,20 @@ export default function ConfigPage() {
   const [mcpKeyBusy, setMcpKeyBusy] = useState<JsParam>(null);
   const [modelCatalog, setModelCatalog] = useState<JsParam>(null);
   const [modelCatalogLoading, setModelCatalogLoading] = useState(false);
+  const [connectionDrafts, setConnectionDrafts] = useState<ConnectionDrafts>({});
+  const [savingConnection, setSavingConnection] = useState<string | null>(null);
   const { confirm, modal } = useConfirmModal();
+
+  const hasUnsavedConnections = hasDrafts(connectionDrafts);
+  useEffect(() => {
+    if (!hasUnsavedConnections) return undefined;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsavedConnections]);
 
   useEffect(() => {
     if (typeof setWizardMode === "function") {
@@ -729,6 +762,49 @@ export default function ConfigPage() {
 
   function updateSettings(patch: JsParam) {
     setSettings((prev: JsParam) => ({ ...prev, ...patch }));
+  }
+
+  /** A typed edit on Admin → Connections: kept on screen and marked unsaved. */
+  function editConnectionField(field: string, value: unknown) {
+    setConnectionDrafts((prev) => markDraft(prev, field, settings?.[field] ?? ""));
+    updateSettings({ [field]: value });
+  }
+
+  async function saveConnection(area: string) {
+    const fields = CONNECTION_FIELDS[area] || [];
+    setSavingConnection(area);
+    clearActionFeedback(area);
+    try {
+      const payload = cardSavePayload(settings, connectionDrafts, fields);
+      const saved = await saveSettings(payload);
+      const others = otherDraftValues(settings, connectionDrafts, fields);
+      setSettings((prev: JsParam) => ({ ...prev, ...payload, ...saved, ...others }));
+      setConnectionDrafts((prev) => clearDrafts(prev, fields));
+      setVisibleSecrets((prev) => {
+        const next = { ...prev };
+        for (const field of fields) delete next[field];
+        return next;
+      });
+      setActionFeedback(
+        area,
+        "success",
+        area === "folders" || area === "research"
+          ? "Saved."
+          : "Saved. Test to check the connection.",
+        { skipStatus: true },
+      );
+      try {
+        await refreshWizard();
+      } catch {
+        // Certifications refresh on the next load; the save itself succeeded.
+      }
+    } catch (error) {
+      setActionFeedback(area, "error", `Not saved: ${(error as ApiError).message}`, {
+        skipStatus: true,
+      });
+    } finally {
+      setSavingConnection(null);
+    }
   }
 
   function updateFeatureFlags(patch: JsParam) {
@@ -1036,7 +1112,11 @@ export default function ConfigPage() {
         visible={Boolean(visibleSecrets[field])}
         revealing={revealingSecret === field}
         onToggleVisible={() => toggleSecretVisibility(field)}
-        onChange={(event) => updateSettings({ [field]: event.target.value })}
+        onChange={(event) =>
+          options.onEdit
+            ? options.onEdit(field, event.target.value)
+            : updateSettings({ [field]: event.target.value })
+        }
       />
     );
   }
@@ -1327,18 +1407,26 @@ export default function ConfigPage() {
     if (!silent) clearActionFeedback(service);
     try {
       const result = await testService(service, settingsPayloadForTest(service, settings));
+      const serviceFields = CONNECTION_FIELDS[service] || [];
+      const message = result.ok
+        ? result.message
+        : testFailureMessage(result.message, hasDrafts(connectionDrafts, serviceFields));
       setTestResults((prev: JsParam) => ({
         ...prev,
         [service]: {
           state: result.ok ? "success" : "error",
-          message: result.message,
+          message,
           version: result.version,
           movie_count: result.movie_count,
           series_count: result.series_count,
         },
       }));
       if (!silent) {
-        setActionFeedback(service, result.ok ? "success" : "error", result.message);
+        setActionFeedback(service, result.ok ? "success" : "error", message);
+      }
+      if (result.ok) {
+        // A passing Test stores this service's fields on the server.
+        setConnectionDrafts((prev) => clearDrafts(prev, serviceFields));
       }
       if (result.sections) {
         setSections(result.sections);
@@ -1351,7 +1439,11 @@ export default function ConfigPage() {
       if (result.ok) {
         try {
           const saved = await getSettings();
-          nextSettings = { ...settings, ...saved };
+          nextSettings = {
+            ...settings,
+            ...saved,
+            ...otherDraftValues(settings, connectionDrafts, serviceFields),
+          };
           setSettings(nextSettings);
         } catch (error) {
           if (!silent) {
@@ -1400,12 +1492,16 @@ export default function ConfigPage() {
         await refreshWizard();
       }
     } catch (error) {
+      const message = testFailureMessage(
+        (error as ApiError).message,
+        hasDrafts(connectionDrafts, CONNECTION_FIELDS[service] || []),
+      );
       setTestResults((prev: JsParam) => ({
         ...prev,
-        [service]: { state: "error", message: (error as ApiError).message },
+        [service]: { state: "error", message },
       }));
       if (!silent) {
-        setActionFeedback(service, "error", (error as ApiError).message);
+        setActionFeedback(service, "error", message);
       }
       setCertifications((prev: JsParam) => ({
         ...prev,
@@ -2049,6 +2145,12 @@ export default function ConfigPage() {
             refreshModelCatalog={refreshModelCatalog}
             runTest={runTest}
             testing={testing}
+            editField={editConnectionField}
+            saveConnection={saveConnection}
+            savingConnection={savingConnection}
+            unsavedConnection={(area: string) =>
+              hasDrafts(connectionDrafts, CONNECTION_FIELDS[area] || [])
+            }
             certifications={certifications}
             testResults={testResults}
             actionAlert={actionAlert}

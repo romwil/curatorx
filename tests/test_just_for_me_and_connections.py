@@ -109,6 +109,43 @@ class JustForMeAndConnectionsTests(unittest.TestCase):
             self.client.get("/api/setup/certifications").json()["services"]["fanart"]["certified"]
         )
 
+    def test_card_save_without_a_test_keeps_fanart_and_tautulli(self) -> None:
+        """Connections Save: the full settings body with one card's fields, no Test."""
+        body = self.client.get("/api/settings").json()
+        body.update(
+            {
+                "fanart_api_key": "saved-fanart-key",
+                "tautulli_url": "http://tautulli.test:8181",
+                "tautulli_api_key": "saved-tautulli-key",
+            }
+        )
+        saved = self.client.put("/api/settings", json=body)
+        self.assertEqual(saved.status_code, 200, saved.text)
+
+        reloaded = self.client.get("/api/settings").json()
+        self.assertTrue(reloaded["fanart_api_key_set"])
+        self.assertTrue(reloaded["tautulli_api_key_set"])
+        self.assertEqual(reloaded["tautulli_url"], "http://tautulli.test:8181")
+        self.assertEqual(reloaded["fanart_api_key"], "")
+
+        # A later save of another card sends these secrets blank: they are kept.
+        reloaded["omdb_api_key"] = "saved-omdb-key"
+        again = self.client.put("/api/settings", json=reloaded)
+        self.assertEqual(again.status_code, 200, again.text)
+        for field, value in (
+            ("fanart_api_key", "saved-fanart-key"),
+            ("tautulli_api_key", "saved-tautulli-key"),
+            ("omdb_api_key", "saved-omdb-key"),
+        ):
+            revealed = self.client.post("/api/settings/secrets/reveal", json={"field": field})
+            self.assertEqual(revealed.status_code, 200, revealed.text)
+            self.assertEqual(
+                revealed.json().get("value") or revealed.json().get("secret"), value, field
+            )
+        self.assertEqual(
+            self.client.get("/api/settings").json()["tautulli_url"], "http://tautulli.test:8181"
+        )
+
     def test_successful_plex_test_persists_the_token(self) -> None:
         with patch(
             "projectionist.web.setup.PlexClient.list_sections",
