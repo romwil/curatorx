@@ -102,7 +102,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 # The Docker socket is root on the host. Refuse before any container is created.
 if [[ -n "${MOUNT_DOCKER_SOCK:-}" || -n "${_REQUESTED_DOCKER_SOCK}" ]]; then
-  die "Refusing to mount a Docker socket. Unset MOUNT_DOCKER_SOCK and DOCKER_SOCK. Use a Tunarr URL instead."
+  die "Refusing to mount a Docker socket. Unset MOUNT_DOCKER_SOCK and DOCKER_SOCK in .env. Projectionist does not use it."
 fi
 
 command -v docker >/dev/null 2>&1 || die "docker not found in PATH"
@@ -145,9 +145,6 @@ ENV_KEYS=(
   PROJECTIONIST_MCP_FULL_CONFIRM
   PROJECTIONIST_SECRETS_KEY
   PROJECTIONIST_LOG_LEVEL
-  PROJECTIONIST_HOST_IP HOST_IP
-  PROJECTIONIST_TUNARR_PUBLIC_URL PROJECTIONIST_TUNARR_HOST_PORT PROJECTIONIST_TUNARR_HDHR_PORT
-  PROJECTIONIST_TUNARR_MEDIA_BINDS
   PROJECTIONIST_TV_MEDIA PROJECTIONIST_MOVIE_MEDIA PROJECTIONIST_PREROLL_MEDIA
   TV_ROOT MOVIES_ROOT PREROLL_ROOT
   CURATORX_OWNER_USERNAME CURATORX_OWNER_PASSWORD
@@ -155,7 +152,6 @@ ENV_KEYS=(
   CURATORX_MCP_API_KEY CURATORX_MCP_FULL_API_KEY
   CURATORX_MCP_FULL_CONFIRM
   CURATORX_LOG_LEVEL
-  CURATORX_HOST_IP CURATORX_TUNARR_PUBLIC_URL
 )
 
 run_plain_docker() {
@@ -198,7 +194,6 @@ run_plain_docker() {
     -e DATA_DIR=/config
     -e PORT=8788
     -e PROJECTIONIST_THEATER_PORT=8791
-    -e "PROJECTIONIST_HOST_DATA_DIR=${CONFIG_DIR}"
   )
   local key val
   for key in "${ENV_KEYS[@]}"; do
@@ -446,7 +441,6 @@ log "Config bind: $CONFIG_DIR → /config (preserved)"
 log "TV library (rw): $TV_MEDIA → /tv (and same-path when host dir exists)"
 log "Movie library (rw): $MOVIE_MEDIA → /movies (and same-path when host dir exists)"
 log "Preroll bumpers (rw): $PREROLL_MEDIA → /preroll (and same-path when host dir exists)"
-log "Host data dir (Tunarr binds): PROJECTIONIST_HOST_DATA_DIR=$CONFIG_DIR"
 
 # Baseline: the smoke must pass on the CURRENT image before we replace it.
 # If it fails here, the check is broken — not the release we were about to pull.
