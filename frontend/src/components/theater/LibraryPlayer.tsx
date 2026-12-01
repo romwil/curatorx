@@ -30,10 +30,7 @@ import { isCompactPlayViewport, isPhonePlayViewport } from "../../lib/chatLayout
 import { useTitleDetail } from "../../hooks/useTitleDetail";
 import EndCardRatingPrompt from "./EndCardRatingPrompt";
 import { rememberContinueWatchingProgress } from "../../lib/exploreHubCache.js";
-import {
-  playerBarActions,
-  shrinkOntoPage,
-} from "../../lib/inAppPip.js";
+import { playerBarActions, shrinkOntoPage } from "../../lib/inAppPip.js";
 import {
   SEEK_FAILED_MESSAGE,
   SEEK_PICTURE_TIMEOUT_MS,
@@ -94,7 +91,11 @@ import TheaterPlayer from "./TheaterPlayer";
 import LibraryPlayerOsd from "./LibraryPlayerOsd";
 import PrerollStage from "./PrerollStage";
 import WarmupScreen from "./WarmupScreen";
-import { filmReadyForHandoff, shouldPreloadDuringPreroll, warmupShouldShow } from "../../lib/warmupScreen.js";
+import {
+  filmReadyForHandoff,
+  shouldPreloadDuringPreroll,
+  warmupShouldShow,
+} from "../../lib/warmupScreen.js";
 
 function displayHeadline(session: any) {
   if (!session) return "Play";
@@ -397,9 +398,11 @@ export default function LibraryPlayer({
         if (resolved.empty && !resolved.burnInTracks.length) {
           setSubListNote(
             downloadMessage ||
-              (listed?.ok === false ? listed?.message || "" : listed?.streams?.length
-                ? SUBTITLE_NO_TEXT_TRACKS
-                : SUBTITLE_EMPTY_TRACKS),
+              (listed?.ok === false
+                ? listed?.message || ""
+                : listed?.streams?.length
+                  ? SUBTITLE_NO_TEXT_TRACKS
+                  : SUBTITLE_EMPTY_TRACKS),
           );
         } else {
           setSubListNote("");
@@ -471,13 +474,18 @@ export default function LibraryPlayer({
     if (!current?.session_id) return;
     const video = videoRef.current;
     try {
-      const timeMs = (extra as any).time_ms ?? playheadMsFromMedia({
-        currentTimeSec: video?.currentTime || 0,
-        originMs: seekTimelineOriginRef.current,
-      });
+      const timeMs =
+        (extra as any).time_ms ??
+        playheadMsFromMedia({
+          currentTimeSec: video?.currentTime || 0,
+          originMs: seekTimelineOriginRef.current,
+        });
       const durationMs = (extra as any).duration_ms ?? Math.round((video?.duration || 0) * 1000);
       if (current.engine) {
-        await progressEnginePlayback(current.session_id, { time_ms: timeMs, duration_ms: durationMs });
+        await progressEnginePlayback(current.session_id, {
+          time_ms: timeMs,
+          duration_ms: durationMs,
+        });
         await stopEnginePlayback(current.session_id);
       } else {
         await stopLibraryPlayback(current.session_id, {
@@ -557,7 +565,8 @@ export default function LibraryPlayer({
     const playhead = Number(video?.currentTime);
     const playheadSeconds = Number.isFinite(playhead) ? playhead : 0;
     const bytesMoved = loaded > progress.bytes;
-    const playheadMoved = progress.playhead >= 0 && Math.abs(playheadSeconds - progress.playhead) > 0.05;
+    const playheadMoved =
+      progress.playhead >= 0 && Math.abs(playheadSeconds - progress.playhead) > 0.05;
     if (progress.playhead < 0 || bytesMoved || playheadMoved) {
       progress.changedAt = Date.now();
     }
@@ -576,27 +585,30 @@ export default function LibraryPlayer({
     });
   }, []);
 
-  const runEngineFirstFrameFallback = useCallback(async (decision: { fallback?: boolean; reason?: string }) => {
-    if (engineFallbackRef.current || pictureHoldRef.current) return;
-    const current = sessionRef.current;
-    if (!current?.engine || !current.session_id) return;
-    if (!decision?.fallback || !decision.reason) return;
-    engineFallbackRef.current = true;
-    void noteTryFrame(false);
-    const result = await settleEngineFirstFrame({
-      reason: decision.reason,
-      retried: false,
-      stopEngine: () => stopEnginePlayback(current.session_id),
-      startLibrary: async () =>
-        startLibraryPlayback(key, {
-          startOver: false,
-          rec: recRef.current,
-          profile: await detectBrowserPlaybackProfile(),
-        }),
-    });
-    if (sessionRef.current !== current) return;
-    applyEngineFallback(result.session);
-  }, [applyEngineFallback, key, noteTryFrame]);
+  const runEngineFirstFrameFallback = useCallback(
+    async (decision: { fallback?: boolean; reason?: string }) => {
+      if (engineFallbackRef.current || pictureHoldRef.current) return;
+      const current = sessionRef.current;
+      if (!current?.engine || !current.session_id) return;
+      if (!decision?.fallback || !decision.reason) return;
+      engineFallbackRef.current = true;
+      void noteTryFrame(false);
+      const result = await settleEngineFirstFrame({
+        reason: decision.reason,
+        retried: false,
+        stopEngine: () => stopEnginePlayback(current.session_id),
+        startLibrary: async () =>
+          startLibraryPlayback(key, {
+            startOver: false,
+            rec: recRef.current,
+            profile: await detectBrowserPlaybackProfile(),
+          }),
+      });
+      if (sessionRef.current !== current) return;
+      applyEngineFallback(result.session);
+    },
+    [applyEngineFallback, key, noteTryFrame],
+  );
 
   useEffect(() => {
     const attached = Boolean(
@@ -627,11 +639,15 @@ export default function LibraryPlayer({
           try {
             const fresh = await readEnginePlayback(current.session_id);
             const next = String(fresh?.state || "");
-            if (next && sessionRef.current?.session_id === current.session_id && next !== current.state) {
+            if (
+              next &&
+              sessionRef.current?.session_id === current.session_id &&
+              next !== current.state
+            ) {
               sessionRef.current = { ...sessionRef.current, state: next };
-                setSession((prev: any) =>
-                  prev && prev.session_id === current.session_id ? { ...prev, state: next } : prev,
-                );
+              setSession((prev: any) =>
+                prev && prev.session_id === current.session_id ? { ...prev, state: next } : prev,
+              );
             }
           } catch {
             // The 30 second cap still ends a session the server stopped answering.
@@ -672,15 +688,23 @@ export default function LibraryPlayer({
     session?.stream_url,
   ]);
 
-  const handleEngineHlsError = useCallback((data: any) => {
-    if (!data?.fatal || !sessionRef.current?.engine || engineFallbackRef.current || pictureHoldRef.current) {
-      return false;
-    }
-    const decision = engineClock(String(data.details || data.type || "playback error"));
-    if (!decision.fallback) return false;
-    void runEngineFirstFrameFallback(decision);
-    return true;
-  }, [engineClock, runEngineFirstFrameFallback]);
+  const handleEngineHlsError = useCallback(
+    (data: any) => {
+      if (
+        !data?.fatal ||
+        !sessionRef.current?.engine ||
+        engineFallbackRef.current ||
+        pictureHoldRef.current
+      ) {
+        return false;
+      }
+      const decision = engineClock(String(data.details || data.type || "playback error"));
+      if (!decision.fallback) return false;
+      void runEngineFirstFrameFallback(decision);
+      return true;
+    },
+    [engineClock, runEngineFirstFrameFallback],
+  );
 
   useEffect(() => {
     if (status !== "paused" || !session?.session_id || session?.engine) return undefined;
@@ -787,9 +811,12 @@ export default function LibraryPlayer({
     centerTimerRef.current = window.setTimeout(() => setCenterPlayOn(false), hold.hideAfterMs);
   }, []);
 
-  useEffect(() => () => {
-    if (centerTimerRef.current) window.clearTimeout(centerTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (centerTimerRef.current) window.clearTimeout(centerTimerRef.current);
+    },
+    [],
+  );
 
   const handleHlsRef = useCallback((hls: any) => {
     hlsRef.current = hls;
@@ -877,11 +904,14 @@ export default function LibraryPlayer({
         }
         const payload = await chooseWebPlayback({
           features: await getFeatures().catch(() => null),
-          openEngine: async () => openEnginePlayback(key, {
-            profile: await detectBrowserPlaybackProfile(),
-            startOver,
-            preroll: shouldPlayMoviePreroll(sessionRef.current) && (startOver || !Number(sessionRef.current?.view_offset_ms)),
-          }),
+          openEngine: async () =>
+            openEnginePlayback(key, {
+              profile: await detectBrowserPlaybackProfile(),
+              startOver,
+              preroll:
+                shouldPlayMoviePreroll(sessionRef.current) &&
+                (startOver || !Number(sessionRef.current?.view_offset_ms)),
+            }),
           startPlex: async () =>
             startLibraryPlayback(key, {
               startOver,
@@ -929,10 +959,11 @@ export default function LibraryPlayer({
       try {
         const payload = await chooseWebPlayback({
           features: await getFeatures().catch(() => null),
-          openEngine: async () => openEnginePlayback(key, {
-            profile: await detectBrowserPlaybackProfile(),
-            startOver: false,
-          }),
+          openEngine: async () =>
+            openEnginePlayback(key, {
+              profile: await detectBrowserPlaybackProfile(),
+              startOver: false,
+            }),
           startPlex: async () =>
             startLibraryPlayback(key, {
               startOver: false,
@@ -1203,7 +1234,12 @@ export default function LibraryPlayer({
     const current = sessionRef.current;
     if (!current?.session_id) return;
     const now = Date.now();
-    if (state !== "stopped" && state !== "paused" && !shouldSendProgress(lastProgressAtRef.current, now)) return;
+    if (
+      state !== "stopped" &&
+      state !== "paused" &&
+      !shouldSendProgress(lastProgressAtRef.current, now)
+    )
+      return;
     lastProgressAtRef.current = now;
     const timeMs = playheadMsFromMedia({
       currentTimeSec: video?.currentTime || 0,
@@ -1235,10 +1271,12 @@ export default function LibraryPlayer({
     } catch {
       // Some browsers reject currentTime before metadata.
     }
-    setNowMs(playheadMsFromMedia({
-      currentTimeSec: next,
-      originMs: seekTimelineOriginRef.current,
-    }));
+    setNowMs(
+      playheadMsFromMedia({
+        currentTimeSec: next,
+        originMs: seekTimelineOriginRef.current,
+      }),
+    );
     const label = deltaSeconds < 0 ? `−${Math.abs(deltaSeconds)}s` : `+${deltaSeconds}s`;
     setSkipChip(label);
     window.setTimeout(() => setSkipChip(""), 900);
@@ -1397,17 +1435,20 @@ export default function LibraryPlayer({
     }, SEEK_RESTART_DEBOUNCE_MS);
   }
 
-  const handleHlsError = useCallback((data: any) => {
-    if (handleEngineHlsError(data)) return true;
-    const current = sessionRef.current;
-    if (!data?.fatal || !current?.session_id || current.engine) return false;
-    if (data.type !== "networkError") return false;
-    const now = Date.now();
-    if (now - plexRecoverRef.current < 15_000) return false;
-    plexRecoverRef.current = now;
-    applySeekRestart(Math.max(0, Math.round(displayedPlayheadMs())));
-    return true;
-  }, [handleEngineHlsError]);
+  const handleHlsError = useCallback(
+    (data: any) => {
+      if (handleEngineHlsError(data)) return true;
+      const current = sessionRef.current;
+      if (!data?.fatal || !current?.session_id || current.engine) return false;
+      if (data.type !== "networkError") return false;
+      const now = Date.now();
+      if (now - plexRecoverRef.current < 15_000) return false;
+      plexRecoverRef.current = now;
+      applySeekRestart(Math.max(0, Math.round(displayedPlayheadMs())));
+      return true;
+    },
+    [handleEngineHlsError],
+  );
 
   /** Switching to/from Plex burn-in restarts the transcode at the playhead. */
   async function restartPlaybackCaptions(subtitleStreamId: any, offsetMs: any) {
@@ -1451,10 +1492,12 @@ export default function LibraryPlayer({
       } catch {
         // Metadata may not be ready yet. The VOD playlist still seeks once it is.
       }
-      setNowMs(playheadMsFromMedia({
-        currentTimeSec: target,
-        originMs: seekTimelineOriginRef.current,
-      }));
+      setNowMs(
+        playheadMsFromMedia({
+          currentTimeSec: target,
+          originMs: seekTimelineOriginRef.current,
+        }),
+      );
       return;
     }
     if (video && canLocalSeekTo(video, target) && !seekReloadArmedRef.current) {
@@ -1472,10 +1515,12 @@ export default function LibraryPlayer({
       } catch {
         // Some browsers reject currentTime before metadata.
       }
-      setNowMs(playheadMsFromMedia({
-        currentTimeSec: target,
-        originMs: seekTimelineOriginRef.current,
-      }));
+      setNowMs(
+        playheadMsFromMedia({
+          currentTimeSec: target,
+          originMs: seekTimelineOriginRef.current,
+        }),
+      );
       return;
     }
     applySeekRestart(targetMs);
@@ -1673,7 +1718,10 @@ export default function LibraryPlayer({
       }
       {
         const root = document.querySelector("[data-testid='library-player']");
-        if (root?.classList.contains("theater-player--immersive") || videoRef.current?.webkitDisplayingFullscreen) {
+        if (
+          root?.classList.contains("theater-player--immersive") ||
+          videoRef.current?.webkitDisplayingFullscreen
+        ) {
           toggleTheaterFullscreen(root, { video: videoRef.current });
           return;
         }
@@ -1827,10 +1875,12 @@ export default function LibraryPlayer({
         onTimeUpdate={(video) => {
           if ((video.videoWidth || 0) > 0) setPictureOn(true);
           if (!scrubbingRef.current && !pictureHoldRef.current) {
-            setNowMs(playheadMsFromMedia({
-              currentTimeSec: video.currentTime || 0,
-              originMs: seekTimelineOriginRef.current,
-            }));
+            setNowMs(
+              playheadMsFromMedia({
+                currentTimeSec: video.currentTime || 0,
+                originMs: seekTimelineOriginRef.current,
+              }),
+            );
           }
           if (video.duration) setDurationMs(Math.round(video.duration * 1000));
           const ranges = bufferedRanges(video);
@@ -1873,7 +1923,9 @@ export default function LibraryPlayer({
                 plan: sessionRef.current?.plan,
                 engine: Boolean(sessionRef.current?.engine),
               });
-              setPrerollLead(shouldPreloadDuringPreroll({ currentTime: current, duration, filmReady: ready }));
+              setPrerollLead(
+                shouldPreloadDuringPreroll({ currentTime: current, duration, filmReady: ready }),
+              );
             }}
             onDone={() => {
               const current = sessionRef.current;
