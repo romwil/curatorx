@@ -812,6 +812,40 @@ export default function LibraryPlayer({
   const begin = useCallback(
     async ({ startOver = false } = {}) => {
       if (!key || startingRef.current) return;
+      const open = sessionRef.current;
+      if (startOver && open?.engine && open.session_id && open.stream_url) {
+        const restarted = { ...open, view_offset_ms: 0, can_resume: false };
+        sessionRef.current = restarted;
+        setSession(restarted);
+        setResumeOpen(false);
+        setEnded(false);
+        setError("");
+        setNowMs(0);
+        rememberPlayedProgress(open, 0, Number(open.duration_ms) || 0);
+        void progressEnginePlayback(open.session_id, {
+          time_ms: 0,
+          duration_ms: Number(open.duration_ms) || 0,
+        }).catch(() => {});
+        const video = videoRef.current;
+        if (video) {
+          try {
+            video.currentTime = 0;
+          } catch {
+            // The silent-seek effect sees view_offset_ms 0 and leaves the stream at the start.
+          }
+        }
+        if (shouldPlayMoviePreroll(open)) {
+          try {
+            setPreroll(normalizePrerollPayload(await fetchNextPreroll("movie")));
+          } catch {
+            setPreroll(null);
+          }
+        } else {
+          setPreroll(null);
+        }
+        setStatus("ready");
+        return;
+      }
       if (!startOver && sessionRef.current?.stream_url) {
         setResumeOpen(false);
         setEnded(false);
@@ -828,9 +862,14 @@ export default function LibraryPlayer({
       setStatus("loading");
       try {
         if (sessionRef.current?.session_id && startOver) {
+          const previous = sessionRef.current;
           try {
-            await stopLibraryPlayback(sessionRef.current.session_id, { time_ms: 0 });
-            rememberPlayedProgress(sessionRef.current, 0, Number(sessionRef.current.duration_ms) || 0);
+            if (previous.engine) {
+              await stopEnginePlayback(previous.session_id);
+            } else {
+              await stopLibraryPlayback(previous.session_id, { time_ms: 0 });
+            }
+            rememberPlayedProgress(previous, 0, Number(previous.duration_ms) || 0);
           } catch {
             // replace the session below
           }

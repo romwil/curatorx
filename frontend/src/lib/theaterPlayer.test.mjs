@@ -1032,3 +1032,32 @@ test("libraryWatchTo carries a pick id only when given", () => {
   });
   assert.equal("rec" in libraryWatchTo("99", { pathname: "/chat", search: "" }, {}).state, false);
 });
+
+test("Start over reuses an open engine session; Plex and bare engine stop on the right route", () => {
+  const root = dirname(fileURLToPath(import.meta.url));
+  const library = readFileSync(join(root, "../components/theater/LibraryPlayer.tsx"), "utf8");
+  const beginStart = library.indexOf("const begin = useCallback(");
+  assert.ok(beginStart >= 0, "begin callback");
+  const beginBody = library.slice(beginStart, library.indexOf("[key],", beginStart));
+
+  // Engine session with stream_url: Start over reuses the open remux (no new open, no stop).
+  const reuseMatch = beginBody.match(
+    /if \(startOver && open\?\.engine && open\.session_id && open\.stream_url\) \{([\s\S]*?)\n      \}/,
+  );
+  assert.ok(reuseMatch, "engine Start over reuse block");
+  const reuseBlock = reuseMatch[1];
+  assert.doesNotMatch(reuseBlock, /openEnginePlayback/);
+  assert.doesNotMatch(reuseBlock, /stopEnginePlayback|stopLibraryPlayback/);
+  assert.match(reuseBlock, /view_offset_ms:\s*0/);
+  assert.match(reuseBlock, /progressEnginePlayback\(open\.session_id,\s*\{[\s\S]*?time_ms:\s*0/);
+  assert.match(reuseBlock, /setResumeOpen\(false\)/);
+  assert.match(reuseBlock, /setStatus\("ready"\);\s*return;/);
+
+  // Remaining Start over stop routes by engine vs Plex before opening a new session.
+  assert.match(
+    beginBody,
+    /if \(sessionRef\.current\?\.session_id && startOver\) \{\s*const previous = sessionRef\.current;\s*try \{\s*if \(previous\.engine\) \{\s*await stopEnginePlayback\(previous\.session_id\);\s*\} else \{\s*await stopLibraryPlayback\(previous\.session_id, \{ time_ms: 0 \}\);/,
+  );
+  assert.match(beginBody, /startLibraryPlayback\(key,\s*\{[\s\S]*?startOver/);
+  assert.match(beginBody, /openEnginePlayback\(key,\s*\{[\s\S]*?startOver/);
+});
