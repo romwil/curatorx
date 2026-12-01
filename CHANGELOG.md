@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed (settings)
+
+- **A key set on the host no longer overwrites the key saved in Admin.** Every settings writer loads the merged settings, where the host environment wins for secrets, and saves the whole object. So any save while, say, `PROJECTIONIST_OPENSUBTITLES_API_KEY` was set copied that key over the one saved in Connections (production, 2026-12-01: clearing the OpenSubtitles username replaced the saved Light key with the host's free key). `Settings.save` now keeps the file's own value for a secret that still equals its environment value. A new value typed while the environment is set is still saved.
+- **Each settings.json write names its writer.** The log says which code wrote the file and which fields changed (names only, never values), and warns when a write clears a saved secret.
+
 ### Added
 
 - **OpenSubtitles diagnostics on Admin → Connections.** **Run diagnostics** on the OpenSubtitles card checks each step on its own line: which key is used (typed, saved, or the host environment, and whether a saved key is being ignored), a key-only search, the username, the password, a fresh sign-in (VIP and the API server it returns), and the downloads left today. When the signed-in account is not VIP, it says that a paid API package on the key applies to downloads without sign-in. It uses what is typed on the card, saves nothing, and never shows the key, password or token. Owner only.
