@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **OpenSubtitles diagnostics on Admin → Connections.** **Run diagnostics** on the OpenSubtitles card checks each step on its own line: which key is used (typed, saved, or the host environment, and whether a saved key is being ignored), a key-only search, the username, the password, a fresh sign-in (VIP and the API server it returns), and the downloads left today. When the signed-in account is not VIP, it says that a paid API package on the key applies to downloads without sign-in. It uses what is typed on the card, saves nothing, and never shows the key, password or token. Owner only.
+
+### Fixed
+
+- **A refused OpenSubtitles sign-in says why.** OpenSubtitles' own message is shown instead of a generic "rejected the username or password". An email address in the username gets a plain hint: OpenSubtitles signs in with the username shown on your profile, not your email.
+
 ## [1.47.5] — 2026-12-01
 
 OpenSubtitles in Admin → Connections, keys that stay saved, and Start over that starts over.
