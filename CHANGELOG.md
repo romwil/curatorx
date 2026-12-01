@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [1.47.6] — 2026-12-01
+
+OpenSubtitles says why a sign-in failed, and a diagnostics check shows each step.
+
+### Highlights
+
+- **Run diagnostics on the OpenSubtitles card** shows, one line per step, which key is used, whether search and sign-in work, VIP status, and downloads left today, without showing any secret.
+- **A refused OpenSubtitles sign-in says why.** An email address in the username field gets a plain hint to use the username.
+
 ### Added
 
 - **OpenSubtitles diagnostics on Admin → Connections.** **Run diagnostics** on the OpenSubtitles card checks each step on its own line: which key is used (typed, saved, or the host environment, and whether a saved key is being ignored), a key-only search, the username, the password, a fresh sign-in (VIP and the API server it returns), and the downloads left today. When the signed-in account is not VIP, it says that a paid API package on the key applies to downloads without sign-in. It uses what is typed on the card, saves nothing, and never shows the key, password or token. Owner only.
@@ -13,6 +22,12 @@
 ### Changed
 
 - `scripts/unraid-rollout.sh` no longer passes Tunarr settings (`PROJECTIONIST_TUNARR_*`, `PROJECTIONIST_HOST_IP` / `HOST_IP`, `CURATORX_TUNARR_PUBLIC_URL`, `CURATORX_HOST_IP`) or `PROJECTIONIST_HOST_DATA_DIR` into the container. Live uses the local lineup; those were only for the old Tunarr orchestration. The socket refusal now says to unset the `.env` lines, since Projectionist does not use the socket.
+
+### Verification
+
+- `tests/test_opensubtitles_diagnostics.py` (messages, every diagnostics path, owner-only route, no secret in any output), `e2e/config-maintenance.spec.ts` (the diagnostics panel); `bash -n scripts/unraid-rollout.sh`.
+- Production check before the fix: OpenSubtitles answered the sign-in with HTTP 400 "use your username and not your email".
+- CI on #368, #369 and this release.
 
 ## [1.47.5] — 2026-12-01
 
