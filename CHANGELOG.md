@@ -2,9 +2,18 @@
 
 ## [Unreleased]
 
-### Fixed (subtitles)
+### Fixed
 
 - **A new OpenSubtitles key is not held back by the old key's limit.** When OpenSubtitles reports a download limit, subtitle enrichment pauses until it resets. That pause was global, so after switching to a key with a paid API package, the job still skipped with "OpenSubtitles quota" until midnight UTC. The pause now records a one-way tag of the key and account that hit the limit, and applies only while those stay the same. A pause stored before this change is ignored.
+
+## [1.47.6] — 2026-12-01
+
+OpenSubtitles says why a sign-in failed, and a diagnostics check shows each step.
+
+### Highlights
+
+- **Run diagnostics on the OpenSubtitles card** shows, one line per step, which key is used, whether search and sign-in work, VIP status, and downloads left today, without showing any secret.
+- **A refused OpenSubtitles sign-in says why.** An email address in the username field gets a plain hint to use the username.
 
 ### Added
 
@@ -17,6 +26,12 @@
 ### Changed
 
 - `scripts/unraid-rollout.sh` no longer passes Tunarr settings (`PROJECTIONIST_TUNARR_*`, `PROJECTIONIST_HOST_IP` / `HOST_IP`, `CURATORX_TUNARR_PUBLIC_URL`, `CURATORX_HOST_IP`) or `PROJECTIONIST_HOST_DATA_DIR` into the container. Live uses the local lineup; those were only for the old Tunarr orchestration. The socket refusal now says to unset the `.env` lines, since Projectionist does not use the socket.
+
+### Verification
+
+- `tests/test_opensubtitles_diagnostics.py` (messages, every diagnostics path, owner-only route, no secret in any output), `e2e/config-maintenance.spec.ts` (the diagnostics panel); `bash -n scripts/unraid-rollout.sh`.
+- Production check before the fix: OpenSubtitles answered the sign-in with HTTP 400 "use your username and not your email".
+- CI on #368, #369 and this release.
 
 ## [1.47.5] — 2026-12-01
 
