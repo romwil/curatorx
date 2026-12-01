@@ -596,7 +596,8 @@ export default function LibraryPlayer({
       const result = await settleEngineFirstFrame({
         reason: decision.reason,
         retried: false,
-        stopEngine: () => stopEnginePlayback(current.session_id),
+        stopEngine: () =>
+          stopEnginePlayback(current.session_id, { reason: String(decision.reason || "") }),
         // Plex starts where the engine session started: 0 after Start over (or a
         // fresh title), otherwise Plex's saved resume point.
         startLibrary: async () =>
