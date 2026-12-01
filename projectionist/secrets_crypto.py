@@ -37,6 +37,7 @@ SETTINGS_SECRET_FIELDS = (
     "tvdb_api_key",
     "fanart_api_key",
     "opensubtitles_api_key",
+    "opensubtitles_password",
     "omdb_api_key",
     "tautulli_api_key",
     "llm_api_key",
