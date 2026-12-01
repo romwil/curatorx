@@ -10,6 +10,10 @@
 
 - **A refused OpenSubtitles sign-in says why.** OpenSubtitles' own message is shown instead of a generic "rejected the username or password". An email address in the username gets a plain hint: OpenSubtitles signs in with the username shown on your profile, not your email.
 
+### Changed
+
+- `scripts/unraid-rollout.sh` no longer passes Tunarr settings (`PROJECTIONIST_TUNARR_*`, `PROJECTIONIST_HOST_IP` / `HOST_IP`, `CURATORX_TUNARR_PUBLIC_URL`, `CURATORX_HOST_IP`) or `PROJECTIONIST_HOST_DATA_DIR` into the container. Live uses the local lineup; those were only for the old Tunarr orchestration. The socket refusal now says to unset the `.env` lines, since Projectionist does not use the socket.
+
 ## [1.47.5] — 2026-12-01
 
 OpenSubtitles in Admin → Connections, keys that stay saved, and Start over that starts over.
