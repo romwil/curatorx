@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [1.47.7] — 2026-12-01
+
+Saved keys stay put, a new OpenSubtitles key starts with its own limit, and react-router is patched.
+
+### Highlights
+
+- **A key saved in Admin is no longer overwritten by one set on the host.**
+- **Switching OpenSubtitles keys clears the old key's download-limit pause**, so a paid package works right away.
+- **react-router 7.18.7** for today's security advisories.
+
 ### Security
 
 - **react-router 7.18.7** (from 6.30.6) for GHSA-wrjc-x8rr-h8h6, GHSA-337j-9hxr-rhxg and GHSA-7m2v-44vx-v55w (open redirects via `<Link>`/`useNavigate` and `redirect()`, and an SSR hydration issue). No 6.x release carries the fixes. The web app uses `BrowserRouter` without data loaders or SSR, and needed no code changes.
@@ -11,6 +21,11 @@
 - **A new OpenSubtitles key is not held back by the old key's limit.** When OpenSubtitles reports a download limit, subtitle enrichment pauses until it resets. That pause was global, so after switching to a key with a paid API package, the job still skipped with "OpenSubtitles quota" until midnight UTC. The pause now records a one-way tag of the key and account that hit the limit, and applies only while those stay the same. A pause stored before this change is ignored.
 - **A key set on the host no longer overwrites the key saved in Admin.** Every settings writer loads the merged settings, where the host environment wins for secrets, and saves the whole object. So any save while, say, `PROJECTIONIST_OPENSUBTITLES_API_KEY` was set copied that key over the one saved in Connections (production, 2026-12-01: clearing the OpenSubtitles username replaced the saved Light key with the host's free key). `Settings.save` now keeps the file's own value for a secret that still equals its environment value. A new value typed while the environment is set is still saved.
 - **Each settings.json write names its writer.** The log says which code wrote the file and which fields changed (names only, never values), and warns when a write clears a saved secret.
+
+### Verification
+
+- `tests/test_settings_write_guard.py`, `tests/test_subtitle_enrichment.py` (quota pause per key); `npm audit --audit-level=high --omit=dev` clean; browser e2e and playback fixtures on react-router 7.
+- CI on #371, #372, #373 and this release.
 
 ## [1.47.6] — 2026-12-01
 
