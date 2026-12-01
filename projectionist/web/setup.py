@@ -6,7 +6,7 @@ import asyncio
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from projectionist.agent.providers import get_chat_provider
 from projectionist.config_store import (
@@ -394,6 +394,142 @@ def test_opensubtitles(api_key: str, username: str = "", password: str = "") -> 
     if session.get("vip"):
         return {"ok": True, "message": f"Signed in as {user} — VIP, {allowed} downloads a day."}
     return {"ok": True, "message": f"Signed in as {user} — {allowed} downloads a day."}
+
+
+_OS_KEY_SOURCES = {
+    "form": "Using the key typed above (not saved yet).",
+    "env": "Using the key from the host environment "
+    "(PROJECTIONIST_OPENSUBTITLES_API_KEY or OPENSUBTITLES_API_KEY).",
+    "file": "Using the key saved in Connections.",
+}
+_OS_SOURCE_WORDS = {"form": "typed above", "env": "host environment", "file": "saved"}
+
+
+def opensubtitles_diagnostics(
+    *,
+    api_key: str,
+    key_source: str,
+    username: str = "",
+    username_source: str = "",
+    password: str = "",
+    password_source: str = "",
+    saved_key_shadowed: bool = False,
+) -> Dict[str, Any]:
+    """Each OpenSubtitles step on its own line, for the owner. Never echoes a secret.
+
+    Steps: which key, a key-only search, the username, the password, a fresh
+    sign-in, and the account's allowance. Stops at the first failure.
+    """
+    from projectionist.library.subtitle_cache import (
+        OpenSubtitlesAuthError,
+        OpenSubtitlesClient,
+        _http_status,
+        opensubtitles_error_message,
+    )
+
+    steps: List[Dict[str, str]] = []
+
+    def add(step: str, status: str, detail: str) -> None:
+        steps.append({"step": step, "status": status, "detail": detail})
+
+    def done() -> Dict[str, Any]:
+        return {"ok": not any(row["status"] == "fail" for row in steps), "steps": steps}
+
+    key = str(api_key or "").strip()
+    if not key:
+        add(
+            "API key",
+            "fail",
+            "No key. Add one above, or set PROJECTIONIST_OPENSUBTITLES_API_KEY on the host.",
+        )
+        return done()
+    detail = _OS_KEY_SOURCES.get(key_source, "Using the configured key.")
+    if saved_key_shadowed:
+        detail += " A different key is saved in Connections; it is not used while the environment key is set."
+    add("API key", "ok", detail)
+
+    try:
+        OpenSubtitlesClient(key, timeout=10).search({"imdb_id": 133093, "languages": "en"})
+        add("Key check", "ok", "A key-only search answered.")
+    except Exception as error:  # noqa: BLE001
+        status = _http_status(error)
+        said = opensubtitles_error_message(error)
+        add(
+            "Key check",
+            "fail",
+            f"The search failed (HTTP {status})" + (f": {said}" if said else ".")
+            if status
+            else "OpenSubtitles did not answer.",
+        )
+        return done()
+
+    user = str(username or "").strip()
+    if not user:
+        add("Account", "skip", "No username: downloads use the key's anonymous allowance.")
+        return done()
+    where = _OS_SOURCE_WORDS.get(username_source, "configured")
+    if "@" in user:
+        add(
+            "Username",
+            "warn",
+            f"“{user}” ({where}) looks like an email address. OpenSubtitles signs in "
+            "with the username shown on your profile.",
+        )
+    else:
+        add("Username", "ok", f"{user} ({where}).")
+    secret = str(password or "")
+    if not secret:
+        add("Password", "fail", "No password. Enter it above.")
+        return done()
+    note = f"Set ({_OS_SOURCE_WORDS.get(password_source, 'configured')})."
+    if secret != secret.strip():
+        add("Password", "warn", note + " It starts or ends with a space; check that is intended.")
+    else:
+        add("Password", "ok", note)
+
+    account = OpenSubtitlesClient(key, username=user, password=secret, timeout=10)
+    try:
+        session = account._session(force=True)
+    except OpenSubtitlesAuthError as error:
+        add("Sign-in", "fail", str(error))
+        return done()
+    except Exception:  # noqa: BLE001
+        add("Sign-in", "fail", "OpenSubtitles did not answer the sign-in.")
+        return done()
+    if not session:
+        add("Sign-in", "fail", "OpenSubtitles sign-in returned no session.")
+        return done()
+    add(
+        "Sign-in",
+        "ok",
+        f"Signed in as {user}. VIP: {'yes' if session.get('vip') else 'no'}. "
+        f"API server: {session.get('base_url') or 'api.opensubtitles.com'}.",
+    )
+
+    try:
+        info = account.user_info()
+    except Exception as error:  # noqa: BLE001
+        said = opensubtitles_error_message(error)
+        add("Allowance", "warn", "Could not read the allowance" + (f": {said}" if said else "."))
+        return done()
+    remaining = info.get("remaining_downloads")
+    allowed = info.get("allowed_downloads", session.get("allowed"))
+    if remaining is not None and allowed is not None:
+        add("Allowance", "ok", f"{remaining} of {allowed} downloads left today.")
+    elif allowed is not None:
+        add("Allowance", "ok", f"{allowed} downloads a day.")
+    else:
+        add("Allowance", "warn", "OpenSubtitles did not report an allowance.")
+    if not session.get("vip"):
+        add(
+            "Sign-in or key?",
+            "warn",
+            "This account is not VIP, and while it is signed in every download counts "
+            "against its allowance above. If your API key has a paid API package "
+            "(Light or higher), that quota applies to downloads without sign-in: clear the "
+            "username and password so downloads use the key.",
+        )
+    return done()
 
 
 def test_tautulli(url: str, api_key: str) -> CheckResult:

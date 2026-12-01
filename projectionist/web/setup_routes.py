@@ -525,6 +525,44 @@ def register_setup_routes(app):
         )
         return result
 
+    @router.post("/api/setup/opensubtitles/diagnostics")
+    def api_opensubtitles_diagnostics(
+        payload: TestPayload, user=Depends(require_role("owner"))
+    ) -> Dict[str, Any]:
+        """Step-by-step OpenSubtitles check. Saves nothing and certifies nothing."""
+        del user
+        import os
+
+        from projectionist.config_store import Settings
+        from projectionist.web.setup import opensubtitles_diagnostics
+
+        typed = payload.model_dump()
+        resolved = _resolve_test_payload(payload)
+        env_key = str(
+            os.environ.get("PROJECTIONIST_OPENSUBTITLES_API_KEY")
+            or os.environ.get("OPENSUBTITLES_API_KEY")
+            or ""
+        ).strip()
+        stored = Settings.load(DATA_DIR / "settings.json")
+        file_key = str(stored.opensubtitles_api_key or "").strip()
+        typed_key = str(typed.get("opensubtitles_api_key") or "").strip()
+        key_source = "form" if typed_key else ("env" if env_key else ("file" if file_key else ""))
+        typed_user = str(typed.get("opensubtitles_username") or "").strip()
+        env_user = str(os.environ.get("PROJECTIONIST_OPENSUBTITLES_USERNAME") or "").strip()
+        typed_password = str(typed.get("opensubtitles_password") or "")
+        env_password = str(os.environ.get("PROJECTIONIST_OPENSUBTITLES_PASSWORD") or "")
+        return opensubtitles_diagnostics(
+            api_key=str(resolved.get("opensubtitles_api_key") or ""),
+            key_source=key_source,
+            username=str(resolved.get("opensubtitles_username") or ""),
+            username_source="form" if typed_user else ("env" if env_user else "file"),
+            password=str(resolved.get("opensubtitles_password") or ""),
+            password_source="form" if typed_password else ("env" if env_password else "file"),
+            saved_key_shadowed=bool(
+                not typed_key and env_key and file_key and file_key != env_key
+            ),
+        )
+
     @router.post("/api/setup/test/tautulli")
     def api_test_tautulli(
         payload: TestPayload, user=Depends(require_role("owner"))

@@ -54,6 +54,8 @@ export default function ConnectionsSection({
   saveConnection,
   savingConnection,
   unsavedConnection,
+  osDiagnostics,
+  runOsDiagnostics,
   certifications,
   testResults,
   actionAlert,
@@ -369,6 +371,44 @@ export default function ConnectionsSection({
                     />
                   ) : null;
                 })()}
+                {id === "opensubtitles" && runOsDiagnostics ? (
+                  <div className="os-diagnostics" data-testid="os-diagnostics">
+                    <button
+                      type="button"
+                      className="ghost"
+                      onClick={() => runOsDiagnostics()}
+                      disabled={osDiagnostics?.loading}
+                      data-testid="os-diagnostics-run"
+                    >
+                      {osDiagnostics?.loading ? "Checking…" : "Run diagnostics"}
+                    </button>
+                    {osDiagnostics?.error ? (
+                      <InlineAlert type="error" message={osDiagnostics.error} />
+                    ) : null}
+                    {osDiagnostics?.result?.steps?.length ? (
+                      <ol className="os-diagnostics-steps" data-testid="os-diagnostics-steps">
+                        {osDiagnostics.result.steps.map((row: any, index: number) => (
+                          <li
+                            key={`${row.step}-${index}`}
+                            className={`os-diagnostics-step os-diagnostics-${row.status}`}
+                            data-status={row.status}
+                          >
+                            <span className="os-diagnostics-mark" aria-hidden="true">
+                              {row.status === "ok"
+                                ? "✓"
+                                : row.status === "fail"
+                                  ? "✗"
+                                  : row.status === "warn"
+                                    ? "!"
+                                    : "–"}
+                            </span>
+                            <strong>{row.step}</strong> {row.detail}
+                          </li>
+                        ))}
+                      </ol>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             );
           })}

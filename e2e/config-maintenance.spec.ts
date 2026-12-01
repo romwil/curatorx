@@ -169,4 +169,45 @@ test.describe("Admin maintenance dashboard", () => {
     expect(body.omdb_api_key).toBe("omdb-typed-key");
     await expect(page.getByTestId("connection-unsaved-research")).toHaveCount(0);
   });
+
+  test("OpenSubtitles diagnostics list each step", async ({ page }) => {
+    let sent: Record<string, unknown> | null = null;
+    await page.route("**/api/setup/opensubtitles/diagnostics", async (route) => {
+      sent = route.request().postDataJSON() as Record<string, unknown>;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: false,
+          steps: [
+            { step: "API key", status: "ok", detail: "Using the key saved in Connections." },
+            { step: "Key check", status: "ok", detail: "A key-only search answered." },
+            {
+              step: "Username",
+              status: "warn",
+              detail: "“will@example.com” (typed above) looks like an email address.",
+            },
+            { step: "Password", status: "ok", detail: "Set (typed above)." },
+            {
+              step: "Sign-in",
+              status: "fail",
+              detail: "OpenSubtitles signs in with your username, not your email address.",
+            },
+          ],
+        }),
+      });
+    });
+    await page.goto("/admin/connections");
+    const panel = page.getByTestId("os-diagnostics");
+    await page.getByTestId("secret-input-opensubtitles_password").fill("typed-pass");
+    await panel.getByTestId("os-diagnostics-run").click();
+    const steps = panel.getByTestId("os-diagnostics-steps").locator("li");
+    await expect(steps).toHaveCount(5);
+    await expect(steps.nth(2)).toHaveAttribute("data-status", "warn");
+    await expect(steps.nth(4)).toHaveAttribute("data-status", "fail");
+    await expect(steps.nth(4)).toContainText("not your email address");
+    expect(sent).not.toBeNull();
+    expect((sent as unknown as Record<string, unknown>).opensubtitles_password).toBe("typed-pass");
+  });
 });
+
