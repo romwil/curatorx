@@ -272,7 +272,7 @@ export default function ConnectionsSection({
         <h2>Optional enrichments</h2>
         <p className="wizard-note">
           TMDB improves discovery and artwork. Wikipedia research is available without a key; OMDb and TVDB are optional
-          research sources. Fanart.tv and Tautulli are optional extras.
+          research sources. Fanart.tv, OpenSubtitles and Tautulli are optional extras.
         </p>
         <div className="service-cards">
           {OPTIONAL_SERVICES.map(({ id, label, fields }: any) => {

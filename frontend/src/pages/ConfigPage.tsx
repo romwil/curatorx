@@ -96,6 +96,7 @@ const SECRET_FIELDS = [
   "tmdb_api_key",
   "tvdb_api_key",
   "fanart_api_key",
+  "opensubtitles_api_key",
   "omdb_api_key",
   "tautulli_api_key",
   "llm_api_key",
@@ -113,6 +114,7 @@ const FIELD_LABELS: Record<string, string> = {
   tmdb_api_key: "API key",
   tvdb_api_key: "TVDB API key",
   fanart_api_key: "API key",
+  opensubtitles_api_key: "API key",
   omdb_api_key: "OMDb API key",
   long_synopsis_source: "Long synopsis source",
   tautulli_url: "Tautulli URL",
@@ -141,6 +143,8 @@ const FIELD_HELP: Record<string, string> = {
   tmdb_api_key: "Powers posters, details, and discovery for titles not yet in your library.",
   tvdb_api_key: "Optional TV metadata research. A TVDB v4 API key/subscription is required.",
   fanart_api_key: "Optional richer backdrop art. Leave blank if you only need TMDB.",
+  opensubtitles_api_key:
+    "Optional. Downloads subtitles your Plex files don’t have, and helps Investigate match episodes. Uses opensubtitles.com (consumer API key).",
   omdb_api_key:
     "Optional. Adds IMDb-aligned plot research when configured; also supports long synopsis enrichment.",
   long_synopsis_source:
@@ -329,6 +333,8 @@ function serviceCredentialsPresent(service: string, settings: JsParam) {
       return Boolean(settings.tmdb_api_key_set);
     case "fanart":
       return Boolean(settings.fanart_api_key_set);
+    case "opensubtitles":
+      return Boolean(settings.opensubtitles_api_key_set);
     case "tautulli":
       return Boolean(settings.tautulli_url && settings.tautulli_api_key_set);
     case "seerr":
@@ -372,6 +378,7 @@ const INFRASTRUCTURE_SERVICES = [
 const OPTIONAL_SERVICES = [
   { id: "tmdb", label: "TMDB", fields: ["tmdb_api_key"] },
   { id: "fanart", label: "Fanart.tv", fields: ["fanart_api_key"] },
+  { id: "opensubtitles", label: "OpenSubtitles", fields: ["opensubtitles_api_key"] },
   { id: "tautulli", label: "Tautulli", fields: ["tautulli_url", "tautulli_api_key"] },
 ];
 
