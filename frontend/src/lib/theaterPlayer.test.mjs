@@ -330,7 +330,10 @@ test("hold pointerdown suppresses iOS text selection outside chrome", () => {
   };
   assert.equal(suppressHoldTextSelection(stageEvent, { getSelection: () => selection }), true);
   assert.deepEqual(calls, ["prevent", "clear"]);
-  assert.equal(clearTheaterTextSelection(() => selection), true);
+  assert.equal(
+    clearTheaterTextSelection(() => selection),
+    true,
+  );
 
   calls.length = 0;
   const chromeEvent = {
@@ -540,8 +543,8 @@ test("Live remount rebases captions on remountLiveRef and recover, not only atta
   assert.match(attachApi, /rebaseLiveCaptionsForRemount\(\{ snapshot: true \}\)/);
   assert.match(attachApi, /api\.remount\(\)/);
   const recover = live.slice(
-    live.indexOf("if (policy.action === \"remount\")"),
-    live.indexOf("if (policy.action === \"fatal\")"),
+    live.indexOf('if (policy.action === "remount")'),
+    live.indexOf('if (policy.action === "fatal")'),
   );
   assert.match(recover, /rebaseLiveCaptionsForRemount\(\{ snapshot: true \}\)/);
   assert.match(recover, /recoverMediaError/);
@@ -716,9 +719,15 @@ test("More black-frame toggle switches stage chrome class and background", () =>
   assert.equal(black.className, "theater-player--black-frame");
   assert.equal(black.dataPlayFrame, "black");
   assert.equal(black.hidePoster, true);
-  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles/13-watch.css"), "utf8");
+  const css = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "../styles/13-watch.css"),
+    "utf8",
+  );
   assert.match(css, /\.theater-player\.theater-player--black-frame\s*\{[^}]*background:\s*#000/s);
-  assert.match(css, /\.theater-player\.theater-player--black-frame \.theater-stage-poster\s*\{[^}]*display:\s*none/s);
+  assert.match(
+    css,
+    /\.theater-player\.theater-player--black-frame \.theater-stage-poster\s*\{[^}]*display:\s*none/s,
+  );
 });
 
 test("Play wires iOS fullscreen, black frame, and title-clock captions", () => {
@@ -749,7 +758,10 @@ test("Play wires iOS fullscreen, black frame, and title-clock captions", () => {
   assert.match(stage, /playStageChrome\(blackFrame\)/);
   assert.match(css, /\.theater-player\.theater-player--black-frame/);
   assert.match(css, /background:\s*#000/);
-  assert.match(css, /\.theater-osd-skip,\s*\n\.theater-osd-secondary\s*\{[^}]*user-select:\s*none/s);
+  assert.match(
+    css,
+    /\.theater-osd-skip,\s*\n\.theater-osd-secondary\s*\{[^}]*user-select:\s*none/s,
+  );
   assert.doesNotMatch(picker, /can’t draw|can't draw/);
   assert.match(picker, /stepSubtitleDelay/);
   assert.match(picker, /sync-earlier/);
@@ -887,19 +899,40 @@ test("seek reload changes the playlist src once per committed epoch", () => {
 });
 
 test("held seek does not present the video until a frame can paint", () => {
-  assert.equal(shouldRevealPlaybackPicture({ holdingSeek: false, readyState: 0, videoWidth: 0 }), true);
-  assert.equal(shouldRevealPlaybackPicture({ holdingSeek: true, readyState: 0, videoWidth: 0 }), false);
-  assert.equal(shouldRevealPlaybackPicture({ holdingSeek: true, readyState: 1, videoWidth: 1280 }), false);
-  assert.equal(shouldRevealPlaybackPicture({ holdingSeek: true, readyState: 2, videoWidth: 0 }), false);
-  assert.equal(shouldRevealPlaybackPicture({ holdingSeek: true, readyState: 2, videoWidth: 16 }), true);
-  assert.equal(shouldRevealPlaybackPicture({ holdingSeek: true, readyState: 4, videoWidth: 1920 }), true);
+  assert.equal(
+    shouldRevealPlaybackPicture({ holdingSeek: false, readyState: 0, videoWidth: 0 }),
+    true,
+  );
+  assert.equal(
+    shouldRevealPlaybackPicture({ holdingSeek: true, readyState: 0, videoWidth: 0 }),
+    false,
+  );
+  assert.equal(
+    shouldRevealPlaybackPicture({ holdingSeek: true, readyState: 1, videoWidth: 1280 }),
+    false,
+  );
+  assert.equal(
+    shouldRevealPlaybackPicture({ holdingSeek: true, readyState: 2, videoWidth: 0 }),
+    false,
+  );
+  assert.equal(
+    shouldRevealPlaybackPicture({ holdingSeek: true, readyState: 2, videoWidth: 16 }),
+    true,
+  );
+  assert.equal(
+    shouldRevealPlaybackPicture({ holdingSeek: true, readyState: 4, videoWidth: 1920 }),
+    true,
+  );
   assert.equal(capturePlaybackHoldFrame(null), "");
   assert.equal(capturePlaybackHoldFrame({ videoWidth: 0, videoHeight: 0 }), "");
 });
 
 test("seek playhead follows a 0-based transcoder timeline and copyts", () => {
   const committed = 10 * 60 * 1000 + 11 * 1000;
-  assert.equal(seekTimelineOriginMs({ currentTimeSec: 0.4, committedOffsetMs: committed }), committed);
+  assert.equal(
+    seekTimelineOriginMs({ currentTimeSec: 0.4, committedOffsetMs: committed }),
+    committed,
+  );
   assert.equal(seekTimelineOriginMs({ currentTimeSec: 611, committedOffsetMs: committed }), 0);
   const origin = seekTimelineOriginMs({ currentTimeSec: 0.2, committedOffsetMs: committed });
   assert.equal(playheadMsFromMedia({ currentTimeSec: 4, originMs: origin }), committed + 4000);
@@ -918,7 +951,10 @@ test("Play seek holds the picture instead of the static tuning overlay", () => {
   assert.doesNotMatch(player, /\.setPointerCapture/);
   assert.match(stage, /shouldRevealPlaybackPicture/);
   assert.match(stage, /data-picture-hold=\{pictureHold \? "true" : "false"\}/);
-  assert.match(css, /\.theater-player-video\[data-picture-hold="true"\]\s*\{\s*visibility:\s*hidden;/);
+  assert.match(
+    css,
+    /\.theater-player-video\[data-picture-hold="true"\]\s*\{\s*visibility:\s*hidden;/,
+  );
 });
 
 test("bottom third open keeps the normal idle and a second tap hides", () => {
@@ -1031,4 +1067,33 @@ test("libraryWatchTo carries a pick id only when given", () => {
     state: { from: "/chat", rec: "chat:m1" },
   });
   assert.equal("rec" in libraryWatchTo("99", { pathname: "/chat", search: "" }, {}).state, false);
+});
+
+test("Start over reuses an open engine session; Plex and bare engine stop on the right route", () => {
+  const root = dirname(fileURLToPath(import.meta.url));
+  const library = readFileSync(join(root, "../components/theater/LibraryPlayer.tsx"), "utf8");
+  const beginStart = library.indexOf("const begin = useCallback(");
+  assert.ok(beginStart >= 0, "begin callback");
+  const beginBody = library.slice(beginStart, library.indexOf("[key],", beginStart));
+
+  // Engine session with stream_url: Start over reuses the open remux (no new open, no stop).
+  const reuseMatch = beginBody.match(
+    /if \(startOver && open\?\.engine && open\.session_id && open\.stream_url\) \{([\s\S]*?)\n {6}\}/,
+  );
+  assert.ok(reuseMatch, "engine Start over reuse block");
+  const reuseBlock = reuseMatch[1];
+  assert.doesNotMatch(reuseBlock, /openEnginePlayback/);
+  assert.doesNotMatch(reuseBlock, /stopEnginePlayback|stopLibraryPlayback/);
+  assert.match(reuseBlock, /view_offset_ms:\s*0/);
+  assert.match(reuseBlock, /progressEnginePlayback\(open\.session_id,\s*\{[\s\S]*?time_ms:\s*0/);
+  assert.match(reuseBlock, /setResumeOpen\(false\)/);
+  assert.match(reuseBlock, /setStatus\("ready"\);\s*return;/);
+
+  // Remaining Start over stop routes by engine vs Plex before opening a new session.
+  assert.match(
+    beginBody,
+    /if \(sessionRef\.current\?\.session_id && startOver\) \{\s*const previous = sessionRef\.current;\s*try \{\s*if \(previous\.engine\) \{\s*await stopEnginePlayback\(previous\.session_id\);\s*\} else \{\s*await stopLibraryPlayback\(previous\.session_id, \{ time_ms: 0 \}\);/,
+  );
+  assert.match(beginBody, /startLibraryPlayback\(key,\s*\{[\s\S]*?startOver/);
+  assert.match(beginBody, /openEnginePlayback\(key,\s*\{[\s\S]*?startOver/);
 });
