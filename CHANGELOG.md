@@ -11,6 +11,25 @@
 
 - **Start over plays from the beginning when Projectionist hands the title to Plex.** If the engine could not show a first frame after Start over, it switched to Plex at the old resume point (for example 7:10) instead of 0:00. The switch now keeps Start over. Engine streams also start where the session says (0:00 after Start over) instead of at the newest segment of a remux that is still being written.
 
+## [1.47.4] — 2026-12-01
+
+Start over no longer runs two streams at once.
+
+### Highlights
+
+- **Start over no longer runs two streams at once.** Choosing Start over on an engine title reuses the open remux instead of opening a second ffmpeg on top of the first.
+
+### Fixed
+
+- Engine Start over with an open stream seeks to 0 and reports progress; it does not call open/stop.
+- Remaining Start over stops use `stopEnginePlayback` vs `stopLibraryPlayback` by session type.
+- `generate-release-notes.sh` keeps `generated_at` when the releases array is unchanged.
+
+### Verification
+
+- Frontend unit contracts in `theaterPlayer.test.mjs`; `tests/test_generate_release_notes_stable.py`.
+- CI on #358; Hub image `romwil/projectionist:1.47.4`; QA `:8792` five manual checks; `pj roll 1.47.4` when asked.
+
 ## [1.47.3] — 2026-11-30
 
 Sub-threshold Continue Watching progress no longer hijacks a fresh start.

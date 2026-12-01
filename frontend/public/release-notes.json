@@ -1,6 +1,31 @@
 {
-  "generated_at": "2026-11-30T14:24:26Z",
+  "generated_at": "2026-12-01T02:42:05Z",
   "releases": [
+    {
+      "version": "1.47.4",
+      "date": "2026-12-01",
+      "summary": "Start over no longer runs two streams at once.",
+      "highlights": [
+        "**Start over no longer runs two streams at once.** Choosing Start over on an engine title reuses the open remux instead of opening a second ffmpeg on top of the first."
+      ],
+      "sections": [
+        {
+          "title": "Fixed",
+          "bullets": [
+            "Engine Start over with an open stream seeks to 0 and reports progress; it does not call open/stop.",
+            "Remaining Start over stops use `stopEnginePlayback` vs `stopLibraryPlayback` by session type.",
+            "`generate-release-notes.sh` keeps `generated_at` when the releases array is unchanged."
+          ]
+        },
+        {
+          "title": "Verification",
+          "bullets": [
+            "Frontend unit contracts in `theaterPlayer.test.mjs`; `tests/test_generate_release_notes_stable.py`.",
+            "CI on #358; Hub image `romwil/projectionist:1.47.4`; QA `:8792` five manual checks; `pj roll 1.47.4` when asked."
+          ]
+        }
+      ]
+    },
     {
       "version": "1.47.3",
       "date": "2026-11-30",
