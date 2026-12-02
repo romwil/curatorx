@@ -85,7 +85,7 @@ Try one of these — they're good first prompts because each exercises a differe
 
 **Your watch history separates tracked completions from Plex played events.** Open an in-library movie to see **Your watch history**: each completion carries **Certain**, **Likely**, or **Plex played event** evidence and a **Why this count?** explanation. Show pages stay episode-first, with completed episodes, repeat episode completions, and recent activity—never “show watched N times.” Movie cards show a concise tracked-completion count only when Projectionist has evidence tied to your signed-in Plex identity.
 
-> **You ask:** “Did I really rewatch *Zatoichi* three times?”
+> **You ask:** “Did I really rewatch *The Third Man* three times?”
 > The curator prefers your tracked completions when coverage exists, names the confidence behind each one, and keeps the older Plex marked-played count as a labeled fallback when coverage does not exist.
 
 **How this works / honest limit:** Projectionist conservatively joins your played history, progress samples, and terminal events into logical viewings. **Certain** means it observed a completion boundary crossing; **Likely** means it reconstructed one from strong evidence; **Plex played event** means Plex reported played without enough progress detail. None proves uninterrupted playback, attention, or who was in front of the screen, and frequency alone never makes a title a favourite.

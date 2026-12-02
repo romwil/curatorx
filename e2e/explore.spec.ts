@@ -93,7 +93,7 @@ test.describe("Explore hub", () => {
     );
     const item = {
       id: 9,
-      title: "Transatlantic Tunnel",
+      title: "Example Tunnel Film",
       year: 1935,
       media_type: "movie",
       tmdb_id: 29705,

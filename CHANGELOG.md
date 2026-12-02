@@ -597,7 +597,7 @@ Library playback work stays quiet until you ask. A title this browser cannot pla
 - Caption extraction queues new arrivals from the last two weeks (at most 40), Continue Watching, For you, and the title page. A library scan does not enqueue the whole library. Play and the title page go to the front of the queue. ffmpeg and ffprobe share one slot, prefixed with `nice` and `ionice` when those tools exist. The queue is on disk, so a stop can resume.
 
 ### Fixed
-- A plan the engine cannot serve yet (`full`, and `audio` until that tier exists) starts library playback in the web player. *Mulholland Drive* is HEVC level 6.2, which is a `full` plan for a browser that reports HEVC 5.1, so Play uses the Plex path.
+- A plan the engine cannot serve yet (`full`, and `audio` until that tier exists) starts library playback in the web player. *Example HEVC Film* is HEVC level 6.2, which is a `full` plan for a browser that reports HEVC 5.1, so Play uses the Plex path.
 - HEVC level comparison uses one scale. ffprobe `level_idc` 153, the string `153.0`, and the browser level `5.1` are the same level. 186 is 6.2, above 5.1.
 - A Plex timeout or an open circuit says “Plex timed out before it reported a file for this title.” An empty Part list still says “Plex did not report a file for this title.”
 - A stopped playability walk, a partial caption file, and a browser check that did not name a level are not treated as a finished play.
@@ -1956,7 +1956,7 @@ Per-change verification (from each PR, run by its author):
 **#86 (first-paint SWR).**
 - `tests/test_swr_first_paint.py` — cold skeleton < 250ms with a 0.5–0.6s forced rebuild; stale served < 250ms with Tunarr / rails / dashboards hanging; durable restart paint; single-flight; unreachable Tunarr keeps the last good guide; Journey GET performs no engagement writes; Plex failure negative cache.
 - Local repro with an unroutable Tunarr: guide 8.07s → 0.8s (first-ever hit; 4ms after), on-now 8.0s → 0.76s, Admin Live status 16.0s → 7ms (durable) / 1.0s cold, My Journey 421ms → 28ms (6ms warm).
-- Production data (5.5k titles, 288k credits, 170k people), builders timed inside the 1.37.24 container: knowledge coverage 3.2s and library health 1.2s (both on app-shell `/library/stats` / Admin before); Journey directors 2.9s + cinematographers 0.56s + composers 0.6s per visit; Admin Live status 0.7–1.3s even when Tunarr is healthy; Live guide 0.08s healthy (the hang is Tunarr slow/cold plus threadpool / GIL contention from the above). New Journey director lookup: 2.9s → 0.16s, and the whole rails build now runs off the request path.
+- Production data (a real household library), builders timed inside the 1.37.24 container: knowledge coverage 3.2s and library health 1.2s (both on app-shell `/library/stats` / Admin before); Journey directors 2.9s + cinematographers 0.56s + composers 0.6s per visit; Admin Live status 0.7–1.3s even when Tunarr is healthy; Live guide 0.08s healthy (the hang is Tunarr slow/cold plus threadpool / GIL contention from the above). New Journey director lookup: 2.9s → 0.16s, and the whole rails build now runs off the request path.
 - Frontend lint: 0 errors. Backend `ruff check .` and `mypy`: clean.
 
 **#85 (agent collections).**

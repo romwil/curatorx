@@ -30,7 +30,7 @@ class PlexStreamCatalogTests(unittest.TestCase):
 
         element = ET.fromstring(
             """
-            <Video ratingKey="134335" title="Mulholland Drive">
+            <Video ratingKey="900002" title="Example HEVC Film">
               <Media container="mkv">
                 <Part>
                   <Stream streamType="1" codec="hevc" profile="Main 10" level="186" bitDepth="10" index="0" />
@@ -42,7 +42,7 @@ class PlexStreamCatalogTests(unittest.TestCase):
             """
         )
         row = title_streams_from_element(element)
-        self.assertEqual(row["rating_key"], "134335")
+        self.assertEqual(row["rating_key"], "900002")
         self.assertEqual(row["container"], "mkv")
         self.assertEqual(row["streams"][0]["level"], "186")
         self.assertEqual(row["streams"][0]["bit_depth"], 10)
