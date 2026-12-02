@@ -21,6 +21,34 @@
   color: var(--text);
 }
 
+/* Layout duties the old bar carried: never shrink in Chat's flex column, span
+   the Admin and Settings grids, and keep their section-menu row below it. */
+.shell-bar {
+  flex-shrink: 0;
+}
+
+.admin-shell > .shell-bar,
+.settings-shell > .shell-bar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.shell-bar ~ .shell-app-chrome {
+  top: var(--shell-bar-h);
+}
+
+/* Chat's night-owl hours warm the bar's edge. */
+.shell-bar.night-owl {
+  border-bottom-color: color-mix(in srgb, var(--accent) 28%, var(--border-subtle));
+}
+
+@media print {
+  .shell-bar,
+  .primary-bottom-nav {
+    display: none !important;
+  }
+}
+
 /* ---- brand ---- */
 .shell-brand {
   display: flex;
@@ -482,5 +510,9 @@
 
   .app-shell-page-bar {
     padding: var(--space-5) var(--margin-mobile) var(--space-3);
+  }
+
+  .shell-bar ~ .shell-app-chrome {
+    top: calc(var(--shell-bar-h-phone) + env(safe-area-inset-top, 0px));
   }
 }
