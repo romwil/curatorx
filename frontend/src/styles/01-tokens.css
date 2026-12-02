@@ -8,6 +8,18 @@
   --radius-sm: 6px;
   --radius: 10px;
   --radius-lg: 14px;
+  --radius-pill: 999px;
+  --radius-round: 50%;
+  /* Overlay shadow (menus, sheets). Lights Up redefines a lighter one. */
+  --shadow-3: 0 18px 48px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+  /* Scrim over pictures: the same in both themes. */
+  --scrim-3: rgba(0, 0, 0, 0.75);
+  --z-nav: 40;
+  --z-overlay: 60;
+  /* App shell (design/specs/app-shell.md). */
+  --shell-bar-h: 64px;
+  --shell-bar-h-phone: 52px;
+  --shell-tabbar-h: 64px;
   /* Self-hosted (VIS-014 / PRIV-009) — see styles/00-fonts.css. */
   --font-display: "Fraunces Variable", "Times New Roman", serif;
   --font-body: "DM Sans Variable", system-ui, sans-serif;
@@ -146,6 +158,7 @@ html[data-theme="lights-up"] {
   --live-bg: var(--bg);
   --live-panel: var(--surface);
   --live-line: var(--border-subtle);
+  --shadow-3: 0 18px 48px rgba(28, 22, 12, 0.18), 0 2px 8px rgba(28, 22, 12, 0.1);
 }
 
 html {

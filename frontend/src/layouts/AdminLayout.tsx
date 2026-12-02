@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Navigate, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { listMediaIssues, listNotifications } from "../api/client";
 import { applyAuthSnapshot, loadAuthSnapshot } from "../lib/authGate.js";
 import PrimaryTopbar from "../components/PrimaryTopbar";
@@ -41,6 +41,15 @@ export default function AdminLayout() {
   const [allowed, setAllowed] = useState(false);
   const [wizardMode, setWizardMode] = useState(false);
   const [appNavOpen, setAppNavOpen] = useState(false);
+  // Below 1024px the section rail slides in from a toggle, like Settings.
+  // It belongs to the page it was opened on, so moving to a section closes it.
+  const location = useLocation();
+  const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  const drawerOpen = drawerPath === location.pathname;
+  const setDrawerOpen = (open: boolean | ((current: boolean) => boolean)) => {
+    const next = typeof open === "function" ? open(drawerOpen) : open;
+    setDrawerPath(next ? location.pathname : null);
+  };
   const [openIssues, setOpenIssues] = useState<number | null>(null);
   const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
   const [uiTheme, setUiTheme] = useState(() => loadStoredUiTheme());
@@ -139,7 +148,7 @@ export default function AdminLayout() {
 
   return (
     <div
-      className={`admin-shell ${wizardMode ? "admin-shell-wizard" : ""}`}
+      className={`admin-shell ${wizardMode ? "admin-shell-wizard" : ""} ${drawerOpen ? "admin-drawer-open" : ""}`}
       data-density="compact"
       data-testid="admin-layout"
     >
@@ -160,6 +169,27 @@ export default function AdminLayout() {
             onThemeChange={setUiTheme}
             adminBadges={badgeValue as never} // PrimaryTopbar still infers adminBadges as null
           />
+          <header className="shell-app-chrome admin-app-chrome" data-testid="admin-app-chrome">
+            <button
+              type="button"
+              className="settings-drawer-toggle"
+              data-testid="admin-drawer-toggle"
+              aria-expanded={drawerOpen}
+              aria-controls="admin-nav"
+              onClick={() => setDrawerOpen((open) => !open)}
+            >
+              {drawerOpen ? "Close menu" : "Admin menu"}
+            </button>
+          </header>
+          {drawerOpen ? (
+            <button
+              type="button"
+              className="settings-drawer-backdrop"
+              aria-label="Close admin menu"
+              data-testid="admin-drawer-backdrop"
+              onClick={() => setDrawerOpen(false)}
+            />
+          ) : null}
           <aside className="admin-rail" id="admin-nav" data-testid="admin-rail">
             <div className="admin-rail-brand">
               <p className="eyebrow">Projectionist</p>

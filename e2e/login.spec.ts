@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openAccountMenu } from "./fixtures/helpers";
 import {
   mockAuthUnauthenticated,
   mockAuthUser,
@@ -73,8 +74,8 @@ test.describe("Login flow", () => {
     await mockAuthUser(page);
     await page.goto("/");
     await expect(page).toHaveURL(/\/explore$/);
-    await expect(page.getByTestId("user-menu")).toBeVisible();
-    await expect(page.getByTestId("user-menu-trigger")).toContainText("Test User");
+    await expect(page.getByTestId("account-menu-button")).toBeVisible();
+    await expect(page.getByTestId("account-menu-button")).toHaveAttribute("aria-label", /Test User/);
   });
 
   test("profile menu items are clickable and navigate", async ({ page }) => {
@@ -83,12 +84,10 @@ test.describe("Login flow", () => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/explore$/);
 
-    await page.getByTestId("user-menu-trigger").click();
-    const panel = page.getByTestId("user-menu-panel");
-    await expect(panel).toBeVisible();
+    const panel = await openAccountMenu(page);
 
-    // Click must hit the link, not the page under the dropdown.
-    await panel.getByRole("link", { name: "About" }).click();
+    // Click must hit the menu row, not the page under the popover.
+    await panel.getByRole("menuitem", { name: "About Projectionist" }).click();
     await expect(page).toHaveURL(/\/about$/);
   });
 });
