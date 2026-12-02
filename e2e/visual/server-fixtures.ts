@@ -3,7 +3,8 @@
  *
  * The visual baseline talks to the real mocked-e2e server for most routes. A few answers
  * change between runs: the app log, scheduled-task state (the idle scheduler runs tasks in
- * the background), knowledge telemetry (each page view adds a signal) and notifications.
+ * the background), knowledge telemetry (each page view adds a signal), request timings
+ * and notifications.
  * These routes get one fixed answer, recorded from a fresh server.
  */
 import type { Page, Route } from "@playwright/test";
@@ -103,6 +104,16 @@ export async function pinMovingServerRoutes(page: Page): Promise<void> {
       snapshot: { bind_host: "0.0.0.0", bind_port: 8788 },
     }),
   );
+  // The household pulse reports live request timings and the write queue.
+  await page.route(/\/api\/admin\/pulse(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json().catch(() => null);
+    if (body?.box) {
+      body.box.api_p95_ms = 120;
+      body.box.write_queue_depth = 0;
+    }
+    await route.fulfill({ response, json: body });
+  });
   await page.route("**/api/notifications**", (route) =>
     route.request().method() === "GET"
       ? json(route, { items: [], count: 0, total: 0, unread_count: 0, kinds: [] })
