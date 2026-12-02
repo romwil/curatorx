@@ -49,9 +49,9 @@ export DOCKER_BUILDKIT=1
 docker build -t projectionist:local .
 ```
 
-`scripts/docker-release.sh` exports `DOCKER_BUILDKIT=1` and always uses `buildx` (Hub multi-arch). **Automat `unraid-rollout.sh` only pulls Hub images** — it does not build, so no BuildKit flag is needed on the Unraid host for production rollout.
+`scripts/docker-release.sh` exports `DOCKER_BUILDKIT=1` and always uses `buildx` (Hub multi-arch). **The host `unraid-rollout.sh` only pulls Hub images** — it does not build, so no BuildKit flag is needed on the Unraid host for production rollout.
 
-Maintainer QA Path A (local `docker build` of a WIP tag on Automat) should use BuildKit the same way (`DOCKER_BUILDKIT=1` or buildx) so npm/pip/apt cache mounts apply. Path B/C that only recreate from Hub tags are unchanged.
+Maintainer QA Path A (local `docker build` of a WIP tag on the maintainer host) should use BuildKit the same way (`DOCKER_BUILDKIT=1` or buildx) so npm/pip/apt cache mounts apply. Path B/C that only recreate from Hub tags are unchanged.
 
 CI (`docker-smoke`) uses Buildx + GitHub Actions cache (`cache-from`/`cache-to: type=gha`) so PR image smokes reuse layers across runs.
 
@@ -188,7 +188,7 @@ CA XML remains the human install source of truth. For pull/recreate rollouts (po
 | `/mnt/user/appdata/projectionist/config` | Bind-mounted `/config` — never wipe |
 
 ```bash
-ssh automat
+ssh "$PROJECTIONIST_DEPLOY_HOST"
 cd /mnt/user/appdata/projectionist
 ./rollout.sh           # :latest
 ./rollout.sh 1.27.3    # pin a release tag
@@ -196,8 +196,8 @@ cd /mnt/user/appdata/projectionist
 # ./unraid-force-pull.sh latest
 ```
 
-Maintainer Automat LAN hosts, version-truth rules, Hub-first QA (Path B pull vs Path A host build), and QA teardown:
-[ops/AUTOMAT.md](ops/AUTOMAT.md). `rollout.sh` is **pull-only** — never treat a host `docker build` as Unraid CA proof.
+Maintainer production LAN hosts, version-truth rules, Hub-first QA (Path B pull vs Path A host build), and QA teardown:
+[ops/HOST.md](ops/HOST.md). `rollout.sh` is **pull-only** — never treat a host `docker build` as Unraid CA proof.
 
 `rollout.sh` uses plain Docker CLI on Unraid (Compose is usually absent). If `docker compose` / `docker-compose` is available it prefers that instead. Same-named containers are stop/rm only — `./config` is never wiped. Optional seed env: copy `.env.example` → `.env` (secrets usually already live in `config/`).
 

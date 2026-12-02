@@ -119,7 +119,7 @@ class CachedArtUrlTests(unittest.TestCase):
         card = {
             "media_type": "movie",
             "title": "Purgatory",
-            "tmdb_id": 238445,
+            "tmdb_id": 900001,
             "rating_key": "rk-secret",
             "in_library": True,
             "poster_url": f"{PLEX}/library/metadata/5/thumb/9?X-Plex-Token=LEAKED",
@@ -128,11 +128,11 @@ class CachedArtUrlTests(unittest.TestCase):
         pointed = point_cached_art(card, _settings())
         self.assertEqual(
             pointed["poster_url"],
-            "/api/library/art/movie/238445?id_type=tmdb&kind=poster",
+            "/api/library/art/movie/900001?id_type=tmdb&kind=poster",
         )
         self.assertEqual(
             pointed["backdrop_url"],
-            "/api/library/art/movie/238445?id_type=tmdb&kind=backdrop",
+            "/api/library/art/movie/900001?id_type=tmdb&kind=backdrop",
         )
         self.assertNotIn("LEAKED", json.dumps(pointed))
         self.assertNotIn("rk-secret", pointed["poster_url"])
@@ -260,7 +260,7 @@ class CachedArtApiTests(unittest.TestCase):
                 "year": 1999,
                 "poster_url": f"{PLEX}/library/metadata/5/thumb/9?X-Plex-Token=LEAKED",
                 "backdrop_url": "https://image.tmdb.org/t/p/w780/bg.jpg",
-                "tmdb_id": 238445,
+                "tmdb_id": 900001,
                 "content_rating": "PG-13",
             }
         )
@@ -291,8 +291,8 @@ class CachedArtApiTests(unittest.TestCase):
         item = listed.json()["items"][0]
         poster = item["poster_url"]
         backdrop = item["backdrop_url"]
-        self.assertEqual(poster, "/api/library/art/movie/238445?id_type=tmdb&kind=poster")
-        self.assertEqual(backdrop, "/api/library/art/movie/238445?id_type=tmdb&kind=backdrop")
+        self.assertEqual(poster, "/api/library/art/movie/900001?id_type=tmdb&kind=poster")
+        self.assertEqual(backdrop, "/api/library/art/movie/900001?id_type=tmdb&kind=backdrop")
         self.assertNotIn("LEAKED", listed.text)
         self.assertNotIn(TOKEN, listed.text)
         self.assertTrue(self.client.get("/api/features").json()["features"]["cached_art"])
@@ -332,7 +332,7 @@ class CachedArtApiTests(unittest.TestCase):
         self.assertEqual(again.content, JPEG)
 
     def test_feeds_share_the_hub_poster_address(self) -> None:
-        art = "/api/library/art/movie/238445?id_type=tmdb&kind=poster"
+        art = "/api/library/art/movie/900001?id_type=tmdb&kind=poster"
         db = self._jobs.get_job_manager().db
         now = int(time.time())
         db.upsert_library_item(
@@ -343,7 +343,7 @@ class CachedArtApiTests(unittest.TestCase):
                 "year": 1999,
                 "poster_url": f"{PLEX}/library/metadata/5/thumb/9?X-Plex-Token=LEAKED",
                 "backdrop_url": "https://image.tmdb.org/t/p/w780/bg.jpg",
-                "tmdb_id": 238445,
+                "tmdb_id": 900001,
                 "content_rating": "PG-13",
                 "added_at": now - 1000,
                 "view_count": 0,
@@ -377,7 +377,7 @@ class CachedArtApiTests(unittest.TestCase):
                 "continue": self.client.get("/api/library/feeds/continue-watching"),
                 "recent": self.client.get("/api/library/feeds/recently-added", params={"days": 7}),
                 "search": self.client.get("/api/library/query", params={"query": "Purgatory"}),
-                "title": self.client.get("/api/title/movie/238445"),
+                "title": self.client.get("/api/title/movie/900001"),
                 "because": self.client.get("/api/library/feeds/for-you"),
                 "holiday": self.client.get("/api/library/feeds/seasonal-spotlight"),
             }
@@ -401,14 +401,14 @@ class SharedArtSerializerTests(unittest.TestCase):
         card = {
             "media_type": "movie",
             "title": "Purgatory",
-            "tmdb_id": 238445,
+            "tmdb_id": 900001,
             "rating_key": "rk-secret",
             "in_library": True,
             "poster_url": f"{PLEX}/library/metadata/5/thumb/9?X-Plex-Token=LEAKED",
             "backdrop_url": "https://image.tmdb.org/t/p/w780/bg.jpg",
         }
         expected = serialize_library_art(card, _settings())["poster_url"]
-        self.assertEqual(expected, "/api/library/art/movie/238445?id_type=tmdb&kind=poster")
+        self.assertEqual(expected, "/api/library/art/movie/900001?id_type=tmdb&kind=poster")
         related = serialize_library_art({"items": [{"peer": dict(card)}]}, _settings())
         holiday = serialize_library_art({"items": [dict(card)]}, _settings())
         self.assertEqual(related["items"][0]["peer"]["poster_url"], expected)

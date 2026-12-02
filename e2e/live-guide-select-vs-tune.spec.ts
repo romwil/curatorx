@@ -1,6 +1,6 @@
 /**
  * SELECT ≠ TUNE: first activation focuses; Watch tunes.
- * Mocked e2e on :8799 — does not touch Automat :8788/:8790.
+ * Mocked e2e on :8799 — does not touch the maintainer host :8788/:8790.
  */
 import { expect, test } from "@playwright/test";
 import {

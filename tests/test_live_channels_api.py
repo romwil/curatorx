@@ -523,7 +523,7 @@ class LiveChannelsApiTests(unittest.TestCase):
 
 
     def test_plex_attach_guide(self) -> None:
-        self._enable(public_url="http://10.10.1.202:18765")
+        self._enable(public_url="http://192.168.1.202:18765")
         with patch(
             "projectionist.live_channels.plex_attach.attach_tunarr_xmltv_to_plex",
             return_value={
@@ -542,7 +542,7 @@ class LiveChannelsApiTests(unittest.TestCase):
         self.assertEqual(body["dvr_key"], "12")
 
     def test_plex_attach_guide_fails_on_short_map(self) -> None:
-        self._enable(public_url="http://10.10.1.202:18765")
+        self._enable(public_url="http://192.168.1.202:18765")
         with patch(
             "projectionist.live_channels.plex_attach.attach_tunarr_xmltv_to_plex",
             return_value={
@@ -560,7 +560,7 @@ class LiveChannelsApiTests(unittest.TestCase):
         self.assertIn("4/6", resp.json()["detail"])
 
     def test_plex_repair(self) -> None:
-        self._enable(public_url="http://10.10.1.202:18765")
+        self._enable(public_url="http://192.168.1.202:18765")
         with patch(
             "projectionist.live_channels.plex_attach.repair_plex_tunarr_livetv",
             return_value={
@@ -582,7 +582,7 @@ class LiveChannelsApiTests(unittest.TestCase):
     def test_plex_refresh_conflicts_when_job_busy(self) -> None:
         from projectionist.live_channels.job import KIND_PLEX_REFRESH, owned_store
 
-        self._enable(public_url="http://10.10.1.202:18765")
+        self._enable(public_url="http://192.168.1.202:18765")
         store = owned_store()
         self.assertTrue(store.begin(KIND_PLEX_REFRESH))
         resp = self.client.post("/api/admin/live-channels/plex-attach-guide")
@@ -592,7 +592,7 @@ class LiveChannelsApiTests(unittest.TestCase):
     def test_plex_attach_guide_clears_busy_when_attach_raises(self) -> None:
         from projectionist.live_channels.job import KIND_PLEX_REFRESH, begin_owned_job, owned_store
 
-        self._enable(public_url="http://10.10.1.202:18765")
+        self._enable(public_url="http://192.168.1.202:18765")
         with patch(
             "projectionist.live_channels.plex_attach.attach_tunarr_xmltv_to_plex",
             side_effect=RuntimeError("plex dvr exploded"),
@@ -608,7 +608,7 @@ class LiveChannelsApiTests(unittest.TestCase):
     def test_plex_repair_clears_busy_when_repair_raises(self) -> None:
         from projectionist.live_channels.job import KIND_PLEX_REBUILD, begin_owned_job, owned_store
 
-        self._enable(public_url="http://10.10.1.202:18765")
+        self._enable(public_url="http://192.168.1.202:18765")
         with patch(
             "projectionist.live_channels.plex_attach.repair_plex_tunarr_livetv",
             side_effect=RuntimeError("tuner rebuild exploded"),
@@ -633,7 +633,7 @@ class LiveChannelsApiTests(unittest.TestCase):
     def test_plex_attach_uses_public_url_not_docker_internal(self) -> None:
         self._enable(
             url="http://host.docker.internal:8000",
-            public_url="http://10.10.1.202:8000",
+            public_url="http://192.168.1.202:8000",
         )
         with patch(
             "projectionist.live_channels.plex_attach.probe_tuner_discovery",
@@ -650,8 +650,8 @@ class LiveChannelsApiTests(unittest.TestCase):
             resp = self.client.get("/api/admin/live-channels/plex-attach")
         self.assertEqual(resp.status_code, 200, resp.text)
         body = resp.json()
-        self.assertEqual(body["tuner_url"], "http://10.10.1.202:8000/")
-        self.assertEqual(body["guide_url"], "http://10.10.1.202:8000/api/xmltv.xml")
+        self.assertEqual(body["tuner_url"], "http://192.168.1.202:8000/")
+        self.assertEqual(body["guide_url"], "http://192.168.1.202:8000/api/xmltv.xml")
         self.assertNotIn("host.docker.internal", body["tuner_url"])
         self.assertFalse(body.get("docker_only_url"))
 
