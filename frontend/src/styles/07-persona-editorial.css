@@ -307,7 +307,12 @@
     width: min(280px, 86vw);
     z-index: 40;
     transform: translateX(-105%);
-    transition: transform 0.2s ease;
+    /* Closed, the rail is hidden from Tab and screen readers too; the
+       visibility change waits for the slide-out to finish. */
+    visibility: hidden;
+    transition:
+      transform 0.2s ease,
+      visibility 0s linear 0.2s;
     box-shadow: 8px 0 32px rgba(0, 0, 0, 0.45);
     grid-column: unset;
     grid-row: unset;
@@ -316,6 +321,8 @@
   .settings-drawer-open .settings-rail,
   .admin-drawer-open .admin-rail {
     transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.2s ease;
   }
 
   .admin-rail {
