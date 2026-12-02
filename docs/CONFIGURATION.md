@@ -41,8 +41,8 @@ Canonical branded variables use the `PROJECTIONIST_*` prefix.
 | OMDb API key | `OMDB_API_KEY` | Required only when synopsis source is `omdb` (or `auto` fallback). Free OMDb key. |
 
 | Tautulli URL / key | `TAUTULLI_URL`, `TAUTULLI_API_KEY` | Watch stats for purge scoring |
-| TV library path | `PROJECTIONIST_TV_MEDIA` (wins when set) or `TV_ROOT` | Container-visible TV root (`tv_root`). Unraid/Automat host default `/mnt/user/data/media/tv`, bind-mounted **read-write** at `/tv` (and the same host path). Investigate Apply renames episode files — never `:ro`. |
-| Movie library path | `PROJECTIONIST_MOVIE_MEDIA` (wins when set) or `MOVIES_ROOT` | Container-visible movie root (`movies_root`). Unraid/Automat host default `/mnt/user/data/media/movies`, bind-mounted **read-write** at `/movies`. Paths are not secrets. |
+| TV library path | `PROJECTIONIST_TV_MEDIA` (wins when set) or `TV_ROOT` | Container-visible TV root (`tv_root`). Unraid host default `/mnt/user/data/media/tv`, bind-mounted **read-write** at `/tv` (and the same host path). Investigate Apply renames episode files — never `:ro`. |
+| Movie library path | `PROJECTIONIST_MOVIE_MEDIA` (wins when set) or `MOVIES_ROOT` | Container-visible movie root (`movies_root`). Unraid host default `/mnt/user/data/media/movies`, bind-mounted **read-write** at `/movies`. Paths are not secrets. |
 | Radarr root folder | `RADARR_ROOT_FOLDER` | Default path for movie adds |
 | Sonarr root folder | `SONARR_ROOT_FOLDER` | Default path for series adds |
 | Quality profile IDs | `RADARR_QUALITY_PROFILE_ID`, `SONARR_QUALITY_PROFILE_ID` | *arr quality profiles |
@@ -114,7 +114,7 @@ Default values (also in `config/settings.example.json`):
 | `features.seerr_enabled` | `false` | Activates Seerr connector for household discovery and requests |
 | `features.live_channels_enabled` | `false` | Native Live Channels (household `/live` from the library lineup); owner toggle in Admin → Live Channels |
 | `tunarr.url` | `""` | BYO Tunarr base URL for Projectionist→Tunarr API; may be `host.docker.internal` for sibling containers |
-| `tunarr.public_url` | `""` | LAN-reachable Tunarr base for **Plex** Live TV attach paste URLs (never `host.docker.internal`). Example: `http://10.10.1.202:18765` |
+| `tunarr.public_url` | `""` | LAN-reachable Tunarr base for **Plex** Live TV attach paste URLs (never `host.docker.internal`). Example: `http://<host>:18765` |
 | `tunarr.host_port` | `0` | Preferred host port for managed Tunarr HTTP (default candidate **18765**; probed for freeness). `0` = built-in default |
 | `tunarr.hdhr_port` | `0` | Preferred host port for Tunarr HDHR remap (default candidate **15004**; probed). Container still listens on 5004 internally |
 | `tunarr.docker_orchestration` | `false` | Allow pull/start/stop of a Tunarr sibling when a Docker socket is present |
@@ -138,9 +138,9 @@ Default values (also in `config/settings.example.json`):
 | `PROJECTIONIST_HOST_DATA_DIR` (alias `HOST_DATA_DIR`) | Host path of the Config volume for managed Tunarr Docker binds (e.g. `/mnt/user/appdata/projectionist/config`). Required when docker.sock is mounted so Tunarr is not created at host `/config/tunarr` |
 | `PROJECTIONIST_HOST_IP` / `HOST_IP` | Optional LAN IP used to derive Plex attach URLs when `tunarr.public_url` is unset and Admin is opened via a Docker-only host |
 
-**Managed Tunarr ports:** new creates do **not** assume host `8000` (heavily reused on Unraid). Projectionist starts candidates at **18765** (HTTP) and **15004** (HDHR remap), checks Docker published ports, and walks upward until free. Existing containers keep their published mapping (e.g. an Automat Tunarr already on `8000` is left alone). Plex attach uses the **actual** published HTTP port in `public_url`.
+**Managed Tunarr ports:** new creates do **not** assume host `8000` (heavily reused on Unraid). Projectionist starts candidates at **18765** (HTTP) and **15004** (HDHR remap), checks Docker published ports, and walks upward until free. Existing containers keep their published mapping (e.g. a maintainer host Tunarr already on `8000` is left alone). Plex attach uses the **actual** published HTTP port in `public_url`.
 
-**Plex attach URLs:** the Admin checklist prefers `tunarr.public_url`, then a LAN-safe `tunarr.url`, then the browser `Host` / `PROJECTIONIST_PUBLIC_URL` / host IP with Tunarr’s **published** port. Projectionist may keep `http://host.docker.internal:<port>` for its own API calls; that hostname must never be pasted into Plex. Example LAN paste: `http://10.10.1.202:18765/` (tuner) and `…/api/xmltv.xml` (guide) — or whatever port was allocated.
+**Plex attach URLs:** the Admin checklist prefers `tunarr.public_url`, then a LAN-safe `tunarr.url`, then the browser `Host` / `PROJECTIONIST_PUBLIC_URL` / host IP with Tunarr’s **published** port. Projectionist may keep `http://host.docker.internal:<port>` for its own API calls; that hostname must never be pasted into Plex. Example LAN paste: `http://<host>:18765/` (tuner) and `…/api/xmltv.xml` (guide) — or whatever port was allocated.
 
 **Published guide length:** that XMLTV file is seven days (`programmingHours` **168**), not Tunarr’s short default window. Scheduler task `live_guide_week` (also once at startup) rolls the next week when fewer than two days remain, refills a station from its saved lineup only when that station’s cycle is shorter than a week, and asks Plex to re-read the guide. It does not recreate the tuner. After an upgrade, use **Refresh Plex map** once (not **Rebuild tuner in Plex**).
 

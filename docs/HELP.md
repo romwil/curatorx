@@ -409,7 +409,7 @@ If an older install still has a legacy custom prompt, Admin shows a one-click **
 
 ### Library folders (Investigate / ffmpeg)
 
-Bind the host TV and movie libraries **read-write** into the container (`/tv` and `/movies`, or the same host path). Investigate Apply renames episode files on disk — a read-only bind will fail. Set **Admin → Connections → Library folders** (`tv_root` / `movies_root`), or host env `PROJECTIONIST_TV_MEDIA` / `PROJECTIONIST_MOVIE_MEDIA` (those win when set). Unraid/Automat defaults: `/mnt/user/data/media/tv` and `/mnt/user/data/media/movies`.
+Bind the host TV and movie libraries **read-write** into the container (`/tv` and `/movies`, or the same host path). Investigate Apply renames episode files on disk — a read-only bind will fail. Set **Admin → Connections → Library folders** (`tv_root` / `movies_root`), or host env `PROJECTIONIST_TV_MEDIA` / `PROJECTIONIST_MOVIE_MEDIA` (those win when set). Unraid/the maintainer host defaults: `/mnt/user/data/media/tv` and `/mnt/user/data/media/movies`.
 
 ### Investigate episodes (wrong file vs wrong show)
 
@@ -454,10 +454,10 @@ A step ticks itself when the number already says you're fine (kinship at 50% or 
 Similar-cache % can look full while Named kinship stays low; empty More Like This shelves queue idle catch-up. After overnight idle, re-read coverage:
 
 ```bash
-# Automat LAN (authoritative). Quote with_explainable_neighbors_opened_pct.
+# production LAN (authoritative). Quote with_explainable_neighbors_opened_pct.
 # Global Similar cache / Named kinship can look full while opened titles stay sparse.
-curl -s http://10.10.1.202:8788/api/library/knowledge-coverage | python3 -m json.tool
-curl -s http://10.10.1.202:8788/api/library/kinship-miss | python3 -m json.tool
+curl -s http://<host>:8788/api/library/knowledge-coverage | python3 -m json.tool
+curl -s http://<host>:8788/api/library/kinship-miss | python3 -m json.tool
 ```
 
 ### Setup checklist
@@ -1007,7 +1007,7 @@ When `header_mode` is **dynamic**, idle boards show **RECENTLY ADDED**, **RECENT
 
 **Security:** Theater routes are unauthenticated but **LAN-gated** (RFC1918 / loopback / Docker bridge). Never expose `:8791` on a public VIP or through Cloudflare/NPM. See [SECURITY.md](SECURITY.md).
 
-**Ops notes:** Multiple kiosks with different `?feed=` values share one Plex poll per watcher tick; poster responses use ETag/304 and a shared cache under `{DATA_DIR}/theater-poster-cache`. Maintainer rollout: [docs/ops/AUTOMAT.md](ops/AUTOMAT.md).
+**Ops notes:** Multiple kiosks with different `?feed=` values share one Plex poll per watcher tick; poster responses use ETag/304 and a shared cache under `{DATA_DIR}/theater-poster-cache`. Maintainer rollout: [docs/ops/HOST.md](ops/HOST.md).
 
 ---
 
@@ -1031,7 +1031,7 @@ Live turns your library into always-on channels that household members watch in 
 
 **Setup tab.** **Health** and **Refresh status** cover whether stations have lineups and whether Live is on. **Advanced** holds **Between-show breaks**, gap fill, Weather Channel music, and related craft controls. Setup no longer asks for a separate broadcast address, image, or API key, and it does not start another container or rebuild a Plex tuner.
 
-**Preroll bumpers (Play + Live):** Bind a host folder of short videos at `/preroll` — Automat default `/mnt/user/data/media/preroll`. Unraid CA / Compose / `rollout.sh` all accept `PROJECTIONIST_PREROLL_MEDIA`. Each movie play draws a random video from that library. Live draws one only when the guide says a movie is starting now or about to air (within a few minutes); a show or a movie already underway does not. **Between programs** uses commercials or a named slate, not a bumper. Bumpers are not skippable and do not show a title. Each browser picks on its own (there is no shared bumper clock). If a Live bumper never starts or freezes on the first frame, it times out and the lineup continues; channel controls stay above the overlay. Missing folder → the picture starts with no bumper (HTTP 204).
+**Preroll bumpers (Play + Live):** Bind a host folder of short videos at `/preroll` — the maintainer host default `/mnt/user/data/media/preroll`. Unraid CA / Compose / `rollout.sh` all accept `PROJECTIONIST_PREROLL_MEDIA`. Each movie play draws a random video from that library. Live draws one only when the guide says a movie is starting now or about to air (within a few minutes); a show or a movie already underway does not. **Between programs** uses commercials or a named slate, not a bumper. Bumpers are not skippable and do not show a title. Each browser picks on its own (there is no shared bumper clock). If a Live bumper never starts or freezes on the first frame, it times out and the lineup continues; channel controls stay above the overlay. Missing folder → the picture starts with no bumper (HTTP 204).
 
 **Weather place:** Household default is `PROJECTIONIST_WEATHER_PLACE` / `PROJECTIONIST_WEATHER_LAT` / `PROJECTIONIST_WEATHER_LON`. Anyone can override it from the Weather Channel (**Change place**) or **Settings → Profile**. Search accepts a ZIP, city and state, or city and country and calls Open-Meteo geocoding once (see Privacy). Saving stores the label and coordinates on that user’s profile. Later forecasts reuse those coordinates.
 

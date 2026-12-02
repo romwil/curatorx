@@ -10,7 +10,7 @@
 #
 # Canonical copy lives in the repo as scripts/unraid-rollout.sh — keep the
 # host copy in sync after upgrades. Host appdata is rollout kit + ./config only
-# (see docs/ops/AUTOMAT.md — do not git clone the full repo into appdata):
+# (see docs/ops/HOST.md — do not git clone the full repo into appdata):
 #   cp scripts/unraid-rollout.sh /mnt/user/appdata/projectionist/rollout.sh
 #   cp docker-compose.unraid.yml /mnt/user/appdata/projectionist/docker-compose.yml
 #   cp scripts/unraid.env.example /mnt/user/appdata/projectionist/.env.example
@@ -76,7 +76,7 @@ THEATER_HOST_PORT="${THEATER_HOST_PORT:-8791}"
 CONTAINER_NAME="${CONTAINER_NAME:-projectionist}"
 IMAGE="romwil/projectionist:${IMAGE_TAG}"
 CONFIG_DIR="$SCRIPT_DIR/config"
-# Host media libraries — rw so Investigate Apply can rename files. Automat defaults.
+# Host media libraries — rw so Investigate Apply can rename files. The maintainer host defaults.
 TV_MEDIA="${PROJECTIONIST_TV_MEDIA:-/mnt/user/data/media/tv}"
 MOVIE_MEDIA="${PROJECTIONIST_MOVIE_MEDIA:-/mnt/user/data/media/movies}"
 PREROLL_MEDIA="${PROJECTIONIST_PREROLL_MEDIA:-/mnt/user/data/media/preroll}"

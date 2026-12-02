@@ -3,7 +3,9 @@
 A picture of every screen in the UI redo inventory (`docs/roadmap/inbox/2026-11-30-ui-redo-foundations.md`, Parts 2 and 3), so each redo pull request shows exactly what it changed, and the token pass can prove it changed nothing.
 
 - Compare: `npm run test:visual`
-- Refresh after an intended change: `npm run test:visual:update`, then commit the images with the change.
+- Refresh after an intended change: `npm run test:visual:update`, then commit the images in the private store.
+
+The images are maintainer-only and stored privately, not in this repo. `VISUAL_BASELINE_DIR` points at them (default `../projectionist-program/visual/baseline`).
 
 On a failure, Playwright writes `*-actual.png`, `*-expected.png` and `*-diff.png` under `test-results/`.
 
@@ -12,7 +14,7 @@ On a failure, Playwright writes `*-actual.png`, `*-expected.png` and `*-diff.png
 - 71 screens (`screens.ts`): member pages, the ten Settings sections and the 19 Admin sections.
 - Three sizes (`playwright.visual.config.ts` projects): `desktop-1440` (1440×900), `ipad-1194` (1194×834), `phone-390` (390×844).
 - Both themes: `lights-down` and `lights-up`.
-- Images: `baseline/<size>/<theme>/<screen>.png`. Each capture is the full page, capped at two screens tall.
+- Images: `$VISUAL_BASELINE_DIR/<size>/<theme>/<screen>.png`. Each capture is the full page, capped at two screens tall.
 
 Signed-in screens are the owner. Data comes from the shared e2e mocks (`e2e/fixtures/api-mocks.ts`) and the mocked e2e server on port 8799. Some screens have no data in those mocks and show their empty or not-found state: Title detail, Episode, Person, Collection, Remote, Year in review and Join. A redo that needs real content on one of them adds its mocks and refreshes that screen's images before it changes the screen.
 

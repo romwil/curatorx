@@ -292,7 +292,7 @@ test("isOurSubtitleProxyUrl accepts only the cookie-authed VTT route", () => {
   assert.equal(isOurSubtitleProxyUrl("/api/library/items/55/subtitles/9001/file"), true);
   assert.equal(isOurSubtitleProxyUrl("plex://streams/9001"), false);
   assert.equal(isOurSubtitleProxyUrl("/library/streams/9001"), false);
-  assert.equal(isOurSubtitleProxyUrl("http://10.10.1.202:32400/library/streams/9001"), false);
+  assert.equal(isOurSubtitleProxyUrl("http://192.168.1.202:32400/library/streams/9001"), false);
   assert.equal(isOurSubtitleProxyUrl(""), false);
 });
 

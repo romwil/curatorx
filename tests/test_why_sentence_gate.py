@@ -38,7 +38,7 @@ BROKEN_REASONS = (
     "both stories turn on a taking place",
     "worked on",
 )
-# Live For you junk sampled on Automat prod 1.40.1 (2026-11-19).
+# Live For you junk sampled on production 1.40.1 (2026-11-19).
 LIVE_1401_JUNK_TERMS = (
     "million worldwide",
     "third installment",

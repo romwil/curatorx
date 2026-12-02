@@ -1,8 +1,16 @@
-# Automat environments — maintainer runbook
+# Maintainer host notes
 
-Task-first notes for the **Automat** Unraid host that runs Projectionist production and the maintainer QA sidecar. Audience: developers and Cursor agents working on this repo’s live stack — not end-user install docs (see [wiki/Unraid.md](../wiki/Unraid.md) and [DOCKER.md](../DOCKER.md) for generic Unraid).
+Task-first notes for the Unraid host that runs a maintainer's production and QA sidecar. Audience: developers and agents working on a live stack. Not end-user install docs: see [wiki/Unraid.md](../wiki/Unraid.md) and [DOCKER.md](../DOCKER.md).
 
-Jump to: [LAN hosts](#lan-hosts-source-of-truth) · [Rollout](#rollout--appdata) · [Agent rollout](#agent-rollout-from-a-maintainer-mac) · [Docker directory](#docker-vdisk--directory-maintenance-window) · [UI verification](#ui-verification) · [Ops UI](#ops-ui-newsletters--mail) · [QA lifecycle](#qa--release-lifecycle) · [See also](#see-also)
+The maintainer's own host name, addresses and public hostname are private and are not in this repo. Scripts and agents read them from the environment (see [`.cursor/rules/environments.mdc`](../../.cursor/rules/environments.mdc)):
+
+| Variable | Meaning |
+|----------|---------|
+| `PROJECTIONIST_PROD_URL` | Production on the LAN (`http://<host>:8788`) |
+| `QA_BASE_URL` | The QA sidecar (`http://<host>:8792`) |
+| `PROJECTIONIST_DEPLOY_HOST` | The SSH alias of the host |
+
+Jump to: [LAN hosts](#lan-hosts-source-of-truth) · [Rollout](#rollout--appdata) · [Agent rollout](#agent-rollout-from-a-maintainer-mac) · [UI verification](#ui-verification) · [Ops UI](#ops-ui-newsletters--mail) · [QA lifecycle](#qa--release-lifecycle) · [See also](#see-also)
 
 ---
 
@@ -10,22 +18,22 @@ Jump to: [LAN hosts](#lan-hosts-source-of-truth) · [Rollout](#rollout--appdata)
 
 | Role | Base URL | Use for |
 |------|----------|---------|
-| **Production** | `http://10.10.1.202:8788` | Version, `/api/health`, admin UI, “is prod on X.Y.Z?” |
-| **Prod lobby theater** | `http://10.10.1.202:8791` | Open LAN lightbox for **prod** (container `8791`) — do not reuse for QA |
-| **smartmap** | `http://10.10.1.202:8790` | Household smartmap. **Never stop it** for Projectionist QA. |
-| **QA sidecar** (ephemeral) | `http://10.10.1.202:8792` | Interactive UI QA / Path B Hub pull only when a campaign is active |
-| **QA lobby theater** | `http://10.10.1.202:8795` | QA lightbox when the sidecar is up (maps container `8791`) |
-| **Public hostname** | `https://projectionist.automat.vip` | Member-facing access only — **not** version or admin truth |
+| **Production** | `http://<host>:8788` | Version, `/api/health`, admin UI, “is prod on X.Y.Z?” |
+| **Prod lobby theater** | `http://<host>:8791` | Open LAN lightbox for **prod** (container `8791`) — do not reuse for QA |
+| **Other app** | `http://<host>:8790` | Another app on the host. **Never stop it** for Projectionist QA. |
+| **QA sidecar** (ephemeral) | `http://<host>:8792` | Interactive UI QA / Path B Hub pull only when a campaign is active |
+| **QA lobby theater** | `http://<host>:8795` | QA lightbox when the sidecar is up (maps container `8791`) |
+| **Public hostname** | `https://<public-hostname>` | Member-facing access only — **not** version or admin truth |
 
-**Port contract (do not invert):** `:8788` = prod Projectionist. `:8790` = smartmap. `:8792` = maintainer QA when it exists. Never bind `projectionist-qa` to `:8790`. Never park smartmap to steal that port. If QA is idle, leave it **stopped** — do not occupy `:8790`.
+**Port contract (do not invert):** `:8788` = prod Projectionist. `:8790` = another app on the host. `:8792` = maintainer QA when it exists. Never bind `projectionist-qa` to `:8790`. Never park that app to steal that port. If QA is idle, leave it **stopped** — do not occupy `:8790`.
 
 ### Why the public URL is not truth
 
 Agents (and humans) have concluded prod was still on an older build by hitting the public hostname or a random SSH tunnel while the household was already on a newer LAN build. Prefer a direct check:
 
 ```bash
-# Authoritative prod version / health on Automat LAN
-curl -s http://10.10.1.202:8788/api/health
+# Authoritative prod version / health on production LAN
+curl -s "$PROJECTIONIST_PROD_URL/api/health"
 # Optional: confirm image build metadata inside the container (on Unraid SSH)
 # docker exec -u 1000 projectionist cat /app/.build-info
 ```
@@ -39,17 +47,17 @@ curl -s http://10.10.1.202:8788/api/health
 
 ## Public SSL / household perimeter
 
-Automat members reach the household at `https://projectionist.automat.vip`. That hostname is **TLS + reverse proxy**, not an extra auth layer. Treat every inbound packet as hostile; follow [SECURITY.md](../SECURITY.md).
+Members reach the household at `https://<public-hostname>`. That hostname is **TLS + reverse proxy**, not an extra auth layer. Treat every inbound packet as hostile; follow [SECURITY.md](../SECURITY.md).
 
-| Topic | Automat note |
+| Topic | Note |
 |-------|----------------|
-| **Bind** | Prod listens on host `:8788` (theater `:8791`). QA, when up, listens on host `:8792` (theater `:8795`). **`:8790` is smartmap.** `172.17.0.1` is the bridge — **setup** pre-selects Public Household; **runtime WAN interlock** does **not** lock that peer (would brick Unraid single-owner). RFC 6598 `100.64.0.0/10` (Tailscale/CGNAT) is **not** a visible public peer — runtime WAN interlock and setup halt treat it as LAN. |
+| **Bind** | Prod listens on host `:8788` (theater `:8791`). QA, when up, listens on host `:8792` (theater `:8795`). **`:8790` is another app.** `172.17.0.1` is the bridge — **setup** pre-selects Public Household; **runtime WAN interlock** does **not** lock that peer (would brick Unraid single-owner). RFC 6598 `100.64.0.0/10` (Tailscale/CGNAT) is **not** a visible public peer — runtime WAN interlock and setup halt treat it as LAN. |
 | **WAN lock** | Blocks only a **visible public client IP**. Docker-bridge and Tailscale/CGNAT (`100.64.0.0/10`) peers are not WAN. Trusted `X-Forwarded-Proto: https` alone is not WAN. Spoofed forwarded headers without `PROJECTIONIST_TRUST_PROXY_HEADERS` are ignored. |
 | **Proxy trust** | Set `PROJECTIONIST_TRUST_PROXY_HEADERS=1` (or the wizard TLS-edge confirm) **only** on the container behind Caddy/NPM. Never on a laptop tunnel. The rate-limit key uses `CF-Connecting-IP` only when the direct peer is listed in `PROJECTIONIST_TRUSTED_PROXIES` (SEC-017). A forwarding header from any other peer is ignored. |
 | **Bare 8788** | Do not port-forward prod `:8788` to the internet. Public DNS should hit the proxy, not the app port. |
 | **MCP** | Keep `/mcp` off the WAN hostname. |
-| **SETUP_MODE** | Existing Automat installs already have an owner → `setup_state=active`. Wizard endpoints 404. Do not re-run `/api/setup/commit` against prod. |
-| **QA** | Glass-door `/login` / `/join`, honeypot, no `/tour`: Interactive UI QA on **`:8792` only** when the sidecar is up. Never `:8790` (smartmap) or prod `:8788`. |
+| **SETUP_MODE** | Existing installs already have an owner → `setup_state=active`. Wizard endpoints 404. Do not re-run `/api/setup/commit` against prod. |
+| **QA** | Glass-door `/login` / `/join`, honeypot, no `/tour`: Interactive UI QA on **`:8792` only** when the sidecar is up. Never `:8790` or prod `:8788`. |
 
 ---
 
@@ -94,7 +102,7 @@ Env: `PROJECTIONIST_TV_MEDIA` / `PROJECTIONIST_MOVIE_MEDIA` (win over settings).
 
 ### Signed-in smoke credentials
 
-`rollout.sh` signs in as the `smoke` member before it reports success. The username and password live only on the Automat host:
+`rollout.sh` signs in as the `smoke` member before it reports success. The username and password live only on the host:
 
 | | |
 |--|--|
@@ -125,51 +133,35 @@ Legacy installs that never migrated may still use `/mnt/user/appdata/curatorx/` 
 |-----------|------|------------|
 | `/mnt/user/appdata/projectionist-qa` | QA sidecar **DATA_DIR** only (`settings.json`, `projectionist.db`, …) | No — config volume |
 | `/mnt/user/appdata/projectionist-qa-scripts` | QA compose template, `.env.qa`, `seed-qa-roles.sh`, `pentest/`, `qa-runs/` | No — host-local kit (see `qa-runs/QA-LIFECYCLE.md`) |
-| `/mnt/user/appdata/projectionist-qa-build/` | Optional **Path A** rsync target (`src/`, `src-lobby/`, `src-theater/`) for host `docker build` on Automat | Source trees only — **not** CA/release proof; prefer Hub pull (Path B) |
+| `/mnt/user/appdata/projectionist-qa-build/` | Optional **Path A** rsync target (`src/`, `src-lobby/`, `src-theater/`) for host `docker build` on the maintainer host | Source trees only — **not** CA/release proof; prefer Hub pull (Path B) |
 
 `rollout.sh` is **pull-only** from Docker Hub (`romwil/projectionist:X.Y.Z`). It does **not** build from a git tree. Prod promote is step 4 of the Hub-first ship path in [RELEASE.md](../RELEASE.md) — only after Hub publish + CA proof pull.
 
 ### Agent rollout (from a maintainer Mac)
 
-Agents must **not** run `./rollout.sh` from the SMB mount (`/Volumes/appdata/…` has no host `docker.sock`) and must **not** SSH as `root@10.10.1.202` (key denied). Use the host alias and run on Unraid:
+Agents must **not** run `./rollout.sh` from the SMB mount (`/Volumes/appdata/…` has no host `docker.sock`) and must **not** SSH as `root@<host>` (key denied). Use the host alias and run on Unraid:
 
 ```bash
 # Preferred one-shot from laptop / Cursor agent — pull + recreate; /config is never wiped
-ssh automat 'cd /mnt/user/appdata/projectionist && ./rollout.sh X.Y.Z'
+ssh "$PROJECTIONIST_DEPLOY_HOST" 'cd /mnt/user/appdata/projectionist && ./rollout.sh X.Y.Z'
 # Verify on LAN (not VIP CDN)
-curl -s http://10.10.1.202:8788/api/health
+curl -s "$PROJECTIONIST_PROD_URL/api/health"
 ```
 
 Already on an Unraid shell: `cd /mnt/user/appdata/projectionist && ./rollout.sh X.Y.Z`. The macOS mount is for editing kit files / config, not for invoking Docker.
 
-Keep the kit synced with the repo (`rollout.sh` ← `scripts/unraid-rollout.sh`, optional `unraid-force-pull.sh`, compose/env examples). Generic Force Update / 0 B pull pathology: [DOCKER.md](../DOCKER.md#unraid-force-update-pulls-0-b--stays-on-an-old-version). Cursor always-on summary: [`.cursor/rules/automat-environments.mdc`](../../.cursor/rules/automat-environments.mdc).
+Keep the kit synced with the repo (`rollout.sh` ← `scripts/unraid-rollout.sh`, optional `unraid-force-pull.sh`, compose/env examples). Generic Force Update / 0 B pull pathology: [DOCKER.md](../DOCKER.md#unraid-force-update-pulls-0-b--stays-on-an-old-version). Cursor always-on summary: [`.cursor/rules/environments.mdc`](../../.cursor/rules/environments.mdc).
 
 No tokens, Apprise URLs, or other secrets belong in this runbook — they live in `config/settings.json` on the host.
 
-### Anti-patterns on Automat
+### Anti-patterns on the maintainer host
 
-- **Do not** `docker build` on Automat and treat that image as Unraid CA / release proof (Path A). CA installs pull Hub tags.
+- **Do not** `docker build` on the maintainer host and treat that image as Unraid CA / release proof (Path A). CA installs pull Hub tags.
 - **Do not** promote prod from a host-built or untagged WIP image — only `./rollout.sh X.Y.Z` after Hub has `:X.Y.Z`.
 - **Do not** claim prod is on `X.Y.Z` from the public hostname; use LAN `:8788` (table above).
-- **Do not** stop smartmap or bind QA to `:8790`. QA is ephemeral on `:8792`. The 2026-09-12 “park smartmap for QA” pattern is retired.
-- **Do not** run `./rollout.sh` from the Mac SMB mount (`/Volumes/appdata/…`) — no host `docker.sock`. Use `ssh automat '…'`.
-- **Do not** SSH as `root@10.10.1.202` for rollout — use the **`automat`** host alias.
-
-### Docker vDisk → directory (maintenance window)
-
-Hand-run on Automat as **root** when converting Docker’s `docker.img` vDisk to a **directory** data-root on the cache pool (`/mnt/cache/...`, never FUSE `/mnt/user`). **Maintenance window only.** The script never stops Docker, never stops projectionist/smartmap, never starts QA, and never deletes `docker.img`.
-
-Will sets **Docker stop timeout → 60** and **Enable Docker: No** in the GUI; the script waits until Docker is actually down, rsyncs, then prints the GUI steps to switch data-root (path `/mnt/cache/system/docker/docker/`, keep the vDisk) and re-enable.
-
-```bash
-# On Automat (root). Copy the script onto the host if needed — not part of prod appdata.
-./scripts/unraid-docker-directory-migrate.sh --dry-run
-./scripts/unraid-docker-directory-migrate.sh
-# After Settings → Docker → Enable Yes:
-./scripts/unraid-docker-directory-migrate.sh --verify
-```
-
-Full checkpoints live in the script header.
+- **Do not** stop the `:8790` app or bind QA to `:8790`. QA is ephemeral on `:8792`. 
+- **Do not** run `./rollout.sh` from the Mac SMB mount (`/Volumes/appdata/…`) — no host `docker.sock`. Use `ssh "$PROJECTIONIST_DEPLOY_HOST" '…'`.
+- **Do not** SSH as `root@<host>` for rollout — use the **`$PROJECTIONIST_DEPLOY_HOST`** host alias.
 
 ---
 
@@ -180,7 +172,7 @@ When someone reports UI missing or broken — **especially after attaching a scr
 - grepping the built JS bundle for string presence, or
 - arguing that the reporter “didn’t scroll.”
 
-Trust a scrolled-to-bottom report plus screenshot. For authored Interactive UI QA campaigns (absolute baseline / delta), follow [`.cursor/skills/interactive-ui-qa/SKILL.md`](../../.cursor/skills/interactive-ui-qa/SKILL.md): target **QA `:8792`** (spin the sidecar up on that port if needed), never production `:8788`, never smartmap `:8790`.
+Trust a scrolled-to-bottom report plus screenshot. For authored Interactive UI QA campaigns (absolute baseline / delta), follow [`.cursor/skills/interactive-ui-qa/SKILL.md`](../../.cursor/skills/interactive-ui-qa/SKILL.md): target **QA `:8792`** (spin the sidecar up on that port if needed), never production `:8788`, never the `:8790` app.
 
 ---
 
@@ -215,16 +207,16 @@ Canonical ship order (full detail: [RELEASE.md](../RELEASE.md)):
 1. **Hub** — `./scripts/docker-release.sh X.Y.Z` so `romwil/projectionist:X.Y.Z` exists.
 2. **GitHub** — PR → `main` (branch protection — never bypass; use a PR even for hotfixes), then annotated tag + `gh release` **after merge** matching that version.
 3. **CA proof** — pull Hub tag onto QA / disposable container (**Path B**). This is the Unraid CA install path.
-4. **Prod** — only when asked: `ssh automat 'cd /mnt/user/appdata/projectionist && ./rollout.sh X.Y.Z'` (pull-only). Never stop prod while iterating on QA.
+4. **Prod** — only when asked: `ssh "$PROJECTIONIST_DEPLOY_HOST" 'cd /mnt/user/appdata/projectionist && ./rollout.sh X.Y.Z'` (pull-only). Never stop prod while iterating on QA.
 
-After a successful Docker Hub publish, **spin down** maintainer QA (`projectionist-qa` on `:8792`) unless an active QA/test campaign is in progress. **Never** stop production `projectionist` / port **`:8788`**. **Never** stop smartmap / `:8790`.
+After a successful Docker Hub publish, **spin down** maintainer QA (`projectionist-qa` on `:8792`) unless an active QA/test campaign is in progress. **Never** stop production `projectionist` / port **`:8788`**. **Never** stop the `:8790` app.
 
 ### QA image paths (host `QA-REDEPLOY.md`)
 
 | Path | What | Use for release / CA proof? |
 |------|------|------------------------------|
 | **B — Hub pull** | `docker pull romwil/projectionist:X.Y.Z` then recreate `projectionist-qa` | **Yes** — required for release-candidate UI QA |
-| **A — host build** | `docker build` from a git tree on Automat | **No** — WIP / debug only; not Unraid CA |
+| **A — host build** | `docker build` from a git tree on the maintainer host | **No** — WIP / debug only; not Unraid CA |
 | **C — restart** | Restart existing container | **No** — no new image |
 
 Agents must not write “CA / Unraid path verified” after a Path A recreate. Prefer Path B whenever the goal is “what members get from Community Applications.”
@@ -233,13 +225,13 @@ Maintainer QA scripts and dated run artifacts live on the host under `/Volumes/a
 
 ### Maintainer pentest (QA `:8792` only)
 
-Authorized campaign against the maintainer’s own QA sidecar — not a general exploit pack, not prod, not smartmap.
+Authorized campaign against the maintainer’s own QA sidecar — not a general exploit pack, not prod, not other apps on the host.
 
 ```bash
 # Sidecar is idle-stopped; recreate/start QA on :8792 only (never :8790)
-ssh automat 'docker start projectionist-qa'
+ssh "$PROJECTIONIST_DEPLOY_HOST" 'docker start projectionist-qa'
 cd /Volumes/appdata/projectionist-qa-scripts/pentest
-./run.sh    # loads ../.env.qa; refuses :8788, :8790, and automat.vip
+./run.sh    # loads ../.env.qa; refuses :8788, :8790, and <your-domain>
 ```
 
 In-process lab checklists remain in git: `python3 scripts/security/pentest/run-checklist.py`. The live kit expands handshake / honeypot / invite / IDOR / WAN-header coverage; reports go to `qa-runs/YYYY-MM-DD-maintainer-pentest/` (no passwords, cookies redacted).
@@ -256,7 +248,7 @@ Owner one-shot (LAN prod, authenticated as owner):
 
 ```bash
 curl -s -X POST -b "curatorx_session=…" \
-  http://10.10.1.202:8788/api/admin/watch-tracker/repair-identities
+  http://<host>:8788/api/admin/watch-tracker/repair-identities
 ```
 
 Or wait for the next container start / history ingest after upgrading to **1.32.3+**. Do not wipe `watch_*` tables.
@@ -265,12 +257,11 @@ Or wait for the next container start / history ingest after upgrading to **1.32.
 
 ## See also
 
-- `.cursor/rules/automat-environments.mdc` — always-on agent summary of this runbook
+- `.cursor/rules/environments.mdc` — always-on agent summary of this runbook
 - `.cursor/rules/e2e-port-8788.mdc` — mocked e2e uses **8799**, not tunnel/prod 8788
-- `.cursor/rules/interactive-ui-qa.mdc` + skill — authored QA on `:8792` (never smartmap `:8790`)
+- `.cursor/rules/interactive-ui-qa.mdc` + skill — authored QA on `:8792` (never the `:8790` app)
 - `.cursor/rules/release.mdc` · [RELEASE.md](../RELEASE.md) — version bump, Hub publish, QA teardown
 - Maintainer pentest kit (host-local): `/Volumes/appdata/projectionist-qa-scripts/pentest/` — QA `:8792` only
-- [UNRAID-API.md](UNRAID-API.md) — Automat GraphQL (`:8081/graphql`): telemetry, container start/stop, honest limits (no Enable Docker / `docker.cfg` / rsync)
+- [UNRAID-API.md](UNRAID-API.md) — Unraid GraphQL (`:8081/graphql`): telemetry, container start/stop, honest limits (no Enable Docker / `docker.cfg` / rsync)
 - [DOCKER.md](../DOCKER.md) · [wiki/Unraid.md](../wiki/Unraid.md) — generic Unraid install / Force Update
-- `scripts/unraid-docker-directory-migrate.sh` — docker.img → directory data-root (GUI disable; cache pool; keep vDisk)
 - [AGENTS.md](../../AGENTS.md) — Cursor Cloud / agent quickstart (links here)
