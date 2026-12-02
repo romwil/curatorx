@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import AppNav, { AppNavToggle } from "../components/AppNav";
 import PrimaryTopbar from "../components/PrimaryTopbar";
+import { useNewLook } from "../hooks/useNewLook";
 import { useAuthGate } from "../components/UserMenu";
 import { libraryDeleteNoticeFromState } from "../lib/bulkLibraryDelete.js";
 import { resolveMemberShell, shellRootClass } from "../lib/memberShell.js";
@@ -65,6 +66,7 @@ export default function AppShell({
   blockUntilAuth = false,
   mainLandmark = false,
 }: AppShellProps) {
+  const newLook = useNewLook();
   const {
     authReady,
     isOwner,
@@ -165,8 +167,9 @@ export default function AppShell({
             <div className="app-shell-page-bar" data-testid="app-shell-page-bar">
               {title != null ? (
                 <div className="app-shell-page-titles">
-                  {shellEyebrow ? <p className="app-shell-page-eyebrow">{shellEyebrow}</p> : null}
+                  {newLook && shellEyebrow ? <p className="app-shell-page-eyebrow">{shellEyebrow}</p> : null}
                   <h1>{title}</h1>
+                  {!newLook && shellEyebrow ? <p className="app-topbar-eyebrow">{shellEyebrow}</p> : null}
                 </div>
               ) : (
                 <div />

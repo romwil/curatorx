@@ -440,7 +440,7 @@ test.describe("In-app library Play", () => {
     await expect(page).toHaveURL(/\/search/);
     await expect(page.getByTestId("library-player-video")).toHaveAttribute("data-pip-identity", "alive");
 
-    await page.getByTestId("topbar-ask-link").click();
+    await page.getByTestId("topbar-chat-link").click();
     await expect(page).toHaveURL(/\/chat/);
     await expect(page.getByTestId("inapp-pip")).toBeVisible();
     const composerClear = await page.evaluate(() => {

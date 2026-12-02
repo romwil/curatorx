@@ -325,6 +325,11 @@ def register_auth_routes(app):
             updates["default_page"] = payload.default_page
         if "email_muted_kinds" in fields_set:
             updates["email_muted_kinds"] = payload.email_muted_kinds or []
+        if "ui_new_look" in fields_set:
+            # Owner-only to start. Anyone may turn it off.
+            if payload.ui_new_look and not authz.acts_as_owner(_settings(), user.role):
+                raise HTTPException(status_code=403, detail="The new look is owner-only for now.")
+            updates["ui_new_look"] = bool(payload.ui_new_look)
         if "play_through_just_for_me" in fields_set:
             updates["play_through_just_for_me"] = bool(payload.play_through_just_for_me)
         if payload.clear_weather_location:

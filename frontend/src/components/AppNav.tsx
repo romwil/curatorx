@@ -1,8 +1,11 @@
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { buildAppNavItems } from "../lib/appNavItems.js";
+import { buildAppNavItems as buildClassicAppNavItems } from "../lib/classic/appNavItems.js";
+import { isPrimaryNavActive as isClassicNavActive } from "../lib/classic/primaryNav.js";
+import { useNewLook } from "../hooks/useNewLook";
 import { ROUTES, watchlistBrowseHref } from "../lib/backNav.js";
-import { isPrimaryNavActive } from "../lib/primaryNav.js";
+import { isPrimaryNavActive as isShellNavActive } from "../lib/primaryNav.js";
 import { useAnchoredPopover } from "../hooks/useAnchoredPopover";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { mergeRefs } from "../lib/mergeRefs";
@@ -50,6 +53,10 @@ export default function AppNav({
   adminBadges = null,
 }: AppNavProps) {
   const location = useLocation();
+  // The new look's drawer drops Library (it is a tab); the classic drawer keeps it.
+  const newLook = useNewLook();
+  const buildItems = newLook ? buildAppNavItems : buildClassicAppNavItems;
+  const isPrimaryNavActive = newLook ? isShellNavActive : isClassicNavActive;
   const { rootRef: panelRef } = useAnchoredPopover({
     open,
     onOpenChange: (next) => {
@@ -65,7 +72,7 @@ export default function AppNav({
 
   if (!open) return null;
 
-  const items: any[] = buildAppNavItems({
+  const items: any[] = buildItems({
     isOwner,
     showSettings,
     isYouth,

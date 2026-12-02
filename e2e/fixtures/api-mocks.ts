@@ -1062,6 +1062,8 @@ type MockFeaturesOptions = FeatureFlags & {
   local_login_enabled?: boolean;
   oidc_provider_name?: string;
   auth_mode?: string;
+  /** The signed-in profile as /api/features reports it (e.g. `{ ui_new_look: true }`). */
+  user?: Record<string, unknown>;
 };
 
 export async function mockFeatures(page: Page, features: MockFeaturesOptions = {}) {
@@ -1072,6 +1074,7 @@ export async function mockFeatures(page: Page, features: MockFeaturesOptions = {
     local_login_enabled: localLoginOverride,
     oidc_provider_name: oidcProviderName,
     auth_mode: authModeOverride,
+    user: featuresUser,
     ...featureFlags
   } = features;
   const localLogin = Boolean(localLoginOverride);
@@ -1110,6 +1113,7 @@ export async function mockFeatures(page: Page, features: MockFeaturesOptions = {
           oidc_provider_name: oidcProviderName || "SSO",
         },
         seerr: { link_on_login: true, require_linked_user_for_requests: false },
+        ...(featuresUser ? { user: featuresUser } : {}),
       }),
     });
   });

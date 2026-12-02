@@ -299,6 +299,7 @@ class UsersAuthMixin:
         default_page: Any = ...,
         email_muted_kinds: Any = ...,
         play_through_just_for_me: Any = ...,
+        ui_new_look: Any = ...,
     ) -> Dict[str, Any]:
         with self.connect() as conn:
             existing = conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -383,6 +384,9 @@ class UsersAuthMixin:
             if play_through_just_for_me is not ... and "play_through_just_for_me" in cols:
                 updates.append("play_through_just_for_me = ?")
                 params.append(1 if play_through_just_for_me else 0)
+            if ui_new_look is not ... and "ui_new_look" in cols:
+                updates.append("ui_new_look = ?")
+                params.append(1 if ui_new_look else 0)
             if email_muted_kinds is not ... and "email_muted_kinds" in cols:
                 from projectionist.mail.unsubscribe import PROGRAM_LABELS
 
@@ -733,6 +737,7 @@ class UsersAuthMixin:
             "play_through_just_for_me": (
                 "play_through_just_for_me" in keys and bool(int(row["play_through_just_for_me"] or 0))
             ),
+            "ui_new_look": "ui_new_look" in keys and bool(int(row["ui_new_look"] or 0)),
             "session_epoch": (
                 int(row["session_epoch"])
                 if "session_epoch" in keys and row["session_epoch"] is not None

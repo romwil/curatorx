@@ -34,10 +34,10 @@ test.describe("On now + Live guide (mocked)", () => {
     await expect(page.getByTestId("live-page")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("primary-topbar")).toBeVisible();
     await expect(page.getByTestId("projectionist-brand")).toBeVisible();
-    await expect(page.getByTestId("topbar-ask-link")).toBeVisible();
+    await expect(page.getByTestId("topbar-chat-link")).toBeVisible();
     await expect(page.getByTestId("topbar-explore-link")).toBeVisible();
     await expect(page.getByTestId("topbar-search-link")).toBeVisible();
-    await expect(page.getByTestId("topbar-live-link")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("app-nav-toggle")).toBeVisible();
     await expect(page.getByTestId("live-mode-guide")).toBeVisible();
     await expect(page.getByTestId("live-mode-watch")).toBeVisible();
     await expect(page.getByTestId("live-guide")).toBeVisible({ timeout: 15_000 });
@@ -45,7 +45,7 @@ test.describe("On now + Live guide (mocked)", () => {
     await expect(page.getByTestId("live-guide-cell").first()).toContainText("The Big Sleep");
   });
 
-  test("iPad and phone keep Guide, Watch, and a way to Ask and Explore", async ({ page }) => {
+  test("iPad and phone keep Guide, Watch, and a way to Chat and Explore", async ({ page }) => {
     async function fitsViewport() {
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -59,15 +59,15 @@ test.describe("On now + Live guide (mocked)", () => {
     await expect(page.getByTestId("projectionist-brand")).toBeVisible();
     await expect(page.getByTestId("live-mode-guide")).toBeVisible();
     await expect(page.getByTestId("live-mode-watch")).toBeVisible();
-    // iPad portrait (below 900px) gets the bottom tabs, by design.
-    await expect(page.getByTestId("topbar-ask-link")).toBeHidden();
-    await expect(page.getByTestId("bottom-nav-chat")).toBeVisible();
-    await expect(page.getByTestId("bottom-nav-explore")).toBeVisible();
-    await expect(page.getByTestId("bottom-nav-search")).toBeVisible();
+    await expect(page.getByTestId("topbar-chat-link")).toBeHidden();
+    await page.getByTestId("app-nav-toggle").click();
+    await expect(page.getByTestId("app-nav-chat")).toBeVisible();
+    await expect(page.getByTestId("app-nav-explore")).toBeVisible();
+    await expect(page.getByTestId("app-nav-search")).toBeVisible();
     await fitsViewport();
 
     await page.setViewportSize({ width: 1024, height: 768 });
-    await expect(page.getByTestId("topbar-ask-link")).toBeVisible();
+    await expect(page.getByTestId("topbar-chat-link")).toBeVisible();
     await expect(page.getByTestId("topbar-explore-link")).toBeVisible();
     await expect(page.getByTestId("live-mode-guide")).toBeVisible();
     await fitsViewport();
@@ -76,8 +76,7 @@ test.describe("On now + Live guide (mocked)", () => {
     await expect(page.getByTestId("projectionist-brand")).toBeVisible();
     await expect(page.getByTestId("live-mode-guide")).toBeVisible();
     await expect(page.getByTestId("live-mode-watch")).toBeVisible();
-    await expect(page.getByTestId("bottom-nav-chat")).toBeVisible();
-    await expect(page.getByTestId("account-menu-button")).toBeVisible();
+    await expect(page.getByTestId("app-nav-toggle")).toBeVisible();
     await fitsViewport();
   });
 });
