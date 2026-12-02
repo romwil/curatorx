@@ -26,7 +26,7 @@ describe("live platform nav", () => {
     assert.doesNotMatch(page, /data-testid="live-back-chat"/);
 
     assert.match(shell, /<PrimaryTopbar/);
-    assert.match(topbar, /buildPrimaryNavItems/);
+    assert.match(topbar, /buildShellNav/);
     assert.match(topbar, /data-testid="projectionist-brand"|<ProjectionistBrand/);
     assert.match(topbar, /data-testid="app-topbar-peers"/);
 
@@ -37,10 +37,11 @@ describe("live platform nav", () => {
       liveChannelsReady: true,
     });
     const byId = Object.fromEntries(peers.map((item) => [item.id, item]));
-    assert.equal(byId.chat.testId, "topbar-chat-link");
+    assert.equal(byId.chat.testId, "topbar-ask-link");
     assert.equal(byId.explore.testId, "topbar-explore-link");
     assert.equal(byId.search.testId, "topbar-search-link");
-    assert.equal(byId.chat.label, "Chat");
+    assert.equal(byId.chat.label, "Ask the curator");
+    assert.equal(byId.live.testId, "topbar-live-link");
     assert.equal(byId.explore.label, "Explore");
   });
 });

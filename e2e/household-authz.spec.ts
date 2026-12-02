@@ -5,6 +5,7 @@
  * runs in tests/test_authz_matrix.py. This file checks the same roles on the shell.
  */
 import { expect, test } from "@playwright/test";
+import { openAccountMenu } from "./fixtures/helpers";
 import {
   mockAuthUnauthenticated,
   mockAuthUser,
@@ -78,7 +79,7 @@ test.describe("Household authz", () => {
     await expect(page.getByText("oidc-authorize-ok")).toBeVisible();
   });
 
-  test("member has no Admin topbar link and /admin redirects to Settings", async ({ page }) => {
+  test("member has no Admin in the account menu and /admin redirects to Settings", async ({ page }) => {
     await mockFeatures(page, { multi_user_enabled: true });
     await mockAuthUser(page, {
       id: "member-1",
@@ -89,7 +90,8 @@ test.describe("Household authz", () => {
     await page.goto("/chat");
     await page.getByTestId("composer-input").waitFor();
     await expect(page.getByTestId("workspace-main")).toBeVisible();
-    await expect(page.getByTestId("topbar-admin-link")).toHaveCount(0);
+    await openAccountMenu(page);
+    await expect(page.getByTestId("account-menu-admin")).toHaveCount(0);
 
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/settings/);
@@ -107,7 +109,8 @@ test.describe("Household authz", () => {
 
     await page.goto("/chat");
     await page.getByTestId("composer-input").waitFor();
-    await expect(page.getByTestId("topbar-admin-link")).toHaveCount(0);
+    await openAccountMenu(page);
+    await expect(page.getByTestId("account-menu-admin")).toHaveCount(0);
 
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/settings/);
@@ -124,7 +127,8 @@ test.describe("Household authz", () => {
 
     await page.goto("/chat");
     await page.getByTestId("composer-input").waitFor();
-    await expect(page.getByTestId("topbar-admin-link")).toHaveCount(0);
+    await openAccountMenu(page);
+    await expect(page.getByTestId("account-menu-admin")).toHaveCount(0);
   });
 
   test("owner still sees Admin and can open the shell", async ({ page }) => {
@@ -137,9 +141,10 @@ test.describe("Household authz", () => {
 
     await page.goto("/chat");
     await page.getByTestId("composer-input").waitFor();
-    await expect(page.getByTestId("topbar-admin-link")).toBeVisible();
+    await openAccountMenu(page);
+    await expect(page.getByTestId("account-menu-admin")).toBeVisible();
 
-    await page.getByTestId("topbar-admin-link").click();
+    await page.getByTestId("account-menu-admin").click();
     await expect(page).toHaveURL(/\/admin/);
     await expect(page.getByTestId("admin-layout")).toBeVisible({ timeout: 30_000 });
   });

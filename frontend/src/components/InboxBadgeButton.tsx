@@ -10,13 +10,13 @@ type InboxBadgeButtonProps = {
 };
 
 /**
- * Top-chrome inbox entry with unread badge.
- * Navigates to /inbox (primary destination for notifications).
+ * The shell's Inbox bell. An amber dot shows when anything is unread; the
+ * count is in the accessible name. Navigates to /inbox.
  */
 export default function InboxBadgeButton({
   unreadCount = 0,
   to = ROUTES.inbox,
-  className = "app-topbar-icon inbox-badge-btn",
+  className = "shell-icon-button",
   active = false,
 }: InboxBadgeButtonProps) {
   const badge = formatUnreadBadge(unreadCount);
@@ -27,16 +27,11 @@ export default function InboxBadgeButton({
       data-testid="topbar-inbox-button"
       aria-label={badge ? `Inbox, ${unreadCount} unread` : "Inbox"}
       aria-current={active ? "page" : undefined}
-      data-tooltip={badge ? `Inbox (${badge})` : "Inbox"}
     >
       <span className="material-symbols-outlined" aria-hidden="true">
         notifications
       </span>
-      {badge ? (
-        <span className="inbox-unread-badge" data-testid="topbar-inbox-badge">
-          {badge}
-        </span>
-      ) : null}
+      {badge ? <span className="shell-dot" data-testid="topbar-inbox-badge" aria-hidden="true" /> : null}
     </Link>
   );
 }

@@ -1,74 +1,65 @@
 import { Link, useLocation } from "react-router-dom";
-import AppNav, { AppNavToggle } from "./AppNav";
+import AccountMenu from "./AccountMenu";
 import ProjectionistBrand from "./ProjectionistBrand";
 import InboxBadgeButton from "./InboxBadgeButton";
-import UserMenu from "./UserMenu";
-import { ROUTES } from "../lib/backNav.js";
-import {
-  buildPrimaryNavItems,
-  isPrimaryNavActive,
-} from "../lib/primaryNav.js";
-import {
-  applyUiTheme,
-  cycleUiTheme,
-  themeControlIcon,
-  themePreferenceLabel,
-} from "../lib/uiPrefs.js";
-import { patchAuthMe } from "../api/client";
+import { useInboxUnreadCount } from "../hooks/useInboxUnreadCount";
+import { buildShellNav, isPrimaryNavActive } from "../lib/primaryNav.js";
 
 /**
- * Shared primary topbar: hamburger (optional) + brand + peer icons + theme + user.
- * Peer order: Search → Chat → Explore → Inbox → Admin → My Journey → Settings.
- * At ≤900px, peers hide into the hamburger so the wordmark never clips.
+ * The app shell's top bar (design/specs/app-shell.md).
+ *
+ * 900px and wider: brand, four labelled tabs (Explore, Live, Library, Search),
+ * then "Ask the curator", the Inbox bell and the account menu.
+ * Below 900px: brand, bell and avatar. The tabs and Ask move to the bottom bar.
+ *
+ * Tab order: brand → tabs → Ask → bell → avatar.
  */
-/** Props for PrimaryTopbar. `any` = API/handler bags until Wave 4 client generics. */
 type PrimaryTopbarProps = {
-  showNavToggle?: boolean;
   isOwner?: boolean;
   isYouth?: boolean;
   role?: string;
   multiUserEnabled?: boolean;
-  seerrEnabled?: boolean;
   authReady?: boolean;
   liveChannelsReady?: boolean;
-  navOpen?: any;
-  onNavOpenChange?: (...args: any[]) => void;
-  brandPulse?: any;
+  brandPulse?: string;
   chatError?: string;
+  /** A count the page already keeps. Without one, the bar fetches its own. */
   inboxUnreadCount?: number;
   uiTheme?: any;
-  onThemeChange?: (...args: any[]) => void;
+  onThemeChange?: (next: string) => void;
+  /** Extra control before the brand (Chat's conversations button on phones). */
   leadingExtra?: any;
   className?: string;
   showUserMenu?: boolean;
+  /** Ignored. Kept so callers written for the old drawer still compile. */
+  showNavToggle?: boolean;
+  seerrEnabled?: boolean;
+  navOpen?: any;
+  onNavOpenChange?: (...args: any[]) => void;
   showThemeToggle?: boolean;
   adminBadges?: any;
 };
 
 export default function PrimaryTopbar({
-  showNavToggle = true,
   isOwner = false,
   isYouth = false,
   role = "owner",
   multiUserEnabled = false,
-  seerrEnabled = false,
   authReady = true,
   liveChannelsReady = false,
-  navOpen = false,
-  onNavOpenChange,
   brandPulse = "idle",
   chatError = "",
-  inboxUnreadCount = 0,
+  inboxUnreadCount,
   uiTheme,
   onThemeChange,
   leadingExtra = null,
   className = "",
   showUserMenu = true,
-  showThemeToggle = true,
-  adminBadges = null,
 }: PrimaryTopbarProps) {
   const location = useLocation();
-  const items = buildPrimaryNavItems({
+  const fetchedUnread = useInboxUnreadCount({ enabled: authReady && inboxUnreadCount == null });
+  const unread = inboxUnreadCount ?? fetchedUnread;
+  const { tabs, action, inbox } = buildShellNav({
     role,
     isOwner,
     isYouth,
@@ -76,106 +67,62 @@ export default function PrimaryTopbar({
     authReady,
     liveChannelsReady,
   });
-
-  async function handleThemeClick() {
-    if (!onThemeChange) return;
-    const next = cycleUiTheme(uiTheme);
-    onThemeChange(next);
-    applyUiTheme(next);
-    try {
-      await patchAuthMe({ ui_theme: next });
-    } catch {
-      // Persist locally even if auth/profile API is unavailable
-    }
-  }
+  const askActive = action ? isPrimaryNavActive(action, location.pathname) : false;
 
   return (
-    <>
-      {showNavToggle ? (
-        <AppNav
-          open={navOpen}
-          onClose={() => onNavOpenChange?.(false)}
-          isOwner={isOwner}
-          isYouth={isYouth}
-          role={role}
-          multiUserEnabled={multiUserEnabled}
-          seerrEnabled={seerrEnabled}
-          authReady={authReady}
-          liveChannelsReady={liveChannelsReady}
-          adminBadges={adminBadges}
-        />
-      ) : null}
-      <header
-        className={`app-topbar primary-topbar ${className}`.trim()}
-        data-testid="primary-topbar"
-      >
-        <div className="app-topbar-brand">
-          {showNavToggle ? (
-            <AppNavToggle
-              open={navOpen}
-              onClick={() => onNavOpenChange?.(true)}
-              testId="app-nav-toggle"
-            />
-          ) : null}
-          {leadingExtra}
-          <ProjectionistBrand
-            pulse={brandPulse}
-            chatError={chatError}
-            homeTo={ROUTES.chat}
+    <header className={`shell-bar ${className}`.trim()} data-testid="primary-topbar">
+      {leadingExtra}
+      <ProjectionistBrand pulse={brandPulse} chatError={chatError} homeTo="/" />
+      <nav className="shell-tabs" aria-label="Primary" data-testid="app-topbar-peers">
+        {tabs.map((item) => {
+          const active = isPrimaryNavActive(item, location.pathname);
+          return (
+            <Link
+              key={item.id}
+              to={item.to}
+              className={`shell-tab${active ? " is-active" : ""}`}
+              data-testid={item.testId}
+              aria-current={active ? "page" : undefined}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="shell-bar-end" data-testid="app-topbar-cluster">
+        {action ? (
+          <Link
+            to={action.to}
+            className={`shell-ask${askActive ? " is-active" : ""}`}
+            data-testid={action.testId}
+            aria-current={askActive ? "page" : undefined}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              {action.icon}
+            </span>
+            {action.label}
+          </Link>
+        ) : null}
+        {inbox ? (
+          <InboxBadgeButton
+            unreadCount={unread}
+            to={inbox.to}
+            className="shell-icon-button"
+            active={isPrimaryNavActive(inbox, location.pathname)}
           />
-        </div>
-        <div className="app-topbar-actions">
-          <div className="app-topbar-peers" data-testid="app-topbar-peers">
-            {items.map((item) => {
-              const active = isPrimaryNavActive(item, location.pathname);
-              const classNames = `app-topbar-icon${active ? " is-active" : ""}`;
-              if ((item as any).kind === "inbox") {
-                return (
-                  <InboxBadgeButton
-                    key={(item as any).id}
-                    unreadCount={inboxUnreadCount}
-                    to={(item as any).to}
-                    className={classNames}
-                    active={active}
-                  />
-                );
-              }
-              return (
-                <Link
-                  key={(item as any).id}
-                  to={(item as any).to}
-                  className={classNames}
-                  data-testid={(item as any).testId}
-                  aria-label={(item as any).label}
-                  aria-current={active ? "page" : undefined}
-                  data-tooltip={(item as any).label}
-                >
-                  <span className="material-symbols-outlined" aria-hidden="true">
-                    {(item as any).icon}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-          <div className="app-topbar-cluster" data-testid="app-topbar-cluster">
-            {showThemeToggle && uiTheme != null ? (
-              <button
-                type="button"
-                className="app-topbar-icon"
-                data-testid="topbar-theme-toggle"
-                aria-label={`Theme: ${themePreferenceLabel(uiTheme)}. Click to change.`}
-                data-tooltip={themePreferenceLabel(uiTheme)}
-                onClick={handleThemeClick}
-              >
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  {themeControlIcon(uiTheme)}
-                </span>
-              </button>
-            ) : null}
-            {showUserMenu && multiUserEnabled ? <UserMenu /> : null}
-          </div>
-        </div>
-      </header>
-    </>
+        ) : null}
+        {showUserMenu ? (
+          <AccountMenu
+            role={role}
+            isOwner={isOwner}
+            isYouth={isYouth}
+            multiUserEnabled={multiUserEnabled}
+            authReady={authReady}
+            uiTheme={uiTheme}
+            onThemeChange={onThemeChange}
+          />
+        ) : null}
+      </div>
+    </header>
   );
 }

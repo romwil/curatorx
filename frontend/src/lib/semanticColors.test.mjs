@@ -23,7 +23,6 @@ const PHASE4_STATUS_SELECTORS = [
   ".message.error .message-inner",
   ".watch-progress-badge.is-partial::before",
   ".glass-door--halt .glass-door-card",
-  ".primary-bottom-nav-badge",
   ".inbox-unread-badge",
   ".status.status-error",
   ".settings-channel-badge.is-owner-required",
