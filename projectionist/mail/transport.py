@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import base64
+import html as html_lib
 import logging
+import re
 import smtplib
 import ssl
+import threading
 from dataclasses import dataclass
 from email.message import EmailMessage
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 import httpx
 
 from projectionist.config_store import MailSettings, Settings
+
+if TYPE_CHECKING:
+    from projectionist.mail.kit.model import InlineImage, RenderedEmail
 
 logger = logging.getLogger(__name__)
 
@@ -62,37 +69,58 @@ def _apply_subject_prefix(mail: MailSettings, subject: str) -> str:
     return f"{prefix} {cleaned}".strip()
 
 
-def _html_body(mail: MailSettings, *, body_text: str, body_html: Optional[str] = None) -> str:
-    text = str(body_text or "").strip()
-    if body_html:
-        inner = str(body_html)
-    else:
-        escaped = (
-            text.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\n", "<br>\n")
+LOGO_CID = "logo@projectionist"
+LOGO_MAX_BYTES = 60 * 1024
+_logo_cache: Dict[str, Optional[Tuple[bytes, str]]] = {}
+_logo_lock = threading.Lock()
+
+
+def _fetch_logo(url: str) -> Optional[Tuple[bytes, str]]:
+    """The owner's ``mail.logo_url``, fetched once and attached inline (never linked)."""
+    cleaned = str(url or "").strip()
+    if not cleaned.startswith(("http://", "https://")):
+        return None
+    with _logo_lock:
+        if cleaned in _logo_cache:
+            return _logo_cache[cleaned]
+    found: Optional[Tuple[bytes, str]] = None
+    try:
+        with httpx.Client(timeout=10.0, follow_redirects=True) as client:
+            response = client.get(cleaned)
+        media = str(response.headers.get("content-type") or "").split(";", 1)[0].strip()
+        if response.status_code < 400 and media.startswith("image/") and len(response.content) <= LOGO_MAX_BYTES:
+            found = (response.content, media)
+    except Exception:  # noqa: BLE001
+        logger.info("Mail logo could not be fetched; using the drawn mark", exc_info=True)
+    with _logo_lock:
+        _logo_cache[cleaned] = found
+    return found
+
+
+def _brand_rendered(mail: MailSettings, rendered: "RenderedEmail") -> Tuple[str, str, List["InlineImage"]]:
+    """Apply the owner's logo and footer line to a kit email."""
+    from projectionist.mail.kit.model import InlineImage
+
+    html = rendered.html
+    text = rendered.text
+    images = list(rendered.images)
+    logo = _fetch_logo(str(mail.logo_url or ""))
+    if logo is not None and "<!--pj-mark-->" in html:
+        data, media = logo
+        html = re.sub(
+            r"<!--pj-mark-->.*?<!--/pj-mark-->",
+            f'<img src="cid:{LOGO_CID}" alt="" height="28" style="height:28px;max-width:200px;border:0;vertical-align:middle">',
+            html,
+            count=1,
+            flags=re.S,
         )
-        inner = f"<p style=\"margin:0 0 1rem;line-height:1.5\">{escaped}</p>"
-    logo = str(mail.logo_url or "").strip()
-    footer = str(mail.footer_text or "").strip()
-    parts = ['<div style="font-family:Georgia,serif;color:#1a1a1a;max-width:560px">']
-    if logo:
-        parts.append(
-            f'<p style="margin:0 0 1.25rem"><img src="{logo}" alt="" '
-            'style="max-height:48px;max-width:200px"/></p>'
-        )
-    parts.append(inner)
-    if footer:
-        footer_esc = (
-            footer.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>\n")
-        )
-        parts.append(
-            f'<p style="margin:1.5rem 0 0;padding-top:1rem;border-top:1px solid #ddd;'
-            f'font-size:0.85rem;color:#555">{footer_esc}</p>'
-        )
-    parts.append("</div>")
-    return "".join(parts)
+        images.append(InlineImage(cid=LOGO_CID, data=data, content_type=media, filename="logo", priority=9))
+    footer_text = str(mail.footer_text or "").strip()
+    if footer_text:
+        escaped = html_lib.escape(footer_text).replace("\n", "<br>")
+        html = html.replace("<!--pj-footer-extra-->", f"<br>{escaped}", 1)
+        text = f"{text.rstrip()}\n{footer_text}\n"
+    return html, text, images
 
 
 def _list_unsubscribe_header(url: Optional[str]) -> str:
@@ -111,6 +139,7 @@ def _send_smtp(
     html: str,
     list_unsubscribe: str = "",
     one_click: bool = False,
+    images: Optional[List["InlineImage"]] = None,
 ) -> MailSendResult:
     host = str(mail.smtp_host or "").strip()
     port = int(mail.smtp_port or 587)
@@ -128,6 +157,19 @@ def _send_smtp(
             msg["List-Unsubscribe-Post"] = ONE_CLICK_POST
     msg.set_content(text)
     msg.add_alternative(html, subtype="html")
+    if images:
+        # multipart/alternative > [text/plain, multipart/related > [text/html, images]]
+        html_part = msg.get_payload()[1]
+        for image in images:
+            maintype, _, subtype = (image.content_type or "image/jpeg").partition("/")
+            html_part.add_related(
+                image.data,
+                maintype=maintype or "image",
+                subtype=subtype or "jpeg",
+                cid=f"<{image.cid}>",
+                filename=image.filename or None,
+                disposition="inline",
+            )
 
     try:
         if use_tls:
@@ -158,6 +200,7 @@ def _send_resend(
     html: str,
     list_unsubscribe: str = "",
     one_click: bool = False,
+    images: Optional[List["InlineImage"]] = None,
 ) -> MailSendResult:
     api_key = str(mail.resend_api_key or "").strip()
     payload: dict[str, Any] = {
@@ -171,6 +214,16 @@ def _send_resend(
         payload["headers"] = {"List-Unsubscribe": list_unsubscribe}
         if one_click:
             payload["headers"]["List-Unsubscribe-Post"] = ONE_CLICK_POST
+    if images:
+        payload["attachments"] = [
+            {
+                "content": base64.b64encode(image.data).decode("ascii"),
+                "filename": image.filename or image.cid.split("@", 1)[0],
+                "content_type": image.content_type,
+                "content_id": image.cid,
+            }
+            for image in images
+        ]
     try:
         with httpx.Client(timeout=30.0) as client:
             response = client.post(
@@ -200,21 +253,28 @@ def send_mail(
     settings: Settings | MailSettings,
     *,
     to_email: str,
-    subject: str,
-    body_text: str,
+    subject: str = "",
+    body_text: str = "",
     body_html: Optional[str] = None,
     list_unsubscribe: Optional[str] = None,
     one_click: bool = False,
+    rendered: Optional["RenderedEmail"] = None,
 ) -> MailSendResult:
     """Send one email using the configured provider.
+
+    Pass ``rendered`` (a kit email: HTML, plain text and inline images). Without
+    it, ``body_text`` is wrapped in the kit's plain message layout; ``body_html``
+    is ignored (every email uses the kit).
 
     ``list_unsubscribe`` is an http(s) URL where the reader turns the mail off,
     sent as ``List-Unsubscribe``. ``one_click`` adds ``List-Unsubscribe-Post``
     (RFC 8058); only set it when the URL is the signed one-click endpoint, not a
-    page that needs a sign-in.
+    page that needs a sign-in. A kit email carries its own unsubscribe, and a
+    security email never has one.
 
     Raises ``MailSendError`` when configuration is incomplete or the provider fails.
     """
+    del body_html
     mail = settings if isinstance(settings, MailSettings) else getattr(settings, "mail", MailSettings())
     recipient = str(to_email or "").strip()
     if not recipient or "@" not in recipient:
@@ -222,21 +282,28 @@ def send_mail(
     if not mail_configured(mail):
         raise MailSendError("Mail is not configured (enable SMTP or Resend in Admin → Mail)")
 
+    if rendered is None:
+        from projectionist.mail.kit.layouts import plain_message
+
+        rendered = plain_message(subject=subject, text=str(body_text or ""), unsubscribe_url=list_unsubscribe or "", one_click=one_click)
     provider = str(mail.provider or "off").strip().lower()
-    final_subject = _apply_subject_prefix(mail, subject)
-    text = str(body_text or "").strip() or final_subject
-    html = _html_body(mail, body_text=text, body_html=body_html)
-    unsubscribe = _list_unsubscribe_header(list_unsubscribe)
-    one_click = bool(one_click and unsubscribe)
+    final_subject = _apply_subject_prefix(mail, rendered.subject or subject)
+    html, text, images = _brand_rendered(mail, rendered)
+    text = text.strip() or final_subject
+    if rendered.security:
+        unsubscribe, one_click = "", False
+    else:
+        unsubscribe = _list_unsubscribe_header(rendered.list_unsubscribe or list_unsubscribe)
+        one_click = bool((rendered.one_click or one_click) and unsubscribe)
 
     if provider == "smtp":
         return _send_smtp(
             mail, to_email=recipient, subject=final_subject, text=text, html=html, list_unsubscribe=unsubscribe,
-            one_click=one_click,
+            one_click=one_click, images=images,
         )
     if provider == "resend":
         return _send_resend(
             mail, to_email=recipient, subject=final_subject, text=text, html=html, list_unsubscribe=unsubscribe,
-            one_click=one_click,
+            one_click=one_click, images=images,
         )
     raise MailSendError(f"Unsupported mail provider: {provider}")

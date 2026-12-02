@@ -60,7 +60,8 @@ class FooterTests(unittest.TestCase):
     def test_footer_without_domain_still_says_how_to_stop(self) -> None:
         footer = lifecycle_footer(Settings())
         self.assertIn("Settings → Notifications", footer.text)
-        self.assertIn("home network", footer.text)
+        # Every link goes through the front door; no "open it on your home network" line.
+        self.assertNotIn("home network", footer.text)
         self.assertIsNone(footer.list_unsubscribe)
 
 
@@ -124,15 +125,15 @@ class LifecycleMailTests(unittest.TestCase):
                 )
             inbox = db.list_notifications_for_user(OWNER)
         self.assertTrue(result["emailed"])
-        kwargs = send.call_args.kwargs
-        self.assertIn("https://movies.example.com/inbox", kwargs["body_text"])
-        self.assertNotIn(NEWSLETTER_FOOTER, kwargs["body_text"])
-        self.assertIn('href="https://movies.example.com/inbox"', kwargs["body_html"])
+        email = send.call_args.kwargs["rendered"]
+        self.assertIn("https://movies.example.com/", email.text)
+        self.assertNotIn(NEWSLETTER_FOOTER, email.text)
+        self.assertIn('href="https://movies.example.com/"', email.html)
         rows = inbox["items"] if isinstance(inbox, dict) else inbox
         self.assertIn(NEWSLETTER_FOOTER, rows[0]["body"])
-        stop = kwargs["list_unsubscribe"]
-        self.assertIn(f"Stop these emails: {stop}", kwargs["body_text"])
-        if kwargs["one_click"]:
+        stop = email.list_unsubscribe
+        self.assertIn(f"Unsubscribe: {stop}", email.text)
+        if email.one_click:
             self.assertTrue(stop.startswith("https://movies.example.com/api/mail/unsubscribe?t="))
         else:
             self.assertEqual(stop, "https://movies.example.com/settings/notifications")
@@ -150,10 +151,10 @@ class LifecycleMailTests(unittest.TestCase):
                         db, _settings(domain="movies.example.com"), user_id=OWNER, kind="digest", title="Picks"
                     )
             clear_session_secret_cache()
-        kwargs = send.call_args.kwargs
-        self.assertTrue(kwargs["one_click"])
-        self.assertTrue(kwargs["list_unsubscribe"].startswith("https://movies.example.com/api/mail/unsubscribe?t="))
-        self.assertIn(f"Stop these emails: {kwargs['list_unsubscribe']}", kwargs["body_text"])
+        email = send.call_args.kwargs["rendered"]
+        self.assertTrue(email.one_click)
+        self.assertTrue(email.list_unsubscribe.startswith("https://movies.example.com/api/mail/unsubscribe?t="))
+        self.assertIn(f"Unsubscribe: {email.list_unsubscribe}", email.text)
 
     def test_owner_letter_email_points_at_newsletters_admin(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
