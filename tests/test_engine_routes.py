@@ -734,7 +734,7 @@ class EngineRouteTests(unittest.TestCase):
             {
                 "rating_key": "121986",
                 "media_type": "movie",
-                "title": "Adventures of Zatoichi",
+                "title": "Example Subtitled Film",
                 "original_language": "ja",
                 "duration_ms": 600_000,
             }
@@ -779,7 +779,7 @@ class EngineRouteTests(unittest.TestCase):
             {
                 "rating_key": "121986",
                 "media_type": "movie",
-                "title": "Adventures of Zatoichi",
+                "title": "Example Subtitled Film",
                 "original_language": "ja",
                 "duration_ms": 600_000,
             }

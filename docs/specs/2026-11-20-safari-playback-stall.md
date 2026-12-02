@@ -1,6 +1,6 @@
 # Safari stops after the opening burst
 
-2026-11-20, QA `http://<host>:8792` running the Hub image `1.41.1`. The title is Purgatory, rating key `<rating-key>`, duration 5,664,749 ms, file size 1,932,120,688 bytes. Plex's universal-start parameters were not changed (`protocol=hls`, `directPlay=0`, `directStream=1`, and the rest of that request).
+2026-11-20, QA `http://<host>:8792` running the Hub image `1.41.1`. The title is Example Direct Film, rating key `<rating-key>`, an MP4 of about 1.9 GB. Plex's universal-start parameters were not changed (`protocol=hls`, `directPlay=0`, `directStream=1`, and the rest of that request).
 
 The Apple-client notes for the same symptom are in the private client repo at `Projectionist.iOS/docs/specs/2026-11-20-playback-stall.md`. That file is for the client lane to update. This note is the server evidence.
 
@@ -37,7 +37,7 @@ The same proxy, in Chromium, kept requesting past the opening burst (`00000.ts` 
 
 ## Plex at the moment Safari had stopped
 
-The Purgatory session was still `playing`. Video decision `copy`, audio decision `copy` (direct stream, not a transcode falling behind). Plex's own bitrate field was 2723 kbps, the container average. `throttled` was true and `speed` was 0, which is Plex waiting because the client had stopped pulling. The session had not timed out.
+The Example Direct Film session was still `playing`. Video decision `copy`, audio decision `copy` (direct stream, not a transcode falling behind). Plex's own bitrate field was 2723 kbps, the container average. `throttled` was true and `speed` was 0, which is Plex waiting because the client had stopped pulling. The session had not timed out.
 
 ## Prod 1.40.1
 

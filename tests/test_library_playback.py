@@ -677,7 +677,7 @@ class PlaybackStartMockTests(unittest.TestCase):
         self.assertTrue(any("offset=180&" in url for url in calls if "start.m3u8" in url))
 
     def test_a_4k_start_is_not_cut_off_at_thirty_seconds(self) -> None:
-        """Mulholland Drive's HEVC software transcode exceeded the 30s urlopen
+        """Example HEVC Film's HEVC software transcode exceeded the 30s urlopen
         and the start returned 502 timed out. The same limit is in 1.43.1.
         """
         settings = Settings(plex_url="http://plex.test:32400", plex_token="server-token")

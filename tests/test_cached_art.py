@@ -118,7 +118,7 @@ class CachedArtUrlTests(unittest.TestCase):
     def test_plex_art_points_at_the_route_without_the_token(self) -> None:
         card = {
             "media_type": "movie",
-            "title": "Purgatory",
+            "title": "Example Direct Film",
             "tmdb_id": 900001,
             "rating_key": "rk-secret",
             "in_library": True,
@@ -256,7 +256,7 @@ class CachedArtApiTests(unittest.TestCase):
             {
                 "rating_key": "rk-secret",
                 "media_type": "movie",
-                "title": "Purgatory",
+                "title": "Example Direct Film",
                 "year": 1999,
                 "poster_url": f"{PLEX}/library/metadata/5/thumb/9?X-Plex-Token=LEAKED",
                 "backdrop_url": "https://image.tmdb.org/t/p/w780/bg.jpg",
@@ -339,7 +339,7 @@ class CachedArtApiTests(unittest.TestCase):
             {
                 "rating_key": "rk-secret",
                 "media_type": "movie",
-                "title": "Purgatory",
+                "title": "Example Direct Film",
                 "year": 1999,
                 "poster_url": f"{PLEX}/library/metadata/5/thumb/9?X-Plex-Token=LEAKED",
                 "backdrop_url": "https://image.tmdb.org/t/p/w780/bg.jpg",
@@ -376,7 +376,7 @@ class CachedArtApiTests(unittest.TestCase):
                 "hub": self.client.get("/api/library/feeds/hub"),
                 "continue": self.client.get("/api/library/feeds/continue-watching"),
                 "recent": self.client.get("/api/library/feeds/recently-added", params={"days": 7}),
-                "search": self.client.get("/api/library/query", params={"query": "Purgatory"}),
+                "search": self.client.get("/api/library/query", params={"query": "Example Direct Film"}),
                 "title": self.client.get("/api/title/movie/900001"),
                 "because": self.client.get("/api/library/feeds/for-you"),
                 "holiday": self.client.get("/api/library/feeds/seasonal-spotlight"),
@@ -400,7 +400,7 @@ class SharedArtSerializerTests(unittest.TestCase):
 
         card = {
             "media_type": "movie",
-            "title": "Purgatory",
+            "title": "Example Direct Film",
             "tmdb_id": 900001,
             "rating_key": "rk-secret",
             "in_library": True,
@@ -426,7 +426,7 @@ class SharedArtSerializerTests(unittest.TestCase):
                         {
                             "program": {
                                 "type": "movie",
-                                "title": "Purgatory",
+                                "title": "Example Direct Film",
                                 "plexRatingKey": "rk-secret",
                             }
                         }

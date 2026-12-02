@@ -47,7 +47,7 @@ UNIVERSAL_HLS_MASTER = f"{UNIVERSAL_HLS_DIR}/start.m3u8"
 PLEX_PLAYLIST_TIMEOUT = 120
 # 4K is about four times the pixels of 1080p, and HEVC Main 10 asks Plex to
 # decode 10-bit in software. The 120s wait was sized for a cold HEVC start
-# that had already passed 30s. Marriage Story is HEVC Main 10 at 3600×2160,
+# that had already passed 30s. Example 4K Film is HEVC Main 10 at 3600×2160,
 # and that start still outlives 120s when another transcode is already
 # running. One more doubling covers that class and still ends a stuck start
 # inside four minutes. Segments stay at 30s.
@@ -762,7 +762,7 @@ def _segment_url(playlist_url: str, ref: str) -> str:
 
 
 # Plex has built only an opening slice of a VOD playlist when the master is
-# requested. On Purgatory (567 segments) a HEAD of every segment took about
+# requested. On Example Direct Film (567 segments) a HEAD of every segment took about
 # 18 seconds, and about 520 of them were not on disk yet. The largest segment
 # that did exist was index 38 (8,252,260 bytes). The first 48 cover that
 # segment and return in about two seconds.
