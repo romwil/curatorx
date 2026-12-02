@@ -506,11 +506,13 @@ test.describe("Native mobile — admin pass", () => {
     await expect(toggle).toBeVisible();
     await assertMinTapSize(toggle);
     await assertMinTapSize(page.getByTestId("account-menu-button"));
+    // Closed, the rail's links are out of the tab order and the a11y tree.
+    await expect(page.getByTestId("admin-nav-libraries")).toBeHidden();
     await toggle.click();
     await expect(page.getByTestId("admin-nav-libraries")).toBeVisible();
     await page.getByTestId("admin-nav-tasks").click();
     await expect(page).toHaveURL(/\/admin\/tasks/);
-    await expect(page.getByTestId("admin-nav-libraries")).not.toBeInViewport();
+    await expect(page.getByTestId("admin-nav-libraries")).toBeHidden();
   });
 
   test("Live Channels admin tabs meet 44px and stay on-canvas", async ({ page }) => {
