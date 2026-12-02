@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openAccountMenu } from "./fixtures/helpers";
 import { mockAuthUser, mockCuratorApis, mockFeatures, resetMockCertifications } from "./fixtures/api-mocks";
 
 test.describe("Theme chrome", () => {
@@ -7,7 +8,7 @@ test.describe("Theme chrome", () => {
     await mockCuratorApis(page);
   });
 
-  test("theme toggle sets data-theme on document", async ({ page }) => {
+  test("Lights in the account menu sets data-theme on document", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem("projectionist.ui_theme", "lights_up");
     });
@@ -50,16 +51,22 @@ test.describe("Theme chrome", () => {
     await page.getByTestId("composer-input").waitFor();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "lights-up");
 
-    // Cycle: lights_up → lights_down → system → lights_up
-    await page.getByTestId("topbar-theme-toggle").click();
+    // Account menu → Lights: Down, then Up. The choice is saved to the profile.
+    const saved: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/auth/me") && request.method() === "PATCH") {
+        saved.push(String((request.postDataJSON() as { ui_theme?: string }).ui_theme));
+      }
+    });
+    const menu = await openAccountMenu(page);
+    await expect(menu.getByTestId("account-menu-theme-up")).toHaveAttribute("aria-checked", "true");
+    await menu.getByTestId("account-menu-theme-down").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "lights-down");
+    await expect(menu.getByTestId("account-menu-theme-down")).toHaveAttribute("aria-checked", "true");
 
-    await page.getByTestId("topbar-theme-toggle").click();
-    // system follows OS — only assert the attribute is one of the two themes
-    await expect(page.locator("html")).toHaveAttribute("data-theme", /lights-(up|down)/);
-
-    await page.getByTestId("topbar-theme-toggle").click();
+    await menu.getByTestId("account-menu-theme-up").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "lights-up");
+    await expect.poll(() => saved).toEqual(["lights_down", "lights_up"]);
   });
 
   test("profile menu stays clickable above workspace", async ({ page }) => {
@@ -74,11 +81,11 @@ test.describe("Theme chrome", () => {
     await page.goto("/chat");
     await page.getByTestId("composer-input").waitFor();
 
-    const trigger = page.getByTestId("user-menu-trigger");
-    await expect(trigger).toBeVisible();
-    await trigger.click();
-    await expect(page.getByTestId("user-menu-panel")).toBeVisible();
-    await expect(page.getByTestId("logout-button")).toBeVisible();
+    const menu = await openAccountMenu(page);
+    await expect(menu.getByTestId("account-menu-signout")).toBeVisible();
+    // The menu sits above the workspace: its rows take the click.
+    await menu.getByTestId("account-menu-settings").click();
+    await expect(page).toHaveURL(/\/settings/);
   });
 
   test("explore icon navigates to explore shell", async ({ page }) => {

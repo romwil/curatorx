@@ -500,12 +500,19 @@ test.describe("Native mobile — admin pass", () => {
     await page.goto("/admin/libraries");
     await expect(page.getByTestId("plex-library-mapping")).toBeVisible();
     await assertNoHorizontalPageOverflow(page);
-    const navToggle = page.getByTestId("app-nav-toggle");
-    await expect(navToggle).toBeVisible();
-    await assertMinTapSize(navToggle);
-    await navToggle.click();
-    await expect(page.getByTestId("app-nav-drawer")).toBeVisible();
-    await expect(page.getByTestId("app-nav-admin-libraries")).toBeVisible();
+    // Admin keeps its own section rail inside the app shell, behind "Admin menu".
+    await expect(page.getByTestId("app-nav-toggle")).toHaveCount(0);
+    const toggle = page.getByTestId("admin-drawer-toggle");
+    await expect(toggle).toBeVisible();
+    await assertMinTapSize(toggle);
+    await assertMinTapSize(page.getByTestId("account-menu-button"));
+    // Closed, the rail's links are out of the tab order and the a11y tree.
+    await expect(page.getByTestId("admin-nav-libraries")).toBeHidden();
+    await toggle.click();
+    await expect(page.getByTestId("admin-nav-libraries")).toBeVisible();
+    await page.getByTestId("admin-nav-tasks").click();
+    await expect(page).toHaveURL(/\/admin\/tasks/);
+    await expect(page.getByTestId("admin-nav-libraries")).toBeHidden();
   });
 
   test("Live Channels admin tabs meet 44px and stay on-canvas", async ({ page }) => {
