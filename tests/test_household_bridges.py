@@ -1526,9 +1526,8 @@ class HouseholdBridgeTests(unittest.TestCase):
             now=now,
         )
         self.assertFalse(letter["quiet"])
-        reason_lines = [
-            line for line in letter["body"].splitlines() if line.startswith("You ")
-        ]
+        # Each pick line is "<title> (<year>): <reason>".
+        reason_lines = [line for line in letter["body"].splitlines() if ": You " in line]
         self.assertEqual(len(reason_lines), 1)
         self.assertEqual(reason_lines[0].lower().count("family guy"), 1)
         self.assertNotIn("both stories turn on", letter["body"].lower())
