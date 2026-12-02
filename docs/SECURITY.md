@@ -146,7 +146,7 @@ See [MCP.md](MCP.md) and [PRIVACY.md](PRIVACY.md).
 7. Restrict who can mount/read the `/config` volume (encrypted secrets + session secret + recovery-key hash).
 8. Keep **`PROJECTIONIST_EXPOSE_OPENAPI` unset** in production.
 9. After ACTIVE_MODE, setup endpoints **404**. Recovery is owner login + Admin, or `PROJECTIONIST_OWNER_USERNAME` + `PROJECTIONIST_OWNER_PASSWORD` and a restart (the username must match the existing owner) — not the wizard. See [Owner recovery](HELP.md#owner-recovery).
-10. Automat LAN hosts and QA vs prod: [ops/AUTOMAT.md](ops/AUTOMAT.md).
+10. Production LAN hosts and QA vs prod: [ops/HOST.md](ops/HOST.md).
 
 ## Rotating secrets & keys
 
@@ -253,7 +253,7 @@ The same list can live in `{DATA_DIR}/settings.json` under `network.trusted_prox
 
 ### Gate status, checked 2026-11-26
 
-Read against `origin/main` at `d410cccb`. Every front-door gate is already in that tree. Nothing in this check was missing, so this pass does not add a second implementation. These gates stay. They are the community baseline and defense in depth for any exposed install. Cloudflare Access stays on `projectionist.automat.vip`. This table is not a step toward turning Access off.
+Read against `origin/main` at `d410cccb`. Every front-door gate is already in that tree. Nothing in this check was missing, so this pass does not add a second implementation. These gates stay. They are the community baseline and defense in depth for any exposed install. Cloudflare Access stays on `<public-hostname>`. This table is not a step toward turning Access off.
 
 | Drop item | What it is | Where it lives | Status |
 |-----------|------------|----------------|--------|

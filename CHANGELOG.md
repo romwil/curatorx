@@ -141,7 +141,7 @@ Plex seek and pause fixes; engine finds household media.
 
 - `tests/test_plex_seek_session.py`, engine source/resolver + remux nostats tests.
 - Frontend unit + build; CI on the fix PRs and this release PR.
-- Path B QA on `:8792` for seek/pause and engine plan on 185344 / 238667.
+- Path B QA on `:8792` for seek/pause and engine plan on one movie and one episode.
 - Hub image `romwil/projectionist:1.47.2`; `pj roll 1.47.2` when asked.
 
 ## [1.47.1] — 2026-11-29
@@ -166,7 +166,7 @@ Guide-from-Watch keeps the same picture when you return to fullscreen: the previ
 - Playwright: `e2e/live-guide-select-vs-tune.spec.ts` (Guide-from-Watch same video + preview unmute).
 - `./scripts/patch-release.sh 1.47.1` lockstep + `frontend/public/release-notes.json`.
 - CI on the release pull request.
-- Hub image `romwil/projectionist:1.47.1`; Automat prod `rollout.sh` (heavy Path B UI QA skipped per ship request).
+- Hub image `romwil/projectionist:1.47.1`; production `rollout.sh` (heavy Path B UI QA skipped per ship request).
 
 ## [1.47.0] — 2026-11-29
 
@@ -199,7 +199,7 @@ The Live Guide behaves like a cable box again: focus previews, Watch tunes, and 
 - Backend: `tests/test_live_llm_fill.py`.
 - `./scripts/patch-release.sh 1.47.0` lockstep + `frontend/public/release-notes.json`.
 - CI on the release pull request.
-- Hub image `romwil/projectionist:1.47.0`; Path B QA on `:8792` before Automat prod `rollout.sh`.
+- Hub image `romwil/projectionist:1.47.0`; Path B QA on `:8792` before production `rollout.sh`.
 
 ## [1.46.5] — 2026-11-29
 
@@ -232,7 +232,7 @@ Engine play resumes quietly when you already had a place in the title, and the w
 - `./scripts/patch-release.sh 1.46.5` lockstep + `frontend/public/release-notes.json`.
 - `docs/api/fixtures/get-api-health.json` records 1.46.5.
 - CI on the release pull request.
-- Hub image `romwil/projectionist:1.46.5`; Path B QA on `:8792` before Automat prod `rollout.sh`.
+- Hub image `romwil/projectionist:1.46.5`; Path B QA on `:8792` before production `rollout.sh`.
 
 ## [1.46.4] — 2026-11-26
 
@@ -515,7 +515,7 @@ Play can start while a copy is still being made, so a film no longer stops on a 
 - An unfinished playback report that cannot rank is planned again from the Plex listing. HDR still comes from the analysis rows only when that database is set.
 
 ### Fixed
-- A remux publishes an event playlist while ffmpeg is still running, and the media playlist request waits during that run. A playlist that never appears, or a process that has already exited, is still a 404. In 1.45.0, Chrome HEVC remuxes (*Beetlejuice*, *The Blue Angels*, *Marriage Story*) asked for `av/stream.m3u8` before a VOD playlist existed and got 404.
+- A remux publishes an event playlist while ffmpeg is still running, and the media playlist request waits during that run. A playlist that never appears, or a process that has already exited, is still a 404. In 1.45.0, Chrome HEVC remuxes (three test titles) asked for `av/stream.m3u8` before a VOD playlist existed and got 404.
 
 ### Verification
 - `./scripts/patch-release.sh 1.45.1` lockstep + `frontend/public/release-notes.json`.
@@ -1133,7 +1133,7 @@ One patch on 1.37.63: For you names a plot subject you can say, Taste lock stays
 - Backend focused pytest — 162 passed (`tests/test_household_bridges.py`, `tests/test_surprising_plot_kinship.py`, `tests/test_taste_clusters.py`, `tests/test_taste_engagement.py`, `tests/test_library_db.py`, `tests/test_year_in_review_history.py`, `tests/test_tautulli_watch_history.py`, `tests/test_watch_history.py`, `tests/test_year_in_review.py`, `tests/test_continue_watching_after_play.py`, `tests/test_library_playback.py`, `tests/test_version.py`) with `--no-cov`.
 - Broader `pytest tests/` — 2671 passed, 43 skipped, coverage 76.52% (floor 74%) on `feat/honesty-chrome-1.37.64` before the pending-preservation fix; the one failure (`test_first_hub_response_paints_local_rails_while_slow_rails_hang`) plus Continue Watching cases re-ran green after that fix (7 passed).
 - Frontend unit 42/42 on ConfirmModal, taste weights, explore hub cache, Year in Review, weekly newsletter, and sonarr missing. Full `src/lib/*.test.mjs` 1089 passed; 2 failures are pre-existing esbuild imports in a sparse worktree (`browseGridPending`, `removalProgress`) and exist on origin/main without `node_modules`.
-- `tests/test_version.py` after `./scripts/patch-release.sh 1.37.64`. Lockstep + Hub + Automat in this ship.
+- `tests/test_version.py` after `./scripts/patch-release.sh 1.37.64`. Lockstep + Hub + the maintainer host in this ship.
 
 ## [1.37.63] — 2026-10-25
 
@@ -1158,7 +1158,7 @@ One patch on 1.37.62: iPhone Play fullscreen and honest captions, a Live bumper 
 ### Verification
 - Backend focused `pytest` — 82 passed (`tests/test_library_playback.py`, `tests/test_live_native_schedule.py`, `tests/test_library_query.py`, `tests/test_external_search_api.py`, `tests/test_version.py`) with `--no-cov`. Burn-in `subtitles=burn` + `subtitleStreamID`; flex prefers filler over preroll; Type All is untyped; exact-title pin. PRs #162 (`e32d0ab`), #163 (`23e9c3a`), and #164 (`c43bae4`) merged to `main` at `5a51b9b`.
 - Frontend unit 1074/1074 (`subtitleCues`, `theaterPlayer`, `prerollClient`, `mediaBrowse` among the suite).
-- `tests/test_version.py` after `./scripts/patch-release.sh 1.37.63`. Lockstep + Hub + Automat in this ship.
+- `tests/test_version.py` after `./scripts/patch-release.sh 1.37.63`. Lockstep + Hub + the maintainer host in this ship.
 
 ## [1.37.62] — 2026-10-24
 
@@ -1176,7 +1176,7 @@ One patch on 1.37.61: year sits on the same line as the title, and Similar plot 
 ### Verification
 - Backend focused `pytest` — 77 passed (`tests/test_surprising_plot_kinship.py`, `tests/test_household_bridges.py`, `tests/test_explore_wave3.py`, `tests/test_version.py`) with `--no-cov`. Trivia plot links refused; For you omits junk cards; Similar vs Surprising identities differ or Surprising is empty. PRs #159 (`10e8a69`) and #160 (`a05c2e2`) merged to `main` at `2842daa`.
 - Frontend unit 20/20 (`titleLine`, `liveProgramDetail`, `relationUx`).
-- `tests/test_version.py` after `./scripts/patch-release.sh 1.37.62`. Lockstep + Hub + Automat in this ship.
+- `tests/test_version.py` after `./scripts/patch-release.sh 1.37.62`. Lockstep + Hub + the maintainer host in this ship.
 
 ## [1.37.61] — 2026-10-23
 
@@ -1206,7 +1206,7 @@ One patch on 1.37.60: the delight series — tonight matches For you, chat and p
 ### Verification
 - Backend focused `pytest` — 73 passed (`tests/test_household_bridges.py`, `tests/test_tonight_watch.py`, `tests/test_delight_mouths.py`, `tests/test_kinship_opened.py`, `tests/test_live_schedule_cycles.py`, `tests/test_mcp_live_guide.py`, `tests/test_delight_fleet.py`, `tests/test_surprising_plot_kinship.py`) with `--no-cov`. House display, tonight = For you, chat/poster/youth sentences, Monday miss list, Live honesty + `live_guide`, gap-only *arr propose + newsletter preview.
 - Frontend unit 71/71 (`recommendationReason`, `relationUx`, `quickPick`, `liveChannels`, `livePauseBoundary`, `ownerNowPlaying`).
-- `tests/test_version.py` — 5 passed. PRs #152–#157 merged to `main` at `abf04ca`. Lockstep + Hub + Automat in this ship.
+- `tests/test_version.py` — 5 passed. PRs #152–#157 merged to `main` at `abf04ca`. Lockstep + Hub + the maintainer host in this ship.
 
 ## [1.37.60] — 2026-10-23
 
@@ -1956,7 +1956,7 @@ Per-change verification (from each PR, run by its author):
 **#86 (first-paint SWR).**
 - `tests/test_swr_first_paint.py` — cold skeleton < 250ms with a 0.5–0.6s forced rebuild; stale served < 250ms with Tunarr / rails / dashboards hanging; durable restart paint; single-flight; unreachable Tunarr keeps the last good guide; Journey GET performs no engagement writes; Plex failure negative cache.
 - Local repro with an unroutable Tunarr: guide 8.07s → 0.8s (first-ever hit; 4ms after), on-now 8.0s → 0.76s, Admin Live status 16.0s → 7ms (durable) / 1.0s cold, My Journey 421ms → 28ms (6ms warm).
-- Automat prod data (5.5k titles, 288k credits, 170k people), builders timed inside the 1.37.24 container: knowledge coverage 3.2s and library health 1.2s (both on app-shell `/library/stats` / Admin before); Journey directors 2.9s + cinematographers 0.56s + composers 0.6s per visit; Admin Live status 0.7–1.3s even when Tunarr is healthy; Live guide 0.08s healthy (the hang is Tunarr slow/cold plus threadpool / GIL contention from the above). New Journey director lookup: 2.9s → 0.16s, and the whole rails build now runs off the request path.
+- Production data (5.5k titles, 288k credits, 170k people), builders timed inside the 1.37.24 container: knowledge coverage 3.2s and library health 1.2s (both on app-shell `/library/stats` / Admin before); Journey directors 2.9s + cinematographers 0.56s + composers 0.6s per visit; Admin Live status 0.7–1.3s even when Tunarr is healthy; Live guide 0.08s healthy (the hang is Tunarr slow/cold plus threadpool / GIL contention from the above). New Journey director lookup: 2.9s → 0.16s, and the whole rails build now runs off the request path.
 - Frontend lint: 0 errors. Backend `ruff check .` and `mypy`: clean.
 
 **#85 (agent collections).**
@@ -2073,7 +2073,7 @@ Play + Live delight: tuning interstitial while you wait, optional host preroll b
 
 ### Added
 - `TuningInterstitial` for Play seek/start waits and Live tune-in.
-- Preroll API (`GET /api/preroll/next`, progressive `/api/preroll/asset/{id}`) scanning `/preroll` (`PROJECTIONIST_PREROLL_MEDIA`, Automat default `/mnt/user/data/media/preroll`). Compose + `rollout.sh` + Unraid template bind the folder.
+- Preroll API (`GET /api/preroll/next`, progressive `/api/preroll/asset/{id}`) scanning `/preroll` (`PROJECTIONIST_PREROLL_MEDIA`, the maintainer host default `/mnt/user/data/media/preroll`). Compose + `rollout.sh` + Unraid template bind the folder.
 - Live pause-boundary dialog (rejoin vs finish-then-catch-live).
 - Weather Channel (`/live?channel=weather`) via Open-Meteo + browser TTS; muzak from preroll audio when present.
 - Playback start payload includes `media_type` so movie prerolls stay off episodes.
@@ -2143,7 +2143,7 @@ Play’s scrubber ignored drag-to-seek, and Unraid compose/rollout dropped ACRCl
 
 ### Highlights
 - **Drag the Play scrubber to seek.** On `/watch`, pulling the progress thumb jumps to that spot — buffered ranges seek in-place; the rest restart the Plex stream at the new offset.
-- **Identify and OpenSubtitles keys survive rollout.** Compose and `rollout.sh` forward ACRCloud and OpenSubtitles env into the container so Automat kit `.env` actually reaches the app.
+- **Identify and OpenSubtitles keys survive rollout.** Compose and `rollout.sh` forward ACRCloud and OpenSubtitles env into the container so the maintainer host kit `.env` actually reaches the app.
 
 ### Fixed
 - Library Play scrubber: controlled range (`SCRUB_MAX`), `scrubPctFromMs` / `msFromScrubPct`, buffered local seek via `canLocalSeekTo`, otherwise VOD session restart at offset.
@@ -2155,7 +2155,7 @@ Play’s scrubber ignored drag-to-seek, and Unraid compose/rollout dropped ACRCl
 
 ## [1.37.16] — 2026-09-29
 
-Investigate Season 16 all-Uncertain runs showed vision confirming the show from generic dive stills without an episode vote, while OpenSubtitles/Identify were off on Automat.
+Investigate Season 16 all-Uncertain runs showed vision confirming the show from generic dive stills without an episode vote, while OpenSubtitles/Identify were off on the maintainer host.
 
 ### Highlights
 - **Better stills for episode ID.** Investigate grabs five frames (cold open, early act, mid, late act, pre-credits) instead of three mid-show samples that often catch useless B-roll on docu series.
@@ -2174,7 +2174,7 @@ Investigate Season 16 all-Uncertain runs showed vision confirming the show from 
 
 ### Verification
 - Focused: `FusionTests`, `VisionParseTests`, `FfmpegTests`; `frontend/src/lib/episodeInvestigate.test.mjs`.
-- Automat kit `.env` had no OpenSubtitles/ACRCloud keys (hash + Identify lanes skipped); local checkout `.env` has both — offer to copy keys to kit without committing secrets.
+- The maintainer host kit `.env` had no OpenSubtitles/ACRCloud keys (hash + Identify lanes skipped); local checkout `.env` has both — offer to copy keys to kit without committing secrets.
 
 ## [1.37.15] — 2026-09-29
 
@@ -2199,11 +2199,11 @@ Investigate’s show picker was a scroll-only native select on large Sonarr libr
 
 ### Verification
 - Focused: `tests/test_episode_investigate.py::FusionTests` (+ CatalogSonarr); `tests/test_investigate_routes.py` seasons route; `frontend/src/lib/episodeInvestigate.test.mjs`.
-- Automat: Sonarr Expedition Unknown has files through Season 17 (paths under `/tv/...` readable); Season 18 returns 0 files — Season 17 Investigate inventory returns 6 files.
+- The maintainer host: Sonarr Expedition Unknown has files through Season 17 (paths under `/tv/...` readable); Season 18 returns 0 files — Season 17 Investigate inventory returns 6 files.
 
 ## [1.37.14] — 2026-09-28
 
-Explore’s home hub crashed on long-lived Automat DBs after 1.37.11 — every rail showed Internal Server Error because migration 10 had already run before `library_episodes.added_at` was stuffed into phase4.
+Explore’s home hub crashed on long-lived the maintainer host DBs after 1.37.11 — every rail showed Internal Server Error because migration 10 had already run before `library_episodes.added_at` was stuffed into phase4.
 
 ### Highlights
 - **Explore shelves load again.** Continue Watching, Tonight’s table, Unfinished, Afterglow, and the fresh-episodes rail stop 500’ing on upgraded installs.
@@ -2215,7 +2215,7 @@ Explore’s home hub crashed on long-lived Automat DBs after 1.37.11 — every r
 
 ### Verification
 - Focused: `tests/test_explore_wave3.py` — `test_hub_survives_legacy_db_missing_episode_added_at`.
-- LAN: `GET /api/library/feeds/hub` 200 after Automat `rollout.sh 1.37.14`; `/explore` rails render.
+- LAN: `GET /api/library/feeds/hub` 200 after the maintainer host `rollout.sh 1.37.14`; `/explore` rails render.
 
 ## [1.37.12] — 2026-09-28
 
@@ -2468,7 +2468,7 @@ Play opens titles in Projectionist instead of handing off to Plex. New code is A
 ### Added
 - Identify settings and **Test Identify** on Admin → Libraries, with `IDENTIFY_LEAVES_LAN` (`IDENTIFY_CLIP_SECONDS` = 12). Test honesty is `renamed: false` (P4-MED-03).
 - In-app library Play: `POST /api/library/playback/start` plus session playlist/seek/progress/stop proxy. Shared `TheaterPlayer`, `LibraryPlayer`, `/watch/:ratingKey` (pop-out alias). Phone 390 uses double-tap ±15s, 44px safe-area OSD, fullscreen + PiP (no `plex://` primary, no pop-out).
-- Maintainer ops: `scripts/unraid-docker-directory-migrate.sh` (GUI Docker-off, cache-pool directory data-root, never Enable Docker / never stop projectionist or smartmap) and `docs/ops/UNRAID-API.md` (GraphQL telemetry and container start/stop only).
+- Maintainer ops: `scripts/unraid-docker-directory-migrate.sh` (GUI Docker-off, cache-pool directory data-root, never Enable Docker / never stop projectionist or the :8790 app) and `docs/ops/UNRAID-API.md` (GraphQL telemetry and container start/stop only).
 
 ### Verification
 - Backend: 2,357 passed, 6 skipped, 44 subtests passed; 77.04% coverage (74% required).
@@ -2481,7 +2481,7 @@ Play opens titles in Projectionist instead of handing off to Plex. New code is A
 TV and movie libraries are inside the container, read-write, so Investigate can see the files and Apply can rename them.
 
 ### Highlights
-- **TV and movie libraries are bind-mounted read-write.** The container sees `/tv` and `/movies` (and the same host path on Unraid) so Investigate can read files and Apply can rename them on disk. Automat defaults: `/mnt/user/data/media/tv` and `/mnt/user/data/media/movies`.
+- **TV and movie libraries are bind-mounted read-write.** The container sees `/tv` and `/movies` (and the same host path on Unraid) so Investigate can read files and Apply can rename them on disk. The maintainer host defaults: `/mnt/user/data/media/tv` and `/mnt/user/data/media/movies`.
 - **Investigate maps Sonarr paths before it grabs stills.** `/tv/Show/...` is tried as-is, then the Sonarr root is rewritten onto configured TV/Sonarr roots and Plex library locations. The first existing file wins. Rows that still cannot be read fail instead of completing Uncertain with no stills.
 
 ### Added
@@ -2502,7 +2502,7 @@ TV and movie libraries are inside the container, read-write, so Investigate can 
 Investigate stills ship inside the image, review is a table you can scan, idle Ready 0% is gone, and first-boot plus chat stay on the LAN allowlist.
 
 ### Highlights
-- **Investigate stills work in the container.** New images ship `ffmpeg` and `ffprobe` on PATH, so Automat no longer needs a host binary. `FFMPEG_PATH` / `FFPROBE_PATH` still override.
+- **Investigate stills work in the container.** New images ship `ffmpeg` and `ffprobe` on PATH, so the maintainer host no longer needs a host binary. `FFMPEG_PATH` / `FFPROBE_PATH` still override.
 - **Investigate review stays scannable.** Eighty episode rows are a compact table, not stacked cards. Finished jobs say the run ended. Idle Apply no longer shows a mystery Ready 0% card. If this container has no ffmpeg, the summary says so — not “install a host binary.”
 - **First-boot stays on the LAN.** If the database is down, household APIs no longer fail open. Setup from a public or Docker-NAT address cannot probe Plex/TMDB or create the owner unless `PROJECTIONIST_OWNER_PASSWORD` is already on the host.
 - **Chat links stay on the allowlist.** Assistant markdown only follows http(s), in-app title and library paths, and hash jumps. Other schemes show as plain text. Streaming chat now POSTs the message in the body, capped at 8,000 characters.
@@ -2697,7 +2697,7 @@ Live Channels serializes one job at a time, tells the truth about the Plex map, 
 ### Verification
 - Backend: 2,115 passed, 6 skipped; 76.30% coverage (74% required).
 - Frontend unit: 715 passed; ESLint 0 errors (135 warnings pre-existing); production Vite build passed.
-- Interactive UI QA delta on `:8790` (Path A visual campaign): Stations infra, job rail (simulated busy — no Automat Plex Refresh/Rebuild), Setup copy, Overview echo, Lights Up + Lights Down. Verdict PASS. Report: `qa-runs/2026-09-12-owner-live-channels-delta.md`.
+- Interactive UI QA delta on `:8790` (Path A visual campaign): Stations infra, job rail (simulated busy — no the maintainer host Plex Refresh/Rebuild), Setup copy, Overview echo, Lights Up + Lights Down. Verdict PASS. Report: `qa-runs/2026-09-12-owner-live-channels-delta.md`.
 
 ## [1.34.3] — 2026-09-05
 
@@ -2754,7 +2754,7 @@ Live Channels can turn one TV show into a nonstop station, and idle enrichment n
 - **From TV show.** `POST /api/admin/live-channels/channels/from-show` and Admin “From TV show” panel — pick a library show (or paste a Plex ratingKey), choose shuffle or sequential, publish a full-run Tunarr station. Show rating keys persist in `station_meta` so Refill keeps the same series.
 
 ### Fixed
-- Closed-loop `coverage_deficit` emits batch into a single write-serializer job (one transaction, one prune) instead of N jobs that queued waits up to ~13s on Automat.
+- Closed-loop `coverage_deficit` emits batch into a single write-serializer job (one transaction, one prune) instead of N jobs that queued waits up to ~13s on the maintainer host.
 - Synopsis backlog signals run after enrichment with a cap of 5, so they no longer contend with `set_long_synopsis` in the same tick.
 
 ### Verification
@@ -2812,7 +2812,7 @@ Lobby Display stays enabled after restarts and partial settings saves. Dot-relea
 
 ### Changed
 - `scripts/patch-release.sh` — dot-release helper with `--dry-run`, `--check`, `--run-tests`, and `--xml-summary`.
-- Release runbooks: `docs/RELEASE.md`, `docs/ops/AUTOMAT.md`, `.cursor/rules/release.mdc`, `AGENTS.md`.
+- Release runbooks: `docs/RELEASE.md`, `docs/ops/HOST.md`, `.cursor/rules/release.mdc`, `AGENTS.md`.
 
 ### Verification
 - Backend: 1,989 passed, 6 skipped, 34 subtests passed; 76.22% coverage (74% required).
@@ -2983,14 +2983,14 @@ Server-owner Plex watches finally attribute to the linked Projectionist account,
 - `tests/test_watch_identity_mapping.py` — exact match, owner local-id failure mode, unknown shared keys stay NULL, idempotent repair, YIR floor smoke for attributed vs NULL-only finishes.
 
 ### Changed
-- Docs: `docs/DATA_MODEL.md` identity mapping; `docs/ops/AUTOMAT.md` repair ops note.
+- Docs: `docs/DATA_MODEL.md` identity mapping; `docs/ops/HOST.md` repair ops note.
 
 ### Verification
 - Backend: 1,864 passed, 6 skipped, 34 subtests passed; ~75.7% coverage (74% required).
 - Frontend unit: 674 passed, 0 failed.
 - ESLint: 0 errors (warnings pre-existing); production Vite build passed.
 - Focused: `tests/test_watch_identity_mapping.py` + watch history/tracker/live sessions.
-- Prod DB copy dry-run (Automat): 2026 completions before 671 NULL / 0 attributed → after 571 NULL / **100** attributed to owner (`source_user_key=1`); remaining NULL are unlinked shared accounts.
+- Prod DB copy dry-run (the maintainer host): 2026 completions before 671 NULL / 0 attributed → after 571 NULL / **100** attributed to owner (`source_user_key=1`); remaining NULL are unlinked shared accounts.
 
 ## [1.32.2] — 2026-08-07
 
@@ -3577,7 +3577,7 @@ Live TV playhead stays on the wall-clock airing across Tunarr guide overlaps, an
 ### Verification
 - Focused: `OnNowGuideTests` overlap/past-EOF + `PlayheadAlignAndWarmTests` — passed.
 - `.venv/bin/python -m pytest tests/test_version.py --no-cov` — lockstep **1.29.47**.
-- Automat LAN (`http://10.10.1.202:8788`): channel 104 OSD at live edge; Watch plays past program boundaries.
+- Production LAN (`http://<host>:8788`): channel 104 OSD at live edge; Watch plays past program boundaries.
 
 ## [1.29.46] — 2026-08-01
 
@@ -3781,7 +3781,7 @@ Returning to a Live Channel resumes the scheduled show at the live edge — not 
 - `_prefer_real_titles_over_flex` / `_relabel_flex_program_placeholders` no longer paint the next episode onto flex pads; Live OSD shows `Up next: …` when `is_flex`.
 - Pop-out `/live/watch` (and main Watch): OSD idle hide was defeated by zero-delta `mousemove` when the pane slid away under a still cursor — `shouldBumpOsdFromPointerMove` ignores those synthetic events so the timer can finish.
 
-### Ops (Automat)
+### Ops (the maintainer host)
 - Channel id `59bc2df4-eca9-4ab8-9012-c42ffec358be` (#105): snapped `startTime` into the live window; HLS 1920×1080 Gilligan content restored (lineup not wiped).
 - Kung Fu Theater #104 snapped similarly.
 
@@ -3831,7 +3831,7 @@ Live Channels stays watchable: background stream-warm no longer keeps every Tuna
 - `prepare_channels_for_playback` accepts those flags; `/api/live-channels/tune` skips start-over/warm when a session is already active.
 - `/live` LivePlayer: more network retries + remount-from-same-URL recovery **without** calling `tuneLiveChannel` again (tune start-over was killing Tunarr under the viewer).
 
-### Ops (Automat)
+### Ops (the maintainer host)
 - Reloaded Plex DVR 12 guide (`Mapped 6/6`); snapped Kung Fu Theater `#104` startTime back into the live window (was Aug 5 / then 38m ahead after a flex force-align).
 - Channel logos still default Tunarr mark until per-station art is published (`station_meta` / collection icons).
 
@@ -3842,7 +3842,7 @@ Live Channels stays watchable: background stream-warm no longer keeps every Tuna
 - `cd frontend && npm run lint` — 0 errors (pre-existing warnings OK).
 - `cd frontend && npm run build` — passed.
 - `pytest tests/test_version.py` — lockstep **1.29.36**.
-- Automat: Tunarr CPU ~2000% → &lt;10% after restart + hot patch; Plex DVR 12 Mapped 6/6 + reloadGuide; health `ok`.
+- The maintainer host: Tunarr CPU ~2000% → &lt;10% after restart + hot patch; Plex DVR 12 Mapped 6/6 + reloadGuide; health `ok`.
 
 ## [1.29.35] — 2026-07-31
 
@@ -3862,7 +3862,7 @@ Projectionist `/live` Watch shows picture again: Content-Security-Policy now all
 - `cd frontend && npm run lint` — 0 errors (pre-existing warnings OK).
 - `cd frontend && npm run build` — passed.
 - `pytest tests/test_version.py` — lockstep **1.29.35**.
-- Automat LAN (`http://10.10.1.202:8788`): `/live` Watch shows non-zero `videoWidth` after hard-refresh.
+- Production LAN (`http://<host>:8788`): `/live` Watch shows non-zero `videoWidth` after hard-refresh.
 
 ## [1.29.34] — 2026-07-31
 
@@ -3905,7 +3905,7 @@ Projectionist `/live` masters no longer leave Tunarr `AUDIO=` on `#EXT-X-STREAM-
 - `cd frontend && npm run lint` — 0 errors (pre-existing warnings OK).
 - `cd frontend && npm run build` — passed.
 - `pytest tests/test_version.py` — lockstep **1.29.33**.
-- Automat LAN (`http://10.10.1.202:8788`): `/live` proxy masters have no `AUDIO=` after deploy.
+- Production LAN (`http://<host>:8788`): `/live` proxy masters have no `AUDIO=` after deploy.
 
 ## [1.29.32] — 2026-07-31
 
@@ -3929,7 +3929,7 @@ Projectionist `/live` Watch plays video again: strip Tunarr alternate-audio HLS 
 - `cd frontend && npm run lint` — 0 errors (pre-existing warnings OK).
 - `cd frontend && npm run build` — passed.
 - `pytest tests/test_version.py` — lockstep **1.29.32**.
-- Automat LAN (`http://10.10.1.202:8788`): `/live` Watch on channels 100–105 shows picture + audio after deploy.
+- Production LAN (`http://<host>:8788`): `/live` Watch on channels 100–105 shows picture + audio after deploy.
 
 ## [1.29.31] — 2026-07-31
 
@@ -4001,7 +4001,7 @@ Live Channels craft finish: additive genre ∩ decade ∩ theme filters with pre
 Live Channels Repair hardening on top of 1.29.28: timeout-tolerant Tunarr DVR delete so Repair cannot wedge PMS, plus honest status while `/livetv/dvrs` is briefly busy.
 
 ### Highlights
-- **Repair won’t hang Plex.** Stale Tunarr XMLTV DVR delete uses a timeout-tolerant path (Automat: DELETE no longer blocks Admin for 120s).
+- **Repair won’t hang Plex.** Stale Tunarr XMLTV DVR delete uses a timeout-tolerant path (the maintainer host: DELETE no longer blocks Admin for 120s).
 - **Status stays readable.** If PMS is briefly busy listing DVRs, Admin still shows Tunarr HDHR + device presence.
 
 ### Fixed
@@ -4024,7 +4024,7 @@ Projectionist `/live` actually plays and shows real guide titles: nested Tunarr 
 
 ### Fixed
 - `rewrite_hls_playlist` treated root-relative Tunarr URIs as playlist-relative, producing `/api/…/stream/channels/{id}/stream/channels/{id}/…` upstream 502s.
-- Guide `_program_title` ignored nested Tunarr `program` / `show` titles (Automat `TvGuideProgram` shape), dropping all content bands.
+- Guide `_program_title` ignored nested Tunarr `program` / `show` titles (the maintainer host `TvGuideProgram` shape), dropping all content bands.
 - Flex `guideFlexTitle` (“{Station} · Up next”) was shown as the on-air title even when the next slot was real content.
 - HLS.js now sends session cookies (`xhrSetup` `withCredentials`) on playlist/segment fetches.
 
@@ -4277,7 +4277,7 @@ Live Channels playback: start-over deep playheads and aggressive HLS warm so Ple
 - **One owner action if needed.** Admin can call Prepare playback (or re-publish / re-attach guide) to align + warm immediately.
 
 ### Fixed
-- Automat root cause (Plex container + Tunarr logs): cold HDHR `.ts` returned 0 bytes when ffmpeg sought deep mid-program (Chaos was **267 minutes** into Bonhoeffer — past EOF) → Tunarr `Stream not ready yet` / `No master playlist` → Plex `[TranscodeOutputStream] Session appears to have died` / “This live TV session has ended.”
+- The maintainer host root cause (Plex container + Tunarr logs): cold HDHR `.ts` returned 0 bytes when ffmpeg sought deep mid-program (Chaos was **267 minutes** into Bonhoeffer — past EOF) → Tunarr `Stream not ready yet` / `No master playlist` → Plex `[TranscodeOutputStream] Session appears to have died` / “This live TV session has ended.”
 - Publish warm only fetched the master `.m3u8` once (often without `#EXTINF`); now polls the media playlist and pulls MPEG-TS bytes.
 - Channel playheads left mid-program after long idle made every first tune a slow `-ss` seek; prepare/publish/attach/lifecycle now start-over when cold + deep (or past EOF).
 
@@ -4289,7 +4289,7 @@ Live Channels playback: start-over deep playheads and aggressive HLS warm so Ple
 - `.venv/bin/python -m pytest tests/` — 1524 passed, 6 skipped; coverage **76.9%** (≥74%).
 - `cd frontend && npm run test:unit` — 514 passed; `npm run lint` — 0 errors; `npm run build` — pass.
 - `pytest tests/test_version.py` — lockstep **1.29.18**.
-- Automat: after align+warm, Plex container curl of ch 100–103 `.ts` → HTTP 200 ~2.5 MB / 10s each; elapsed into programs ~2m (was 36m / 57m / 267m / 65m).
+- The maintainer host: after align+warm, Plex container curl of ch 100–103 `.ts` → HTTP 200 ~2.5 MB / 10s each; elapsed into programs ~2m (was 36m / 57m / 267m / 65m).
 - Tunarr log evidence pre-fix: `Stream not ready yet. Retry` + `No master playlist` on Chaos/Mystery during owner failure window; Plex log: `Grabber/C10x…` then `Session appears to have died from under us`.
 
 ## [1.29.17] — 2026-07-30
@@ -4451,10 +4451,10 @@ Empty Plex Live TV guide + “This live TV session has ended” came from Tunarr
 - Admin starters step copy/button: **Create / publish channels**.
 
 ### Fixed
-- Root cause on Automat: Tunarr Plex libraries were all `enabled: false` → `totalPrograms: 0` → stream timeout / Plex “session has ended”; XMLTV was flex-only so the guide grid looked empty.
+- Root cause on the maintainer host: Tunarr Plex libraries were all `enabled: false` → `totalPrograms: 0` → stream timeout / Plex “session has ended”; XMLTV was flex-only so the guide grid looked empty.
 
 ### Verification
-- Live Automat: enabled Movies/TV libraries, filled Mystery/Sci-Fi/Chaos with 30–40 programs, MPEG-TS stream returned bytes; re-attached XMLTV on Plex DVR 12 (`mapped_3_channels`, `reload_guide`).
+- Live the maintainer host: enabled Movies/TV libraries, filled Mystery/Sci-Fi/Chaos with 30–40 programs, MPEG-TS stream returned bytes; re-attached XMLTV on Plex DVR 12 (`mapped_3_channels`, `reload_guide`).
 - `pytest tests/test_live_channels.py tests/test_live_channels_api.py tests/test_tunarr_client.py` — 72 passed; `test_version` lockstep at **1.29.11**.
 
 ## [1.29.10] — 2026-07-30
@@ -4474,7 +4474,7 @@ Plex UI has no XMLTV paste for Tunarr — Admin can now attach Tunarr’s guide 
 - `plex_attach` checklist / HELP / ConfigPage: temporary commercial lineup in Tuner Setup, then Admin API attach (never DVR Settings paste).
 
 ### Verification
-- Live Automat probe: Tunarr on DVR 12 with XMLTV; OTA remains DVR 8 cloud Local Broadcast; attach idempotent reuse + 3 channels mapped.
+- Live the maintainer host probe: Tunarr on DVR 12 with XMLTV; OTA remains DVR 8 cloud Local Broadcast; attach idempotent reuse + 3 channels mapped.
 - Backend live-channels attach unit/API tests green; `test_version` lockstep holds at **1.29.10**.
 
 ## [1.29.9] — 2026-07-30
@@ -4499,7 +4499,7 @@ Plex never offers XMLTV in the Tuner Setup EPG Location dropdown — finish the 
 Plex Live TV attach steps match the real Tuner Setup UI: first screen is discovery + ZIP gate only; Tunarr XMLTV is attached later — not a Verizon/Fios cable lineup.
 
 ### Highlights
-- **Select Tunarr on Tuner Setup.** If Plex lists Tunarr (for example `10.10.1.202:18765`), pick that card — no custom IP when it appears.
+- **Select Tunarr on Tuner Setup.** If Plex lists Tunarr (for example `<host>:18765`), pick that card — no custom IP when it appears.
 - **ZIP only unlocks Next.** Postal code on the first screen is a Plex DVR wizard gate — enter any US ZIP to proceed; it is not your Tunarr guide.
 - **XMLTV comes later.** Paste Tunarr’s XMLTV URL after Next / in later guide setup (or Live TV & DVR → add XMLTV). Do not finish “Add another EPG data lineup” with Verizon Fios for Tunarr stations.
 
@@ -4541,7 +4541,7 @@ Live Channels Step 2 shows broadcast-engine progress in the step itself — phas
 Plex Live TV attach gets LAN-reachable Tunarr URLs (never `host.docker.internal`), managed Tunarr picks obscure free host ports instead of assuming 8000, and wiring Plex as a Tunarr media source sends the fields Tunarr 1.3.x requires.
 
 ### Highlights
-- **Plex paste URLs stay on your LAN.** “Show Plex steps” offers a household-reachable Tunarr address (for example `http://10.10.1.202:18765/`) instead of Docker-only sibling DNS that Plex cannot resolve.
+- **Plex paste URLs stay on your LAN.** “Show Plex steps” offers a household-reachable Tunarr address (for example `http://<host>:18765/`) instead of Docker-only sibling DNS that Plex cannot resolve.
 - **Managed Tunarr avoids busy ports.** New engine creates probe Docker published ports and bind near **18765** / **15004** instead of assuming classic 8000 / 5004 on Unraid.
 - **Media source wire succeeds.** Publishing starters can create the Plex media source in Tunarr with the required `userId`, `username`, and `pathReplacements` fields.
 
@@ -4563,7 +4563,7 @@ Plex Live TV attach gets LAN-reachable Tunarr URLs (never `host.docker.internal`
 ### Verification
 - Backend live-channels suites cover media-source body, attach URL preference, docker-only paste refusal, and free-port probe/fallback.
 - `test_version` lockstep holds at **1.29.6**.
-- Live Automat: Projectionist **1.29.6** health; Tunarr left for owner Start engine.
+- Live the maintainer host: Projectionist **1.29.6** health; Tunarr left for owner Start engine.
 
 ## [1.29.5] — 2026-07-30
 
@@ -4586,7 +4586,7 @@ Publish starters works against Tunarr 1.3.x, Admin Live Channels shows per-chann
 
 ### Verification
 - Backend `pytest` Tunarr client + live-channels suites green (payload shape, logs API, publish path).
-- Live Tunarr 1.3.9 on Automat: create Mystery/Sci-Fi/Chaos succeeded with fixed payload; sparse body still returns HTTP 400.
+- Live Tunarr 1.3.9 on the maintainer host: create Mystery/Sci-Fi/Chaos succeeded with fixed payload; sparse body still returns HTTP 400.
 - `test_version` lockstep holds at **1.29.5** across `_version.py`, root + frontend `package.json` / lockfiles, `pyproject.toml`, README badge, and both Unraid XML templates. `frontend/public/release-notes.json` regenerated via `scripts/generate-release-notes.sh`.
 
 ## [1.29.4] — 2026-07-29
@@ -4999,7 +4999,7 @@ Owners get a clearer Scheduled Tasks console (detail actions, next-run order, un
 - Task list ordered by next run ascending (`sortTasksByNextRun`); Next run column + detail schedule line.
 
 ### Changed
-- Maintainer multi-role GUI / QA sidecar tooling is **local-only** again: compose, seed script, Playwright QA config/specs, and `.env.qa.example` are gitignored and removed from the shared tree. Mocked CI e2e (`npm run test:e2e`) stays. Personal runbooks live on the host (e.g. automat `curatorx-qa-scripts`).
+- Maintainer multi-role GUI / QA sidecar tooling is **local-only** again: compose, seed script, Playwright QA config/specs, and `.env.qa.example` are gitignored and removed from the shared tree. Mocked CI e2e (`npm run test:e2e`) stays. Personal runbooks live on the host (e.g. `curatorx-qa-scripts`).
 - **Admin hamburger adapts on `/admin/*`.** Owners see Admin section links in the AppNav drawer (with normal secondary items underneath); outside Admin the drawer stays the usual secondary menu. The yellow mobile “Admin menu” control is retired — narrow viewports use the hamburger; desktop keeps the Admin rail.
 
 ### Fixed

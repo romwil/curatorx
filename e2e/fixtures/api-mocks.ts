@@ -88,15 +88,15 @@ const MOCK_ON_THIS_DAY_ITEM = {
 };
 
 const MOCK_EXPLORE_OVERVIEW = {
-  total: 5276,
-  movies: 4474,
-  shows: 802,
+  total: 5000,
+  movies: 4200,
+  shows: 800,
   decades: [{ decade: "1970s", decade_start: 1970, count: 142 }],
   top_genres: [{ genre: "Drama", count: 1868 }],
 };
 
 const MOCK_EXPLORE_HEALTH = {
-  total: 5276,
+  total: 5000,
   unwatched_pct: 41.2,
   stale_adds: 88,
   rating_coverage_pct: 22.5,
@@ -768,7 +768,7 @@ export async function mockCuratorApis(page: Page) {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        total: 5276,
+        total: 5000,
         unwatched_pct: 41.2,
         stale_adds: 88,
         rating_coverage_pct: 22.5,
@@ -801,9 +801,9 @@ export async function mockCuratorApis(page: Page) {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        total: 5276,
-        movies: 4474,
-        shows: 802,
+        total: 5000,
+        movies: 4200,
+        shows: 800,
         decades: [{ decade: "1970s", decade_start: 1970, count: 142 }],
         top_genres: [{ genre: "Drama", count: 1868 }],
       }),

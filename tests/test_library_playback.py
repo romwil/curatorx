@@ -174,11 +174,11 @@ class PlaylistRewriteTests(unittest.TestCase):
         out = rewrite_plex_hls_playlist(
             body,
             session_id="sess-9",
-            plex_base="http://10.10.1.9:32400",
+            plex_base="http://192.168.1.9:32400",
             playlist_path="video/session/base/index.m3u8",
         )
         self.assertIn("/api/library/playback/sess-9/", out)
-        self.assertNotIn("10.10.1.9", out)
+        self.assertNotIn("192.168.1.9", out)
 
     def test_relative_session_uri_resolves_under_universal(self) -> None:
         """Plex masters emit session/… relatives; bare index.m3u8 must not root them."""
@@ -246,7 +246,7 @@ class PlaylistRewriteTests(unittest.TestCase):
         session = PlaybackSession(
             session_id="sess-bw",
             user_id="owner",
-            rating_key="238445",
+            rating_key="900001",
             plex_base="http://plex.test:32400",
             token="tok",
             duration_ms=10_000,
@@ -301,7 +301,7 @@ class PlaylistRewriteTests(unittest.TestCase):
         session = PlaybackSession(
             session_id="sess-avg",
             user_id="owner",
-            rating_key="238445",
+            rating_key="900001",
             plex_base="http://plex.test:32400",
             token="tok",
             duration_ms=10_000,

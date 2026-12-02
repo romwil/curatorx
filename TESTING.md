@@ -143,13 +143,13 @@ Coverage is configured in `pyproject.toml` and runs automatically with `pytest`.
 
 ## Screenshot baseline (UI redo)
 
-Every screen in the UI redo inventory, at 1440×900, 1194×834 and 390×844, in Lights Down and Lights Up. The images live in `e2e/visual/baseline/`; see `e2e/visual/README.md`.
+Every screen in the UI redo inventory, at 1440×900, 1194×834 and 390×844, in Lights Down and Lights Up. Maintainer-only, stored privately: the images are not in this repo. `VISUAL_BASELINE_DIR` points at them (default `../projectionist-program/visual/baseline`). See [docs/TESTING.md](docs/TESTING.md#screenshot-baseline-maintainer-only) and `e2e/visual/README.md`.
 
 ```bash
 npm run test:visual
 ```
 
-After an intended visual change, refresh the images and commit them with the change:
+After an intended visual change, refresh the images and commit them in the private store:
 
 ```bash
 npm run test:visual:update

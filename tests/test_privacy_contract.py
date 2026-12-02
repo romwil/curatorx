@@ -149,7 +149,7 @@ ALLOWED_HOSTS = {
     # Links and User-Agent strings only; nothing is fetched from these.
     "github.com", "hub.docker.com",
 }
-FORBIDDEN_HOST_HINTS = ("projectionist", "automat", "telemetry", "analytics", "segment", "sentry", "posthog")
+FORBIDDEN_HOST_HINTS = ("projectionist", "telemetry", "analytics", "segment", "sentry", "posthog")
 
 
 def _doc() -> str:

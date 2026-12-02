@@ -1,7 +1,22 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 // Screenshot baseline for the UI redo (docs/roadmap/inbox/2026-11-30-ui-redo-foundations.md, Part 3).
 // Compare: npm run test:visual. Update after an intended change: npm run test:visual:update.
+// The images are maintainer-only and stored privately, outside this repo. They show the
+// screens with mock data, and they are kept out of the public tree on purpose.
+// VISUAL_BASELINE_DIR points at them; the default is a sibling checkout of the program repo.
+const baselineDir = path.resolve(
+  __dirname,
+  process.env.VISUAL_BASELINE_DIR || "../projectionist-program/visual/baseline",
+);
+const updating = process.argv.some((arg) => arg.startsWith("--update-snapshots") || arg === "-u");
+if (!updating && !existsSync(baselineDir)) {
+  throw new Error(
+    `No screenshot baseline at ${baselineDir}. Set VISUAL_BASELINE_DIR to the private baseline folder.`,
+  );
+}
 // Mocked e2e port 8799. Never 8788 (often a tunnel to production), 8790 or 8792.
 const port = process.env.E2E_PORT || "8799";
 if (port === "8788" || port === "8790" || port === "8792") {
@@ -20,7 +35,7 @@ const chromium = {
 export default defineConfig({
   testDir: "./e2e/visual",
   testMatch: /\.visual\.ts$/,
-  snapshotPathTemplate: "{testDir}/baseline/{projectName}/{arg}{ext}",
+  snapshotPathTemplate: `${baselineDir}/{projectName}/{arg}{ext}`,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
