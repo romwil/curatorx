@@ -667,7 +667,8 @@ class NewsletterReasonMailTests(unittest.TestCase):
         )
         body = letter["body"]
         self.assertNotIn("both stories turn on", body.lower())
-        reason_lines = [line for line in body.splitlines() if line.startswith("You ")]
+        # Each pick line is "<title> (<year>): <reason>".
+        reason_lines = [line for line in body.splitlines() if ": You " in line]
         self.assertEqual(len(reason_lines), 1)
         shows_in_lines: dict[str, int] = {}
         for line in reason_lines:
@@ -681,3 +682,56 @@ class NewsletterReasonMailTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+    def test_letter_names_each_pick_next_to_its_reason(self) -> None:
+        """The picks bug: the letter wrote only reasons and never named the titles."""
+        from projectionist.mail.links import text_to_html
+        from tests.test_household_bridges import (
+            BAKE_PLOT,
+            SPY_PLOT,
+            _explainable_neighbor,
+            _insert_completion,
+            _title,
+        )
+
+        now = time.time()
+        for index in range(3):
+            seed = _title(
+                self.db,
+                rating_key=f"rk-seed-{index}",
+                tmdb_id=3400 + index,
+                title=f"Seed Show {index}",
+                year=2001 + index,
+                media_type="show",
+                summary=BAKE_PLOT,
+                added_at=int(now - 40 * 86400),
+            )
+            peer = _title(
+                self.db,
+                rating_key=f"rk-pick-{index}",
+                tmdb_id=3500 + index,
+                title=f"Example Pick {index}",
+                year=2020 + index,
+                summary=SPY_PLOT,
+                added_at=int(now - 500 + index),
+            )
+            _explainable_neighbor(self.db, seed, peer, seed_text=BAKE_PLOT, peer_text=SPY_PLOT)
+            _insert_completion(
+                self.db,
+                user_id="will",
+                rating_key=f"rk-seed-{index}",
+                completed_at_ms=1_700_000_000_000 + index,
+            )
+        letter = build_member_newsletter(
+            self.db,
+            user={"preferred_name": "Will", "display_name": "Will", "role": "owner"},
+            now=now,
+        )
+        self.assertEqual(len(letter["picks"]), 3)
+        html = text_to_html(letter["body"])
+        for pick in letter["picks"]:
+            line = f"{pick['title']} ({pick['year']}): {pick['why']}"
+            self.assertIn(line, letter["body"])
+            self.assertIn(line, letter["outbound_body"])
+            self.assertIn(pick["title"], html)
+        self.assertTrue(letter["blurb"].startswith(letter["picks"][0]["title"]))
+

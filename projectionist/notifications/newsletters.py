@@ -20,7 +20,7 @@ from projectionist.notifications.recommendation_reasons import (
 )
 from projectionist.notifications.good_news import persona_from_db
 from projectionist.notifications.service import deliver_notification
-from projectionist.persona.display import curator_display_name
+from projectionist.persona.display import GENERIC_CURATOR_NAME, curator_display_name, voice_label
 from projectionist.youth.rating_gate import youth_visible_rows
 
 logger = logging.getLogger(__name__)
@@ -29,8 +29,8 @@ logger = logging.getLogger(__name__)
 DIGEST_PICK_CAP = 8
 
 
-def _persona_voice_line(db: Database, *, for_guest: bool = False) -> str:
-    """Short voice line from the default (or guest-oriented) persona."""
+def _household_voice(db: Database, *, for_guest: bool = False) -> Optional[Dict[str, Any]]:
+    """The household default voice (or the guest-oriented one for guests)."""
     try:
         personas = db.list_persona_templates()
     except Exception:  # noqa: BLE001
@@ -45,14 +45,77 @@ def _persona_voice_line(db: Database, *, for_guest: bool = False) -> str:
         name = str(persona.get("name") or "").lower()
         if "guest" in name or "host" in name or "concierge" in name:
             guest = persona
-    chosen = guest if for_guest and guest else default or (personas[0] if personas else None)
-    if not chosen:
+    return guest if for_guest and guest else default or (personas[0] if personas else None)
+
+
+def _member_voice(db: Database, user: Optional[Mapping[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The member's own chosen voice (``users.default_persona_id``), when set and readable."""
+    user_id = str((user or {}).get("id") or "").strip()
+    persona_id = str((user or {}).get("default_persona_id") or "").strip()
+    if not persona_id and user_id:
+        try:
+            persona_id = str(db.get_user_default_persona_id(user_id) or "").strip()
+        except Exception:  # noqa: BLE001
+            persona_id = ""
+    if not persona_id:
+        return None
+    try:
+        persona = db.get_persona_template(persona_id)
+    except Exception:  # noqa: BLE001
+        return None
+    return persona if isinstance(persona, dict) else None
+
+
+def member_curator(
+    db: Database,
+    user: Optional[Mapping[str, Any]] = None,
+    *,
+    for_guest: bool = False,
+) -> Dict[str, Any]:
+    """Who speaks to this member: their own voice, else the household's.
+
+    A member who picked their own voice hears that voice by its picker label.
+    Otherwise the household rule applies (the owner's curator name, else the
+    default voice, else "Your curator").
+    """
+    own = _member_voice(db, user)
+    household = _household_voice(db, for_guest=for_guest)
+    if own is not None and household is not None and own.get("id") == household.get("id"):
+        own = None  # The household voice keeps the household name (the owner's curator name).
+    if own is not None:
+        name = voice_label(own) or GENERIC_CURATOR_NAME
+        voice: Optional[Dict[str, Any]] = own
+    else:
+        voice = household
+        name = curator_display_name(persona_from_db(db)[0], voice)
+    tagline = str((voice or {}).get("tagline") or (voice or {}).get("description") or "").strip()
+    return {"name": name, "tagline": tagline, "voice": voice}
+
+
+def _persona_voice_line(
+    db: Database,
+    *,
+    for_guest: bool = False,
+    user: Optional[Mapping[str, Any]] = None,
+) -> str:
+    """Short voice line from the member's curator (their own voice, else the household's)."""
+    curator = member_curator(db, user, for_guest=for_guest)
+    if curator["voice"] is None:
         return "Your curator picked a few for you this week."
-    name = curator_display_name(persona_from_db(db)[0], chosen)
-    tagline = str(chosen.get("tagline") or chosen.get("description") or "").strip()
-    if tagline:
-        return f"{name} here — {tagline}"
-    return f"{name} picked a few for you this week."
+    if curator["tagline"]:
+        return f"{curator['name']} here — {curator['tagline']}"
+    return f"{curator['name']} picked a few for you this week."
+
+
+def _pick_line(item: Mapping[str, Any]) -> str:
+    """One pick in the letter body: its title (and year) next to its reason."""
+    title = str(item.get("title") or "").strip() or "Untitled"
+    year = item.get("year")
+    try:
+        label = f"{title} ({int(year)})" if year else title
+    except (TypeError, ValueError):
+        label = title
+    return f"{label}: {item['why']}"
 
 
 QUIET_WEEK_LINE = (
@@ -180,7 +243,7 @@ def build_member_newsletter(
     preferred = str(user.get("preferred_name") or user.get("display_name") or "there").strip()
     role = str(user.get("role") or "member")
     for_guest = role == "guest"
-    voice = _persona_voice_line(db, for_guest=for_guest)
+    voice = _persona_voice_line(db, for_guest=for_guest, user=user)
     new_block = digest.get("new_this_week") or {}
     titles = list(new_block.get("titles") or [])
     watched = youth_visible_rows(
@@ -248,7 +311,7 @@ def build_member_newsletter(
             break
     picks = structured_digest_picks(linked)
     if linked:
-        reason_block = "\n".join(str(item["why"]) for item in linked)
+        reason_block = "\n".join(_pick_line(item) for item in linked)
     else:
         reason_block = QUIET_WEEK_LINE
     subject = f"This week for you, {preferred}"
