@@ -8,6 +8,7 @@ import {
   mockLiveChannelsHousehold,
   resetMockCertifications,
 } from "../fixtures/api-mocks";
+import { completeOnboardingViaApi } from "../fixtures/helpers";
 import { pinMovingServerRoutes } from "./server-fixtures";
 import { SCREENS, THEMES, type Screen } from "./screens";
 
@@ -43,6 +44,12 @@ async function settle(page: Page, screen: Screen) {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await resetViewport(page);
 }
+
+// The e2e server starts with a fresh database, so Admin would show the first-run
+// wizard instead of its sections. Finish onboarding the way the other e2e specs do.
+test.beforeAll(async ({ request }) => {
+  await completeOnboardingViaApi(request);
+});
 
 for (const theme of THEMES) {
   test.describe(theme.id, () => {
