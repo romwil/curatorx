@@ -302,7 +302,8 @@ class EngineRouteTests(unittest.TestCase):
         from projectionist.library.playback import update_local_view_offset
 
         self._map_movie()
-        update_local_view_offset(self.db, "121986", 180_000, 600_000)
+        me = self.client.get("/api/auth/me").json()["user"]["id"]
+        update_local_view_offset(self.db, "121986", 180_000, 600_000, user_id=me)
 
         def fake_start(source, directory, **kwargs):
             from projectionist.engine.remux import write_master
@@ -340,7 +341,7 @@ class EngineRouteTests(unittest.TestCase):
                     "start_over": True,
                 },
             )
-            update_local_view_offset(self.db, "121986", 60_000, 600_000)
+            update_local_view_offset(self.db, "121986", 60_000, 600_000, user_id=me)
             subthreshold = self.client.post(
                 "/api/playback/sessions",
                 json={"rating_key": "121986", "profile": "apple-tv-4k-3", "engine_opt_in": True},
