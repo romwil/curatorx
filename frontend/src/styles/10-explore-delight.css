@@ -773,8 +773,8 @@
 
 .scheduled-task-pill.tone-skipped,
 .scheduled-task-row.tone-skipped td:first-child {
-  color: #b8a060;
-  border-color: color-mix(in srgb, #b8a060 35%, transparent);
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
 }
 
 .scheduled-task-pill.tone-disabled {

@@ -818,14 +818,14 @@ a.on-this-day-item:focus-visible {
   position: absolute;
   inset: var(--space-2);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, #d4a017 8%, transparent);
-  box-shadow: 0 0 12px color-mix(in srgb, #d4a017 15%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 15%, transparent);
   pointer-events: none;
 }
 
 .double-feature-bridge-icon {
   font-size: 1.5rem;
-  color: #d4a017;
+  color: var(--accent-ink);
   position: relative;
 }
 
