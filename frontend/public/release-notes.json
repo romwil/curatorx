@@ -1,6 +1,28 @@
 {
-  "generated_at": "2026-12-03T18:20:37Z",
+  "generated_at": "2026-12-03T22:39:23Z",
   "releases": [
+    {
+      "version": "1.48.1",
+      "date": "2026-12-03",
+      "summary": "A quick patch fix for Library filtering in the redesigned \"New look\" experience.",
+      "highlights": [
+        "**Rapid Library filter changes stick reliably.** Picking multiple filters in quick succession (such as Type, Watch status, and Genre) in the \"New look\" Library no longer drops an earlier selection."
+      ],
+      "sections": [
+        {
+          "title": "Fixed",
+          "bullets": [
+            "**Prevented rapid filter changes from clobbering each other in Library (New look) (#400).** Under React Router v7 transitions, quick consecutive filter selections read a stale `searchParams` snapshot before the previous URL update committed. `LibraryBrowseNew` now composes filter updates and Clear filters actions against the live URL query string so every selection sticks."
+          ]
+        },
+        {
+          "title": "Verification",
+          "bullets": [
+            "Backend version, OpenAPI, and client-fixture tests (`pytest`), frontend ESLint (0 errors), unit tests, production SPA build, and repeated Playwright `library-new-look` runs on #400 and this release."
+          ]
+        }
+      ]
+    },
     {
       "version": "1.48.0",
       "date": "2026-12-03",
