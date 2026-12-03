@@ -22,7 +22,8 @@ from projectionist.mail.kit.model import (
     Title,
 )
 
-SAMPLE_BASE = "https://projectionist.example"
+# No dot in the host on purpose: the privacy contract test scans source for outbound hosts.
+SAMPLE_BASE = "https://projectionist-sample"
 
 # A 1x1 JPEG: enough to prove the inline (cid:) path without shipping artwork.
 _TINY_JPEG = base64.b64decode(

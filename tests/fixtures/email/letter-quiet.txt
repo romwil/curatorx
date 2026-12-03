@@ -8,20 +8,20 @@ Jefferson here. Three films for a quiet week.
 
 PICK UP WHERE YOU LEFT OFF
 Sample Film Four (2011) · 38 min left
-  https://projectionist.example/title/movie/2011
+  https://projectionist-sample/title/movie/2011
 
 NEW IN THE COLLECTION
 Sample Film Five (2020), Sample Film Six (2021)
 2 new in the collection this week.
-See them all: https://projectionist.example/explore
+See them all: https://projectionist-sample/explore
 
 ON LIVE THIS WEEK
 Channel One · On now · Sample Programme
 
 Lights low, sound up.
-— Jefferson. Tell me what you thought: https://projectionist.example/chat
+— Jefferson. Tell me what you thought: https://projectionist-sample/chat
 
 You are getting this weekly letter because you opted in to newsletters.
-Open Projectionist: https://projectionist.example/
-Email settings: https://projectionist.example/settings/notifications
-Unsubscribe: https://projectionist.example/api/mail/unsubscribe/sample-token
+Open Projectionist: https://projectionist-sample/
+Email settings: https://projectionist-sample/settings/notifications
+Unsubscribe: https://projectionist-sample/api/mail/unsubscribe/sample-token

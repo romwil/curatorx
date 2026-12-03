@@ -7,12 +7,12 @@ YOU HAVE TO SEE THIS
 Sample Film One (1999)
 Film · 1h 40m
 A short synopsis for Sample Film One.
-Play in Projectionist: https://projectionist.example/watch/1999
+Play in Projectionist: https://projectionist-sample/watch/1999
 
 Lights low, sound up.
-— Jefferson. Tell me what you thought: https://projectionist.example/chat
+— Jefferson. Tell me what you thought: https://projectionist-sample/chat
 
 You are getting this because of your notification settings.
-Open Projectionist: https://projectionist.example/
-Email settings: https://projectionist.example/settings/notifications
-Unsubscribe: https://projectionist.example/api/mail/unsubscribe/sample-token
+Open Projectionist: https://projectionist-sample/
+Email settings: https://projectionist-sample/settings/notifications
+Unsubscribe: https://projectionist-sample/api/mail/unsubscribe/sample-token
