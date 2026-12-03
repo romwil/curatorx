@@ -936,6 +936,30 @@ def preserve_network_settings(
             merged["network"] = asdict(network)
 
 
+def merge_live_settings_payload(
+    payload: Any,
+    existing: Settings,
+    merged: Dict[str, Any],
+) -> None:
+    """Decide the filler folders a settings PUT saves.
+
+    A client that sends ``live`` wins (the web app always does). An older
+    client sends only ``tunarr.filler_binds``; that is accepted as the new
+    value so a stale tab still saves what the owner typed. A PUT that names
+    neither keeps the saved folders.
+    """
+    fields_set = getattr(payload, "model_fields_set", set())
+    if "live" in fields_set:
+        return
+    tunarr_payload = getattr(payload, "tunarr", None)
+    tunarr_fields = getattr(tunarr_payload, "model_fields_set", set()) or set()
+    if "tunarr" in fields_set and "filler_binds" in tunarr_fields:
+        merged["live"] = {"filler_binds": list(tunarr_payload.filler_binds or [])}
+        return
+    live = getattr(existing, "live", None)
+    merged["live"] = {"filler_binds": list(getattr(live, "filler_binds", None) or [])}
+
+
 def preserve_engine_settings(
     payload: Any,
     existing: Settings,

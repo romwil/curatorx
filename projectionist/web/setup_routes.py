@@ -14,6 +14,7 @@ def register_setup_routes(app):
     import projectionist.web.app as app_mod
     from projectionist import security_audit as sa
     from projectionist.web.setup import (
+        merge_live_settings_payload,
         merge_youth_settings_payload,
         preserve_engine_settings,
         preserve_mcp_remote,
@@ -258,6 +259,7 @@ def register_setup_routes(app):
         merged = merge_secret_fields(payload.model_dump(), existing)
         merge_theater_settings_payload(payload, existing, merged)
         merge_youth_settings_payload(payload, existing, merged)
+        merge_live_settings_payload(payload, existing, merged)
         preserve_omitted_ask_delete_confirmation(payload, existing, merged)
         preserve_engine_settings(payload, existing, merged)
         preserve_network_settings(payload, existing, merged)

@@ -893,7 +893,13 @@ class SeerrSettingsPayload(BaseModel):
     require_linked_user_for_requests: bool = False
 
 
+class LiveSettingsPayload(BaseModel):
+    filler_binds: List[str] = Field(default_factory=list)
+
+
 class TunarrSettingsPayload(BaseModel):
+    # Deprecated: filler folders moved to ``live.filler_binds``. Still accepted
+    # from older clients (see merge_live_settings_payload).
     filler_binds: List[str] = Field(default_factory=list)
     continuity_filler_list_id: str = ""
     pad_flex_max_minutes: int = 15
@@ -1002,6 +1008,7 @@ class SettingsPayload(BaseModel):
     auth: AuthSettingsPayload = Field(default_factory=AuthSettingsPayload)
     seerr: SeerrSettingsPayload = Field(default_factory=SeerrSettingsPayload)
     tunarr: TunarrSettingsPayload = Field(default_factory=TunarrSettingsPayload)
+    live: LiveSettingsPayload = Field(default_factory=LiveSettingsPayload)
     mail: MailSettingsPayload = Field(default_factory=MailSettingsPayload)
     apprise: AppriseSettingsPayload = Field(default_factory=AppriseSettingsPayload)
     youth: YouthSettingsPayload = Field(default_factory=YouthSettingsPayload)

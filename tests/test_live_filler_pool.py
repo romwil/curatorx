@@ -33,7 +33,8 @@ def _settings(data_dir: Path, filler_root: Path | None) -> SimpleNamespace:
     return SimpleNamespace(
         data_dir=str(data_dir),
         features=SimpleNamespace(live_channels_enabled=True),
-        tunarr=SimpleNamespace(url="", station_meta={}, filler_binds=binds),
+        tunarr=SimpleNamespace(url="", station_meta={}),
+        live=SimpleNamespace(filler_binds=binds),
     )
 
 

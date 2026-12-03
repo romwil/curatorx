@@ -81,7 +81,8 @@ TV_MEDIA="${PROJECTIONIST_TV_MEDIA:-/mnt/user/data/media/tv}"
 MOVIE_MEDIA="${PROJECTIONIST_MOVIE_MEDIA:-/mnt/user/data/media/movies}"
 PREROLL_MEDIA="${PROJECTIONIST_PREROLL_MEDIA:-/mnt/user/data/media/preroll}"
 # Live filler folders (read-only): comma-separated host:container[:ro] binds. The
-# container path is what Settings -> filler paths names (/data/filler/<folder>).
+# container path is what Admin -> Live -> Filler folders names (/data/filler/<folder>).
+# Mount only: the app never reads this variable.
 # Empty = no mount, and Live falls back to the Between programs slate.
 FILLER_BINDS="${PROJECTIONIST_FILLER_BINDS:-}"
 _REQUESTED_DOCKER_SOCK="${DOCKER_SOCK:-}"

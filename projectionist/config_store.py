@@ -548,7 +548,8 @@ class TunarrSettings:
       ``docker_orchestration`` (``1``/``true``/``yes``/``on``)
     - ``PROJECTIONIST_TUNARR_IMAGE`` — when set, wins over ``image_tag``
     - ``PROJECTIONIST_TUNARR_MEDIA_BINDS`` — when set, wins over ``media_binds``
-    - ``PROJECTIONIST_TUNARR_FILLER_BINDS`` — when set, wins over ``filler_binds``
+    - ``PROJECTIONIST_TUNARR_FILLER_BINDS`` — deprecated; filler folders now live in
+      ``live.filler_binds`` (``LiveSettings``). Still honoured when set.
     """
 
     # Base URL of a running Tunarr instance (e.g. http://192.168.1.50:8000).
@@ -578,10 +579,9 @@ class TunarrSettings:
     # empty MPEG-TS — Plex shows "This live TV session has ended."
     # Env (wins when set): PROJECTIONIST_TUNARR_MEDIA_BINDS (comma-separated).
     media_binds: List[str] = field(default_factory=list)
-    # Host folders of short programming (bumpers / trailers / interstitials).
-    # Mounted into Tunarr and unioned into one continuity filler list.
-    # Env (wins when set): PROJECTIONIST_TUNARR_FILLER_BINDS (comma-separated).
-    # Bare host paths auto-map to ``/data/filler/<basename>:ro``.
+    # DEPRECATED legacy copy of ``live.filler_binds``. Read once to migrate old
+    # settings files (see ``_migrate_filler_binds``) and mirrored on save so a
+    # rollback to an older image keeps the folders. New code reads ``live``.
     filler_binds: List[str] = field(default_factory=list)
     # Container path of the Weather Channel music folder (owner Live admin).
     # Empty = no muzak. Must stay under a container-visible media root.
@@ -622,6 +622,21 @@ class TunarrSettings:
     last_plex_expected: int = 0
     last_plex_sync_ok: bool = False
     last_plex_sync_message: str = ""
+
+
+@dataclass
+class LiveSettings:
+    """Live channel settings that are Projectionist's own (not the old broadcast sibling's).
+
+    ``filler_binds``: host folders of short programming (bumpers / trailers /
+    interstitials) that Live plays between programs. Entries are
+    ``host:container[:ro]``; a bare host path maps to ``/data/filler/<basename>:ro``.
+    Admin → Live → Filler folders edits this list. The container path must be
+    mounted into the app by the host (``PROJECTIONIST_FILLER_BINDS`` in
+    ``scripts/unraid-rollout.sh``, a Docker ``-v`` only; the app never reads it).
+    """
+
+    filler_binds: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -802,6 +817,7 @@ NESTED_SETTINGS_TYPES.update(
         "auth": AuthSettings,
         "seerr": SeerrSettings,
         "tunarr": TunarrSettings,
+        "live": LiveSettings,
         "mail": MailSettings,
         "apprise": AppriseSettings,
         "youth": YouthSettings,
@@ -884,6 +900,7 @@ class Settings:
     auth: AuthSettings = field(default_factory=AuthSettings)
     seerr: SeerrSettings = field(default_factory=SeerrSettings)
     tunarr: TunarrSettings = field(default_factory=TunarrSettings)
+    live: LiveSettings = field(default_factory=LiveSettings)
     mail: MailSettings = field(default_factory=MailSettings)
     apprise: AppriseSettings = field(default_factory=AppriseSettings)
     youth: YouthSettings = field(default_factory=YouthSettings)
@@ -901,6 +918,7 @@ class Settings:
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> "Settings":
+        data = _migrate_filler_binds(data)
         known = {field.name for field in cls.__dataclass_fields__.values()}  # type: ignore[attr-defined]
         filtered: Dict[str, Any] = {}
         for key in known:
@@ -960,10 +978,44 @@ class Settings:
 
         before = _saved_settings_or_none(path)
         data = asdict(self)
+        _mirror_filler_binds_for_rollback(data)
         kept = _keep_file_secrets_over_env(data, before)
         payload = encrypt_settings_mapping(data, data_dir=path.parent)
         _atomic_write_json(path, payload)
         _log_settings_write(before, data, kept=kept)
+
+
+def _migrate_filler_binds(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Carry the old ``tunarr.filler_binds`` into ``live.filler_binds``.
+
+    Runs only when the new key has never been written (absent), so an owner who
+    clears the list in Admin does not get the old folders back. Nothing is
+    removed from the old key.
+    """
+    live = data.get("live")
+    if isinstance(live, Mapping) and "filler_binds" in live:
+        return data
+    tunarr = data.get("tunarr")
+    legacy = tunarr.get("filler_binds") if isinstance(tunarr, Mapping) else None
+    if not isinstance(legacy, (list, tuple)) or not legacy:
+        return data
+    migrated = dict(data)
+    migrated["live"] = {**(dict(live) if isinstance(live, Mapping) else {}), "filler_binds": list(legacy)}
+    logger.info("Settings: moved %d filler folder(s) from tunarr.filler_binds to live.filler_binds", len(legacy))
+    return migrated
+
+
+def _mirror_filler_binds_for_rollback(data: Dict[str, Any]) -> None:
+    """Keep the deprecated ``tunarr.filler_binds`` equal to ``live.filler_binds`` on disk.
+
+    One release of dual-write so rolling back to an image that only knows the
+    old key does not lose the owner's folders. Remove the mirror (and the old
+    field) after that.
+    """
+    live = data.get("live") or {}
+    tunarr = data.get("tunarr")
+    if isinstance(tunarr, dict):
+        tunarr["filler_binds"] = list(live.get("filler_binds") or [])
 
 
 def _saved_settings_or_none(path: Path) -> Optional[Dict[str, Any]]:
