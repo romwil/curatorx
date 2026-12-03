@@ -83,7 +83,10 @@ class FillerBindsMigrationTests(unittest.TestCase):
 
     def test_an_emptied_new_key_is_not_refilled_from_the_old_one(self) -> None:
         self._write({"tunarr": {"filler_binds": [OLD]}, "live": {"filler_binds": []}})
-        self.assertEqual(load_merged_settings(self.data_dir).live.filler_binds, [])
+        loaded = load_merged_settings(self.data_dir)
+        self.assertEqual(loaded.live.filler_binds, [])
+        self.assertEqual(settings_filler_binds(loaded), [])
+        self.assertEqual(resolve_filler_binds(loaded), [])
 
     def test_clearing_the_list_stays_cleared_across_save_and_load(self) -> None:
         self._write({"tunarr": {"filler_binds": [OLD]}})
@@ -127,7 +130,14 @@ class ResolveFillerBindsOrderTests(unittest.TestCase):
         )
         self.assertEqual(resolve_filler_binds(settings), [NEW])
 
-    def test_falls_back_to_the_legacy_copy_when_live_is_empty(self) -> None:
+    def test_explicit_empty_live_list_does_not_fall_back_to_legacy_tunarr(self) -> None:
+        settings = Settings(
+            live=LiveSettings(filler_binds=[]), tunarr=TunarrSettings(filler_binds=[OLD])
+        )
+        self.assertEqual(settings_filler_binds(settings), [])
+        self.assertEqual(resolve_filler_binds(settings), [])
+
+    def test_falls_back_to_the_legacy_copy_when_live_is_absent(self) -> None:
         settings = SimpleNamespace(tunarr=SimpleNamespace(filler_binds=[OLD]))
         self.assertEqual(resolve_filler_binds(settings), [OLD])
 

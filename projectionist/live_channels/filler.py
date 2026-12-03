@@ -102,9 +102,10 @@ def settings_filler_binds(settings: Any = None) -> List[str]:
     if settings is None:
         return []
     live = getattr(settings, "live", None)
-    saved = getattr(live, "filler_binds", None) if live is not None else None
-    if saved:
-        return parse_filler_binds(saved)
+    if live is not None and hasattr(live, "filler_binds"):
+        saved = getattr(live, "filler_binds", None)
+        if saved is not None:
+            return parse_filler_binds(saved)
     tunarr = getattr(settings, "tunarr", None)
     return parse_filler_binds(getattr(tunarr, "filler_binds", None) if tunarr else None)
 
