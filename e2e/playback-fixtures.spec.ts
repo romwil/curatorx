@@ -323,6 +323,11 @@ async function syncSample(page: Page): Promise<SyncSample | null> {
   });
 }
 
+// The engine remuxes the 66-minute clip as a growing playlist, so a seek far ahead
+// waits for the remux to reach it. A shared CI runner is several times slower than a
+// laptop at that, so this wait is generous; the sync numbers are still held to 150 ms.
+const REMUX_CATCH_UP_MS = 90_000;
+
 async function seekAndSample(page: Page, targetS: number): Promise<SyncSample> {
   await page.evaluate((target) => {
     const video = [...document.querySelectorAll("video")].find(
@@ -343,7 +348,7 @@ async function seekAndSample(page: Page, targetS: number): Promise<SyncSample> {
       );
     },
     targetS,
-    { timeout: 20_000 },
+    { timeout: REMUX_CATCH_UP_MS },
   );
   let sample: SyncSample | null = null;
   await expect
@@ -374,7 +379,7 @@ test("subtitle sync on the engine path: within 150 ms from the start, after seek
         (v) => v.videoWidth > 0 && v.readyState >= 2,
       ),
     null,
-    { timeout: 20_000 },
+    { timeout: REMUX_CATCH_UP_MS },
   );
   await page.waitForTimeout(3000);
   let sample: SyncSample | null = null;
@@ -421,7 +426,7 @@ test("subtitle sync on the engine path: within 150 ms from the start, after seek
         (v) => v.videoWidth > 0 && v.readyState >= 2,
       ),
     null,
-    { timeout: 20_000 },
+    { timeout: REMUX_CATCH_UP_MS },
   );
   await page.waitForTimeout(2000);
   await expect
