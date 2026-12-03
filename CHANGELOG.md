@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **Resuming a long title in Projectionist lands where you left off.** On a title still being prepared, a resume could start minutes early (wherever preparation had reached) and then save that spot as your progress. Play now waits until it can show the right moment.
 - **Live Watch fills the screen again.** After Guide → Watch (Watch, Back to fullscreen, Esc, or a direct link), the picture could stay hidden while the sound played. The player now fills the stage every time.
 - **Continue Watching and resume are yours alone.** Your Continue Watching, where a title resumes and which episode a show starts on now come only from what you watched. Before, every member saw one shared shelf (the server account's Plex shelf, or the household's progress), so one member could see another's viewing. Plex's own shelf is used only when you signed in with your own Plex account.
 - **The weekly letter names its picks.** Each pick shows its title and year next to its reason; before, the letter said it had picked a few and listed only the reasons.
