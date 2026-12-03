@@ -646,6 +646,53 @@ def _filler_keys_from_tunarr(data_dir: Path, channel_id: str) -> List[str]:
     return keys
 
 
+def _local_filler_source(
+    settings: Any,
+    user: Any,
+    channel_id: str,
+    current: Mapping[str, Any],
+    ts: float,
+) -> Optional[Dict[str, Any]]:
+    """Next clip from the owner's filler folders, played through the engine."""
+    from projectionist.live_channels.filler_session import start_filler_clip
+
+    try:
+        pad_seed = float(current.get("start") or current.get("started_at") or ts)
+    except (TypeError, ValueError):
+        pad_seed = ts
+    remaining_ms: Optional[int] = None
+    try:
+        remaining_ms = int((float(current.get("ends_at") or current.get("stop")) - ts) * 1000)
+    except (TypeError, ValueError):
+        remaining_ms = None
+    try:
+        started = start_filler_clip(
+            settings,
+            user,
+            channel_id,
+            pad_seed=pad_seed,
+            remaining_ms=remaining_ms,
+            now=ts,
+            data_dir=resolve_data_dir(settings),
+        )
+    except Exception as error:  # noqa: BLE001 - a broken pool falls through to the slate
+        logger.warning("live filler pool failed for %s: %s", channel_id, error)
+        return None
+    if not started:
+        return None
+    return {**started, "offset_ms": 0, "filler": True}
+
+
+def _stop_local_filler(user_id: str, channel_id: str) -> None:
+    """A programme is starting: the pad's clip session is done."""
+    from projectionist.live_channels.filler_session import stop_filler_sessions
+
+    try:
+        stop_filler_sessions(user_id, channel_id)
+    except Exception:  # noqa: BLE001
+        logger.debug("live filler session stop failed", exc_info=True)
+
+
 def play_source_for_channel(
     db: Any,
     settings: Any,
@@ -701,7 +748,12 @@ def play_source_for_channel(
     }
     if notice:
         base["pool_notice"] = notice
+    user_id = str(getattr(user, "id", "") or "")
     if current.get("is_flex"):
+        local = _local_filler_source(settings, user, str(channel_id), current, ts)
+        if local is not None:
+            base.update(local)
+            return base
         keys = filler_rating_keys(channel)
         for key in _filler_keys_from_tunarr(resolve_data_dir(settings), str(channel_id)):
             if key not in keys:
@@ -755,6 +807,7 @@ def play_source_for_channel(
         else:
             base["slate_copy"] = BETWEEN_PROGRAMS_TITLE
         return base
+    _stop_local_filler(user_id, str(channel_id))
     rating_key = str(current.get("plex_rating_key") or "").strip()
     if not rating_key:
         base.update(

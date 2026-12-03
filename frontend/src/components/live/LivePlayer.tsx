@@ -4,6 +4,7 @@ import {
   downloadLiveChannelSubtitles,
   fetchNextPreroll,
   getLiveChannelSubtitles,
+  stopEnginePlayback,
   tuneLiveChannel,
 } from "../../api/client";
 import {
@@ -135,6 +136,8 @@ export default function LivePlayer({
   const finishThenLiveRef = useRef(false);
   const remountLiveRef = useRef<any>(null);
   const tuneOffsetSecRef = useRef<number | null>(null);
+  // A pad clip plays from an engine session. Stop it when the player moves on.
+  const fillerSessionRef = useRef<string>("");
   const lastFilePositionRef = useRef<number | null>(null);
   const flexPadWasOnRef = useRef(false);
 
@@ -720,6 +723,13 @@ export default function LivePlayer({
       let plan = flexPlaybackPlan(null);
       try {
         const tuned = await tuneLiveChannel(channelId);
+        if (tuned?.engine_session && tuned?.session_id) {
+          if (destroyed) {
+            stopEnginePlayback(String(tuned.session_id)).catch(() => {});
+            return;
+          }
+          fillerSessionRef.current = String(tuned.session_id);
+        }
         if (destroyed) return;
         const rawOffset = Number(tuned?.offset_ms);
         tuneOffsetSecRef.current =
@@ -763,6 +773,10 @@ export default function LivePlayer({
 
     return () => {
       destroyed = true;
+      if (fillerSessionRef.current) {
+        stopEnginePlayback(fillerSessionRef.current).catch(() => {});
+        fillerSessionRef.current = "";
+      }
       if (holdTimer) window.clearTimeout(holdTimer);
       if (recoverTimerRef.current) {
         clearTimeout(recoverTimerRef.current);
