@@ -116,7 +116,7 @@ def invite_email(
         button_label="Accept the invite" if is_absolute else "",
         button_url=join_url if is_absolute else "",
         second_line="" if is_absolute else f"Accept the invite: {join_url}",
-        security=True,
+        allow_unsubscribe=False,
         why=f"{who} sent you this invite. If you did not expect it, you can ignore this email.",
     )
 

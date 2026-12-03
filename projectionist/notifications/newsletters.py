@@ -12,7 +12,12 @@ from projectionist.config_store import Settings
 from projectionist.digest.service import build_weekly_digest
 from projectionist.library.db import Database
 from projectionist.library.feeds import feed_recently_added
-from projectionist.mail.kit.build import member_letter_email, monthly_curation_email
+from projectionist.mail.kit.build import (
+    member_letter_email,
+    monthly_curation_email,
+    visible_continue_rows,
+    youth_item_visible,
+)
 from projectionist.notifications.recommendation_reasons import (
     library_row_for_ref,
     specific_bridge,
@@ -22,7 +27,7 @@ from projectionist.notifications.recommendation_reasons import (
 from projectionist.notifications.good_news import persona_from_db
 from projectionist.notifications.service import deliver_notification
 from projectionist.persona.display import GENERIC_CURATOR_NAME, curator_display_name, voice_label
-from projectionist.youth.rating_gate import youth_visible_rows
+from projectionist.youth.rating_gate import youth_gate_active, youth_visible_rows
 
 logger = logging.getLogger(__name__)
 
@@ -318,6 +323,19 @@ def build_member_newsletter(
     subject = f"This week for you, {preferred}"
     message = f"Hi {preferred},\n\n{voice}\n\n{reason_block}"
     body = f"{message}\n\n{NEWSLETTER_FOOTER}\n"
+    if youth_gate_active(user):
+        visible_new_titles: List[Dict[str, Any]] = []
+        for item in titles:
+            if not isinstance(item, dict):
+                continue
+            row = library_row_for_ref(db, item)
+            if row is None or not youth_visible_rows([row], user=user, settings=settings):
+                continue
+            visible_new_titles.append(item)
+        new_count = len(visible_new_titles)
+    else:
+        visible_new_titles = [t for t in titles if isinstance(t, dict)]
+        new_count = int(new_block.get("count") or len(visible_new_titles))
     return {
         "quiet": not linked,
         "subject": subject,
@@ -329,21 +347,26 @@ def build_member_newsletter(
         "picks": picks,
         # The kit letter is built from these (lazily, only when the member is emailed).
         "linked": linked,
-        "new_titles": [t for t in titles if isinstance(t, dict)],
-        "new_count": int(new_block.get("count") or len(titles)),
+        "new_titles": visible_new_titles,
+        "new_count": new_count,
     }
 
 
-def member_letter_has_content(db: Database, user: Mapping[str, Any], content: Mapping[str, Any]) -> bool:
+def member_letter_has_content(
+    db: Database,
+    user: Mapping[str, Any],
+    content: Mapping[str, Any],
+    *,
+    settings: Optional[Settings] = None,
+) -> bool:
     """A quiet week still sends when there is something to pick up or something new."""
-    if content.get("linked") or content.get("new_titles"):
-        return True
-    from projectionist.library import member_progress
-
-    try:
-        return bool(member_progress.in_progress(db, str(user.get("id") or ""), limit=1))
-    except Exception:  # noqa: BLE001
-        return False
+    for item in content.get("linked") or ():
+        if isinstance(item, Mapping) and youth_item_visible(db, settings, user, item):
+            return True
+    for item in content.get("new_titles") or ():
+        if isinstance(item, Mapping) and youth_item_visible(db, settings, user, item):
+            return True
+    return bool(visible_continue_rows(db, settings, user, limit=1))
 
 
 def deliver_weekly_newsletters(
@@ -393,7 +416,7 @@ def deliver_weekly_newsletters(
             skipped_opt_out += 1
             continue
         content = build_member_newsletter(db, settings, user=user, now=now)
-        if not member_letter_has_content(db, user, content):
+        if not member_letter_has_content(db, user, content, settings=settings):
             # Nothing to say at all (no picks, nothing to pick up, nothing new): send nothing.
             skipped_empty += 1
             continue

@@ -310,7 +310,7 @@ class NotificationPlatformTests(unittest.TestCase):
             resp = self.client.post("/api/me/email/letter-test")
         self.assertEqual(resp.status_code, 200, resp.text)
         self.assertEqual(sent.call_args.kwargs["to_email"], "member55@example.com")
-        self.assertIn("this week's picks from", sent.call_args.kwargs["rendered"].subject)
+        self.assertIn("this week from", sent.call_args.kwargs["rendered"].subject)
         del member
 
     def test_inbox_kinds_and_unread_badge(self) -> None:

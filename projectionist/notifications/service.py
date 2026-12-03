@@ -94,6 +94,7 @@ def deliver_notification(
     outbound_body: Optional[str] = None,
     rendered: Optional[RenderedEmail] = None,
     render: Optional[Callable[[], Optional[RenderedEmail]]] = None,
+    security: bool = False,
     force_email: bool = False,
     force_apprise: bool = False,
     force_inbox: bool = False,
@@ -154,26 +155,42 @@ def deliver_notification(
                 built["email"] = None
         return built["email"]
 
+    is_security = bool(security or (rendered is not None and rendered.security))
+
     should_email = force_email or user_wants_channel(user, kind=kind, channel="email")
     if should_email and mail_configured(settings):
         to_email = resolve_notification_email(user)
         if to_email:
             email = kit_email()
             if email is None:
-                try:
-                    one_click_url = unsubscribe_url(app_base_url(settings), db, user_id, kind)
-                except Exception:  # noqa: BLE001
-                    logger.warning("One-click unsubscribe link unavailable; using the settings link", exc_info=True)
-                    one_click_url = None
-                footer = kit_footer(settings, why="Sent by your household's Projectionist.", unsubscribe_url=one_click_url)
-                email = plain_message(
-                    subject=email_subject or title,
-                    text=message,
-                    links=footer.links,
-                    why=footer.why,
-                    unsubscribe_url=footer.unsubscribe_url,
-                    one_click=footer.one_click,
-                )
+                if is_security:
+                    footer = kit_footer(
+                        settings,
+                        why="Security notices can't be turned off.",
+                        security=True,
+                    )
+                    email = plain_message(
+                        subject=email_subject or title,
+                        text=message,
+                        links=footer.links,
+                        why=footer.why,
+                        security=True,
+                    )
+                else:
+                    try:
+                        one_click_url = unsubscribe_url(app_base_url(settings), db, user_id, kind)
+                    except Exception:  # noqa: BLE001
+                        logger.warning("One-click unsubscribe link unavailable; using the settings link", exc_info=True)
+                        one_click_url = None
+                    footer = kit_footer(settings, why="Sent by your household's Projectionist.", unsubscribe_url=one_click_url)
+                    email = plain_message(
+                        subject=email_subject or title,
+                        text=message,
+                        links=footer.links,
+                        why=footer.why,
+                        unsubscribe_url=footer.unsubscribe_url,
+                        one_click=footer.one_click,
+                    )
             try:
                 send_mail(settings, to_email=to_email, rendered=email)
                 result["emailed"] = True
@@ -182,9 +199,11 @@ def deliver_notification(
                 result["email_error"] = str(exc)
 
     should_apprise = force_apprise or user_wants_channel(user, kind=kind, channel="apprise")
+    rendered_for_push: Optional[RenderedEmail] = None
     if should_apprise:
         rendered_for_push = kit_email()
-        if rendered_for_push is not None and rendered_for_push.security and not bool(
+        push_is_security = bool(is_security or (rendered_for_push is not None and rendered_for_push.security))
+        if push_is_security and not bool(
             getattr(settings.apprise, "security_notices", False)
         ):
             # Security notices go by email only unless the owner turned Apprise on for them.

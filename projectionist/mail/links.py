@@ -88,6 +88,7 @@ def kit_footer(
     why: str,
     unsubscribe_url: Optional[str] = None,
     security: bool = False,
+    allow_unsubscribe: bool = True,
     settings_path: str = NOTIFICATION_SETTINGS_PATH,
     open_label: str = "Open Projectionist",
     open_path: str = "/",
@@ -95,22 +96,24 @@ def kit_footer(
 ) -> "Any":
     """The kit footer: why you got it, then Open Projectionist · Email settings · Unsubscribe.
 
-    Security emails can't be turned off, so they carry no settings or unsubscribe link.
+    Security emails and one-time invites (``allow_unsubscribe=False``) carry no
+    settings or unsubscribe link; only ``security=True`` adds the security notice.
     """
     from projectionist.mail.kit.model import Footer
 
     base = app_base_url(settings)
+    no_opt_out = bool(security or not allow_unsubscribe)
     links = []
     if base:
         links.append((open_label, front_door(settings, open_path)))
-        if not security and settings_label:
+        if not no_opt_out and settings_label:
             links.append((settings_label, front_door(settings, settings_path)))
-    one_click = bool(unsubscribe_url and base and str(unsubscribe_url).startswith(base))
+    one_click = bool(not no_opt_out and unsubscribe_url and base and str(unsubscribe_url).startswith(base))
     unsubscribe = ""
-    if not security:
+    if not no_opt_out:
         unsubscribe = str(unsubscribe_url) if one_click else (front_door(settings, settings_path) if base else "")
     why_text = why.strip()
-    if not base and not security:
+    if not base and not no_opt_out:
         why_text = (why_text + " " if why_text else "") + "Turn these off in Settings → Notifications."
     return Footer(why=why_text, links=tuple(links), unsubscribe_url=unsubscribe, one_click=one_click, security=security)
 

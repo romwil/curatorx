@@ -25,6 +25,12 @@ from projectionist.mail.kit.model import (
     Title,
 )
 from projectionist.mail.links import front_door, kit_footer, notification_footer
+from projectionist.youth.rating_gate import (
+    content_rating_allowed,
+    youth_ceiling_for,
+    youth_gate_active,
+    youth_visible_rows,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -197,14 +203,19 @@ def notice_email(
     second_label: str = "",
     second_url: str = "",
     security: bool = False,
+    allow_unsubscribe: bool = True,
     why: str = "",
     body_lines: Sequence[str] = (),
 ) -> RenderedEmail:
     """Sign-in notice, access request, invite or the mail test."""
     if security:
         footer = kit_footer(settings, why=why or "Security notices can't be turned off.", security=True)
-    elif user is None or not str(user.get("id") or ""):
-        footer = kit_footer(settings, why=why or "Sent by your household's Projectionist.")
+    elif not allow_unsubscribe or user is None or not str(user.get("id") or ""):
+        footer = kit_footer(
+            settings,
+            why=why or "Sent by your household's Projectionist.",
+            allow_unsubscribe=allow_unsubscribe,
+        )
     else:
         footer = notification_footer(
             db, settings, user_id=str(user.get("id")), kind=kind,
@@ -312,18 +323,69 @@ def _week_label(now: Optional[float]) -> str:
     return "Week of " + datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%B %-d")
 
 
-def _continue_titles(db: Any, settings: Any, user: Mapping[str, Any], posters: PosterSet) -> List[Title]:
-    """Where this member left off. Only their own progress."""
+def youth_item_visible(
+    db: Any,
+    settings: Any,
+    user: Mapping[str, Any],
+    item: Mapping[str, Any],
+) -> bool:
+    """Fail-closed youth check for one letter item (checks DB row when available, else item)."""
+    if not youth_gate_active(user):
+        return True
+    row = _library_row(db, item)
+    candidate: Mapping[str, Any] = row if row is not None else item
+    return bool(youth_visible_rows([candidate], user=user, settings=settings))
+
+
+def visible_continue_rows(
+    db: Any,
+    settings: Any,
+    user: Mapping[str, Any],
+    *,
+    limit: int = MEMBER_LETTER_CONTINUE_CAP,
+) -> List[Tuple[Dict[str, Any], Dict[str, Any]]]:
+    """This member's unfinished titles that pass their youth rating gate."""
     from projectionist.library import member_progress
 
-    out: List[Title] = []
+    gated = youth_gate_active(user)
+    fetch_limit = max(limit * 4, 20) if gated else limit
     try:
-        rows = member_progress.in_progress(db, str(user.get("id") or ""), limit=MEMBER_LETTER_CONTINUE_CAP)
+        rows = member_progress.in_progress(db, str(user.get("id") or ""), limit=fetch_limit)
     except Exception:  # noqa: BLE001
-        return out
+        return []
+    out: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
     for row in rows:
         rating_key = str(row.get("rating_key") or "")
-        item = _library_item(db, rating_key) or {"rating_key": rating_key, "title": rating_key}
+        lookup_key = (
+            str(row.get("show_rating_key") or "")
+            if row.get("media_type") == "episode" and row.get("show_rating_key")
+            else rating_key
+        )
+        item = _library_item(db, lookup_key)
+        if gated:
+            if item is None or not youth_visible_rows([item], user=user, settings=settings):
+                continue
+        elif item is None:
+            item = {"rating_key": rating_key, "title": rating_key}
+        out.append((row, item))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _continue_titles(
+    db: Any,
+    settings: Any,
+    user: Mapping[str, Any],
+    posters: PosterSet,
+    rows: Optional[Sequence[Tuple[Dict[str, Any], Dict[str, Any]]]] = None,
+) -> List[Title]:
+    """Where this member left off. Only their own progress (and within any youth gate)."""
+    from dataclasses import replace
+
+    visible = list(rows) if rows is not None else visible_continue_rows(db, settings, user, limit=MEMBER_LETTER_CONTINUE_CAP)
+    out: List[Title] = []
+    for row, item in visible:
         title = title_for(db, settings, item)
         try:
             offset = int(row.get("offset_ms") or 0)
@@ -332,8 +394,6 @@ def _continue_titles(db: Any, settings: Any, user: Mapping[str, Any], posters: P
             offset = duration = 0
         left = max(0, duration - offset) // 60000
         detail = f"{left} min left" if left else ""
-        from dataclasses import replace
-
         title = replace(title, detail=detail, facts="")
         out.append(posters.attach(title, 44, 66))
     return out
@@ -349,21 +409,26 @@ def _library_item(db: Any, rating_key: str) -> Optional[Dict[str, Any]]:
     return dict(row) if row is not None else None
 
 
-def _live_lines(settings: Any) -> List[LiveLine]:
+def _live_lines(settings: Any, *, user: Optional[Mapping[str, Any]] = None) -> List[LiveLine]:
+    ceiling = youth_ceiling_for(user, settings)
     try:
         from projectionist.live_channels.guide import build_on_now_snapshot
 
-        snap = build_on_now_snapshot(settings)
+        snap = build_on_now_snapshot(settings, youth_max_rating=ceiling)
     except Exception:  # noqa: BLE001
         return []
     lines: List[LiveLine] = []
-    for channel in list(snap.get("channels") or [])[:3]:
+    for channel in list(snap.get("channels") or []):
         now = channel.get("now") or {}
         name = str(channel.get("name") or "").strip()
         title = str(now.get("title") or "").strip()
         if not name or not title or now.get("is_flex"):
             continue
+        if ceiling and not content_rating_allowed(now.get("content_rating"), max_rating=ceiling):
+            continue
         lines.append(LiveLine(channel=name, when="On now", note=title))
+        if len(lines) >= 3:
+            break
     return lines
 
 
@@ -379,16 +444,22 @@ def member_letter_email(
     fetch_posters: bool = True,
 ) -> Optional[RenderedEmail]:
     """The member's weekly letter, or ``None`` when there is nothing to put in it."""
+    visible_linked = [item for item in linked if isinstance(item, Mapping) and youth_item_visible(db, settings, user, item)]
+    visible_new = [entry for entry in new_titles if isinstance(entry, Mapping) and youth_item_visible(db, settings, user, entry)]
+    continue_rows = visible_continue_rows(db, settings, user, limit=MEMBER_LETTER_CONTINUE_CAP)
+    if not (visible_linked or continue_rows or visible_new):
+        return None
+
     member = _user_first_name(user)
     posters = _posters(settings, fetch_posters)
-    picks = [title_for(db, settings, item, reason=str(item.get("why") or "")) for item in linked]
+    picks = [title_for(db, settings, item, reason=str(item.get("why") or "")) for item in visible_linked]
     tonight = posters.attach(picks[0], 180, 270) if picks else None
     more = [posters.attach(p, 96, 144) for p in picks[1 : 1 + MEMBER_LETTER_MORE_CAP]]
-    continue_items = _continue_titles(db, settings, user, posters)
+    continue_items = _continue_titles(db, settings, user, posters, rows=continue_rows)
     new_items: List[Title] = []
-    for entry in list(new_titles)[:MEMBER_LETTER_NEW_CAP]:
+    for entry in visible_new[:MEMBER_LETTER_NEW_CAP]:
         new_items.append(posters.attach(title_for(db, settings, entry), 96, 144))
-    live = _live_lines(settings)
+    live = _live_lines(settings, user=user)
 
     names = [p.title for p in picks]
     quiet = not picks
@@ -417,14 +488,17 @@ def member_letter_email(
         why="You are getting this weekly letter because you opted in to newsletters.",
     )
     if picks:
+        subject = f"{member}, this week's picks from {curator.name}"
         preheader = names[0] + (f" and {len(picks) - 1} more picked for you" if len(picks) > 1 else " picked for you")
     else:
+        subject = f"{member}, this week from {curator.name}"
         preheader = "A quiet week: here is where you left off and what is new."
+    effective_new_count = len(visible_new) if youth_gate_active(user) else new_count
     new_summary = ""
-    if new_count > 0:
-        new_summary = f"{new_count} new in the collection this week."
+    if effective_new_count > 0:
+        new_summary = f"{effective_new_count} new in the collection this week."
     data = layouts.LetterData(
-        subject=f"{member}, this week's picks from {curator.name}",
+        subject=subject,
         preheader=preheader,
         greeting=f"Hi {member}",
         curator=curator,

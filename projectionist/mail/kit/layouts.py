@@ -88,6 +88,7 @@ class LetterData:
     images: List[InlineImage] = field(default_factory=list)
     logo_cid: str = ""
     push_link: str = ""
+    push_headline: str = ""
 
 
 def letter_is_empty(data: LetterData) -> bool:
@@ -262,7 +263,7 @@ def letter(data: LetterData) -> Optional[RenderedEmail]:
             push_lines.append(first.reason)
     elif data.curator.opener:
         push_lines.append(data.curator.opener)
-    headline = f"{first.title} for tonight" if first else "this week's letter"
+    headline = data.push_headline.strip() or (f"{first.title} for tonight" if first else "this week's letter")
     return _finish(
         subject=data.subject,
         preheader=data.preheader,
@@ -277,8 +278,16 @@ def letter(data: LetterData) -> Optional[RenderedEmail]:
     )
 
 
-# Year in review uses the Letter layout until it has its own board.
-year_in_review = letter
+def year_in_review(data: LetterData) -> Optional[RenderedEmail]:
+    """Year in review uses the Letter layout with its own reel push title."""
+    if not data.push_headline:
+        from dataclasses import replace
+
+        headline = data.subject.strip() or (
+            f"Your {data.week_label} Year in Review" if data.week_label else "Your Year in Review"
+        )
+        data = replace(data, push_headline=headline)
+    return letter(data)
 
 
 # ---- 2. House letter ----------------------------------------------------------

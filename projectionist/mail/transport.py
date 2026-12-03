@@ -9,6 +9,8 @@ import re
 import smtplib
 import ssl
 import threading
+import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from email.message import EmailMessage
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
@@ -16,6 +18,11 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 import httpx
 
 from projectionist.config_store import MailSettings, Settings
+from projectionist.connectors.outbound_guard import (
+    OutboundBlocked,
+    check_public_destination,
+    public_only_outbound,
+)
 
 if TYPE_CHECKING:
     from projectionist.mail.kit.model import InlineImage, RenderedEmail
@@ -71,29 +78,62 @@ def _apply_subject_prefix(mail: MailSettings, subject: str) -> str:
 
 LOGO_CID = "logo@projectionist"
 LOGO_MAX_BYTES = 60 * 1024
-_logo_cache: Dict[str, Optional[Tuple[bytes, str]]] = {}
+LOGO_CACHE_TTL_SECONDS = 3600.0
+LOGO_CACHE_MAX = 32
+_logo_cache: "OrderedDict[str, Tuple[float, Tuple[bytes, str]]]" = OrderedDict()
 _logo_lock = threading.Lock()
 
 
+def clear_logo_cache() -> None:
+    with _logo_lock:
+        _logo_cache.clear()
+
+
+def _guard_logo_request(request: httpx.Request) -> None:
+    url_str = str(request.url)
+    if not url_str.startswith(("http://", "https://")):
+        raise OutboundBlocked("Logo URL must use http or https")
+    check_public_destination(url_str)
+
+
 def _fetch_logo(url: str) -> Optional[Tuple[bytes, str]]:
-    """The owner's ``mail.logo_url``, fetched once and attached inline (never linked)."""
+    """The owner's ``mail.logo_url``, fetched over public destinations and attached inline."""
     cleaned = str(url or "").strip()
     if not cleaned.startswith(("http://", "https://")):
         return None
+    now = time.monotonic()
     with _logo_lock:
-        if cleaned in _logo_cache:
-            return _logo_cache[cleaned]
+        cached = _logo_cache.get(cleaned)
+        if cached is not None:
+            expires_at, value = cached
+            if now < expires_at:
+                _logo_cache.move_to_end(cleaned)
+                return value
+            _logo_cache.pop(cleaned, None)
     found: Optional[Tuple[bytes, str]] = None
     try:
-        with httpx.Client(timeout=10.0, follow_redirects=True) as client:
-            response = client.get(cleaned)
+        check_public_destination(cleaned)
+        with public_only_outbound():
+            with httpx.Client(
+                timeout=10.0,
+                follow_redirects=True,
+                max_redirects=5,
+                event_hooks={"request": [_guard_logo_request]},
+            ) as client:
+                response = client.get(cleaned)
         media = str(response.headers.get("content-type") or "").split(";", 1)[0].strip()
         if response.status_code < 400 and media.startswith("image/") and len(response.content) <= LOGO_MAX_BYTES:
             found = (response.content, media)
+    except OutboundBlocked:
+        logger.warning("Blocked non-public mail logo destination; using the drawn mark")
     except Exception:  # noqa: BLE001
         logger.info("Mail logo could not be fetched; using the drawn mark", exc_info=True)
-    with _logo_lock:
-        _logo_cache[cleaned] = found
+    if found is not None:
+        with _logo_lock:
+            _logo_cache[cleaned] = (time.monotonic() + LOGO_CACHE_TTL_SECONDS, found)
+            _logo_cache.move_to_end(cleaned)
+            while len(_logo_cache) > LOGO_CACHE_MAX:
+                _logo_cache.popitem(last=False)
     return found
 
 

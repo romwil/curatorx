@@ -13,6 +13,7 @@ fails. One LLM call per member per week, cached.
 from __future__ import annotations
 
 import asyncio
+from collections import OrderedDict
 import json
 import logging
 import re
@@ -38,7 +39,9 @@ TEMPLATE_SIGN_OFFS: Dict[str, str] = {
 DEFAULT_SIGN_OFF = "Enjoy the show."
 QUIET_OPENER = "A quiet week: nothing new connected to what you watched, so here's what's waiting."
 
-_cache: Dict[Tuple[str, int], Tuple[str, str]] = {}
+_CACHE_MAX = 256
+_VoiceCacheKey = Tuple[str, int, str, str, bool, Tuple[str, ...], Tuple[str, ...]]
+_cache: "OrderedDict[_VoiceCacheKey, Tuple[str, str]]" = OrderedDict()
 _cache_lock = threading.Lock()
 
 
@@ -233,12 +236,28 @@ def letter_voice(
     quiet: bool = False,
 ) -> Tuple[str, str, str]:
     """``(opener, sign_off, source)`` for one member's letter this week."""
-    key = (str(user_id), int(week))
+    preset = _preset_id(voice)
+    norm_titles = tuple(str(t).strip() for t in allowed_titles if str(t).strip())
+    norm_facts = tuple(str(f).strip() for f in week_facts if str(f).strip())
+    allowed = list(norm_titles) + list(norm_facts)
+    key: _VoiceCacheKey = (
+        str(user_id),
+        int(week),
+        str(name),
+        preset,
+        bool(quiet),
+        norm_titles,
+        norm_facts,
+    )
     with _cache_lock:
         cached = _cache.get(key)
-    if cached:
-        return cached[0], cached[1], "cache"
-    preset = _preset_id(voice)
+        if cached is not None:
+            _cache.move_to_end(key)
+    if cached is not None:
+        if lines_are_grounded(cached[0], cached[1], allowed_titles=allowed, known_titles=_known_titles(db)):
+            return cached[0], cached[1], "cache"
+        with _cache_lock:
+            _cache.pop(key, None)
     opener = template_opener(name, tagline, quiet=quiet)
     sign_off = template_sign_off(preset)
     source = "template"
@@ -257,21 +276,24 @@ def letter_voice(
                     name=name,
                     voice=voice or {},
                     member_name=member_name,
-                    allowed_titles=allowed_titles,
-                    week_facts=week_facts,
+                    allowed_titles=norm_titles,
+                    week_facts=norm_facts,
                     quiet=quiet,
                     user_id=user_id,
                 )
             )
             got_opener = " ".join(str(payload.get("opener") or "").split())
             got_sign_off = " ".join(str(payload.get("sign_off") or "").split()).strip("—- ")
-            allowed = list(allowed_titles) + list(week_facts)
             if lines_are_grounded(got_opener, got_sign_off, allowed_titles=allowed, known_titles=_known_titles(db)):
                 opener, sign_off, source = got_opener, got_sign_off, "llm"
         except Exception:  # noqa: BLE001
             logger.info("Weekly letter voice fell back to the template for %s", user_id, exc_info=True)
-    with _cache_lock:
-        _cache[key] = (opener, sign_off)
+    if source == "llm":
+        with _cache_lock:
+            _cache[key] = (opener, sign_off)
+            _cache.move_to_end(key)
+            while len(_cache) > _CACHE_MAX:
+                _cache.popitem(last=False)
     return opener, sign_off, source
 
 

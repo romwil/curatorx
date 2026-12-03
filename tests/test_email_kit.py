@@ -603,5 +603,368 @@ class PreviewHelperTests(unittest.TestCase):
         self.assertEqual(samples.preview_payload(email)["html"], email.html)
 
 
+class BugbotRegressionTests(unittest.TestCase):
+    """Regression coverage for youth gating, SSRF guard, security fallback, voice cache, and copy."""
+
+    def setUp(self) -> None:
+        clear_voice_cache()
+        transport.clear_logo_cache()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self._tmp.name) / "test.db")
+        self.settings = Settings()
+        self.settings.household_domain = "projectionist.example"
+        self.settings.youth.max_content_rating = "PG-13"
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+        clear_voice_cache()
+        transport.clear_logo_cache()
+
+    def _add_movie(self, *, rating_key: str, title: str, content_rating: Optional[str]) -> int:
+        return self.db.upsert_library_item(
+            {
+                "rating_key": rating_key,
+                "media_type": "movie",
+                "title": title,
+                "year": 2020,
+                "content_rating": content_rating or "",
+                "duration_ms": 6000000,
+            }
+        )
+
+    def test_youth_weekly_letter_enforces_rating_gate_across_all_sections(self) -> None:
+        from projectionist.library import member_progress
+        from projectionist.notifications.newsletters import (
+            build_member_newsletter,
+            member_letter_has_content,
+        )
+
+        self._add_movie(rating_key="rk-pg", title="Sample Family Film", content_rating="PG")
+        self._add_movie(rating_key="rk-r", title="Sample Mature Film", content_rating="R")
+        self._add_movie(rating_key="rk-unrated", title="Sample Unrated Film", content_rating="")
+        self._add_movie(rating_key="rk-prog-r", title="Sample Mature Progress", content_rating="R")
+        self._add_movie(rating_key="rk-prog-pg", title="Sample Family Progress", content_rating="PG")
+
+        youth_user = {
+            "id": "u-youth",
+            "display_name": "Sam",
+            "preferred_name": "Sam",
+            "role": "member",
+            "is_youth": True,
+        }
+        member_progress.record_progress(self.db, "u-youth", "rk-prog-r", 1200000, 6000000)
+        member_progress.record_progress(self.db, "u-youth", "rk-prog-pg", 1200000, 6000000)
+
+        # 1) build_member_newsletter filters new_titles and new_count for youth.
+        fake_digest = {
+            "new_this_week": {
+                "count": 3,
+                "titles": [
+                    {"title": "Sample Family Film", "year": 2020, "rating_key": "rk-pg"},
+                    {"title": "Sample Mature Film", "year": 2020, "rating_key": "rk-r"},
+                    {"title": "Sample Unrated Film", "year": 2020, "rating_key": "rk-unrated"},
+                ],
+            }
+        }
+        with patch("projectionist.notifications.newsletters.build_weekly_digest", return_value=fake_digest):
+            newsletter = build_member_newsletter(self.db, self.settings, user=youth_user)
+        self.assertEqual([t["rating_key"] for t in newsletter["new_titles"]], ["rk-pg"])
+        self.assertEqual(newsletter["new_count"], 1)
+
+        # 2) member_letter_email filters picks, new_titles, continue_watching, and live channels.
+        seen_ceilings: List[Optional[str]] = []
+
+        def fake_on_now(_settings: Any, *, youth_max_rating: Optional[str] = None, **_kwargs: Any) -> Dict[str, Any]:
+            seen_ceilings.append(youth_max_rating)
+            return {
+                "channels": [
+                    {"name": "Station One", "now": {"title": "Sample Live PG", "content_rating": "PG"}},
+                    {"name": "Station Two", "now": {"title": "Sample Live R", "content_rating": "R"}},
+                    {"name": "Station Three", "now": {"title": "Sample Live Unrated", "content_rating": ""}},
+                ]
+            }
+
+        with patch("projectionist.live_channels.guide.build_on_now_snapshot", side_effect=fake_on_now):
+            rendered = member_letter_email(
+                self.db,
+                self.settings,
+                youth_user,
+                linked=[
+                    {"title": "Sample Mature Film", "year": 2020, "rating_key": "rk-r", "why": "Reason R."},
+                    {"title": "Sample Unrated Film", "year": 2020, "rating_key": "rk-unrated", "why": "Reason U."},
+                    {"title": "Sample Family Film", "year": 2020, "rating_key": "rk-pg", "why": "Reason PG."},
+                ],
+                new_titles=[
+                    {"title": "Sample Mature Film", "year": 2020, "rating_key": "rk-r"},
+                    {"title": "Sample Family Film", "year": 2020, "rating_key": "rk-pg"},
+                ],
+                new_count=2,
+                fetch_posters=False,
+            )
+        assert rendered is not None
+        self.assertEqual(seen_ceilings, ["PG-13"])
+        combined = rendered.html + "\n" + rendered.text
+        self.assertIn("Sample Family Film", combined)
+        self.assertIn("Sample Family Progress", combined)
+        self.assertIn("Sample Live PG", combined)
+        self.assertNotIn("Sample Mature Film", combined)
+        self.assertNotIn("Sample Unrated Film", combined)
+        self.assertNotIn("Sample Mature Progress", combined)
+        self.assertNotIn("Sample Live R", combined)
+        self.assertNotIn("Sample Live Unrated", combined)
+
+        # 3) If a youth user has ONLY above-ceiling items, both has_content and builder return empty/None.
+        youth_only_mature = {**youth_user, "id": "u-youth-empty"}
+        member_progress.record_progress(self.db, "u-youth-empty", "rk-prog-r", 1200000, 6000000)
+        mature_only_content = {
+            "linked": [{"title": "Sample Mature Film", "year": 2020, "rating_key": "rk-r", "why": "R."}],
+            "new_titles": [{"title": "Sample Unrated Film", "year": 2020, "rating_key": "rk-unrated"}],
+            "new_count": 1,
+        }
+        self.assertFalse(member_letter_has_content(self.db, youth_only_mature, mature_only_content, settings=self.settings))
+        with patch("projectionist.live_channels.guide.build_on_now_snapshot", side_effect=fake_on_now):
+            self.assertIsNone(
+                member_letter_email(
+                    self.db,
+                    self.settings,
+                    youth_only_mature,
+                    linked=mature_only_content["linked"],
+                    new_titles=mature_only_content["new_titles"],
+                    new_count=1,
+                    fetch_posters=False,
+                )
+            )
+
+    def test_live_only_week_returns_none_matching_send_gate(self) -> None:
+        from projectionist.notifications.newsletters import member_letter_has_content
+
+        user = {"id": "u-live-only", "preferred_name": "Ada"}
+        content = {"linked": [], "new_titles": [], "new_count": 0}
+        snap = {"channels": [{"name": "Station One", "now": {"title": "Sample Live Title", "content_rating": "PG"}}]}
+        self.assertFalse(member_letter_has_content(self.db, user, content, settings=self.settings))
+        with patch("projectionist.live_channels.guide.build_on_now_snapshot", return_value=snap):
+            rendered = member_letter_email(
+                self.db, self.settings, user, linked=[], new_titles=[], new_count=0, fetch_posters=False
+            )
+        self.assertIsNone(rendered)
+
+    def test_quiet_week_subject_does_not_say_picks(self) -> None:
+        rendered = member_letter_email(
+            self.db,
+            self.settings,
+            {"id": "u-ada", "preferred_name": "Ada"},
+            linked=[],
+            new_titles=[{"title": "Sample Film Nine", "year": 2022, "rating_key": "19"}],
+            new_count=1,
+            fetch_posters=False,
+        )
+        assert rendered is not None
+        self.assertNotIn("picks", rendered.subject.lower())
+        self.assertRegex(rendered.subject, r"^Ada, this week from .+")
+
+    def test_year_in_review_push_title_mentions_year_in_review_not_weekly_letter(self) -> None:
+        from projectionist.mail.kit.build import year_in_review_email
+
+        user = {"id": "u-ada", "preferred_name": "Ada"}
+        ready = year_in_review_email(self.db, self.settings, user, year=2026, tease=False)
+        tease = year_in_review_email(self.db, self.settings, user, year=2026, tease=True)
+        sample_yir = samples.sample_year_in_review()
+        for email in (ready, tease, sample_yir):
+            self.assertNotIn("this week's letter", email.push_title.lower())
+        self.assertIn("2026 Year in Review", ready.push_title)
+        self.assertIn("2026 reel", tease.push_title)
+        self.assertIn("Year in Review", sample_yir.push_title)
+
+    def test_invite_email_omits_unsubscribe_without_claiming_security(self) -> None:
+        from projectionist import invites
+
+        rendered = invites.invite_email(
+            inviter="Ada",
+            join_url="https://projectionist.example/join?token=tok-abc",
+            expires_at=1800000000.0,
+            settings=self.settings,
+        )
+        self.assertFalse(rendered.security)
+        self.assertEqual(rendered.list_unsubscribe, "")
+        self.assertFalse(rendered.one_click)
+        self.assertNotIn("Unsubscribe", rendered.html)
+        self.assertNotIn("Email settings", rendered.html)
+        self.assertNotIn("Security emails can't be turned off", rendered.html)
+        self.assertNotIn("Security emails can't be turned off", rendered.text)
+
+    def test_security_fallback_omits_unsubscribe_and_respects_apprise_gate(self) -> None:
+        from projectionist.config_store import AppriseSettings
+        from projectionist.notifications import service
+
+        settings = Settings()
+        settings.household_domain = "projectionist.example"
+        settings.mail = MailSettings(
+            enabled=True, provider="smtp", from_email="curator@example.com", smtp_host="smtp.example"
+        )
+        settings.apprise = AppriseSettings(enabled=True, urls="json://localhost/notify", security_notices=False)
+        user = {
+            "id": "u-ada",
+            "role": "owner",
+            "email": "ada@example.com",
+            "notify_channel_email": True,
+            "notify_channel_apprise": True,
+            "notify_channel_inbox": True,
+        }
+        sent_emails: List[RenderedEmail] = []
+
+        def broken_render() -> RenderedEmail:
+            raise RuntimeError("boom")
+
+        with (
+            patch.object(service, "_user_dict", return_value=user),
+            patch.object(service, "send_mail", side_effect=lambda _s, to_email, rendered: sent_emails.append(rendered)),
+            patch.object(service, "send_apprise") as apprise_mock,
+        ):
+            service.deliver_notification(
+                MagicMock(),
+                settings,
+                user_id="u-ada",
+                kind="account",
+                title="New sign-in to your account",
+                body="Signed in from a new browser.",
+                render=broken_render,
+                security=True,
+                force_email=True,
+                force_apprise=True,
+            )
+
+        self.assertEqual(len(sent_emails), 1)
+        fallback = sent_emails[0]
+        self.assertTrue(fallback.security)
+        self.assertEqual(fallback.list_unsubscribe, "")
+        self.assertFalse(fallback.one_click)
+        self.assertNotIn("Unsubscribe", fallback.html)
+        self.assertNotIn("unsubscribe", fallback.text.lower())
+        apprise_mock.assert_not_called()
+
+    def test_voice_cache_keys_on_picks_and_does_not_cache_transient_failures(self) -> None:
+        from projectionist.mail.kit import curator as curator_mod
+
+        voice = {"id": "enthusiastic-scout", "name": "Scout"}
+        calls: List[Tuple[str, ...]] = []
+
+        async def fake_generate(_db: Any, _settings: Any, **kwargs: Any) -> Dict[str, str]:
+            titles = tuple(kwargs["allowed_titles"])
+            calls.append(titles)
+            if len(calls) == 1:
+                raise RuntimeError("temporary llm outage")
+            return {
+                "opener": f"This week starts with {titles[0]}." if titles else "A quiet week.",
+                "sign_off": "Enjoy the show.",
+            }
+
+        with (
+            patch("projectionist.config_store.validate_llm_settings", return_value=[]),
+            patch.object(curator_mod, "_generate", side_effect=fake_generate),
+        ):
+            # First call fails -> falls back to template and does NOT cache the failure.
+            _o1, _s1, src1 = curator_mod.letter_voice(
+                self.db,
+                self.settings,
+                user_id="u-ada",
+                week=100,
+                name="Jefferson",
+                tagline="Warm curator.",
+                voice=voice,
+                member_name="Ada",
+                allowed_titles=["Sample Film One"],
+            )
+            self.assertEqual(src1, "template")
+
+            # Second call with same inputs retries LLM and succeeds.
+            o2, _s2, src2 = curator_mod.letter_voice(
+                self.db,
+                self.settings,
+                user_id="u-ada",
+                week=100,
+                name="Jefferson",
+                tagline="Warm curator.",
+                voice=voice,
+                member_name="Ada",
+                allowed_titles=["Sample Film One"],
+            )
+            self.assertEqual(src2, "llm")
+            self.assertIn("Sample Film One", o2)
+
+            # Third call with identical inputs hits cache.
+            o3, _s3, src3 = curator_mod.letter_voice(
+                self.db,
+                self.settings,
+                user_id="u-ada",
+                week=100,
+                name="Jefferson",
+                tagline="Warm curator.",
+                voice=voice,
+                member_name="Ada",
+                allowed_titles=["Sample Film One"],
+            )
+            self.assertEqual(src3, "cache")
+            self.assertEqual(o3, o2)
+            self.assertEqual(len(calls), 2)
+
+            # Fourth call with different picks misses cache and regenerates.
+            o4, _s4, src4 = curator_mod.letter_voice(
+                self.db,
+                self.settings,
+                user_id="u-ada",
+                week=100,
+                name="Jefferson",
+                tagline="Warm curator.",
+                voice=voice,
+                member_name="Ada",
+                allowed_titles=["Sample Film Two"],
+            )
+            self.assertEqual(src4, "llm")
+            self.assertIn("Sample Film Two", o4)
+            self.assertEqual(len(calls), 3)
+
+    def test_fetch_logo_blocks_private_destinations_and_retries_transient_failures(self) -> None:
+        from projectionist.connectors.outbound_guard import OutboundBlocked
+
+        # Private/loopback/metadata URLs are blocked before httpx.Client is even created.
+        with patch.object(transport.httpx, "Client") as client_cls:
+            self.assertIsNone(transport._fetch_logo("http://127.0.0.1/logo.png"))
+            self.assertIsNone(transport._fetch_logo("http://169.254.169.254/latest/meta-data/"))
+            self.assertIsNone(transport._fetch_logo("http://10.0.0.1/logo.png"))
+            client_cls.assert_not_called()
+
+        # Redirect hook blocks redirects to private hosts.
+        with self.assertRaises(OutboundBlocked):
+            transport._guard_logo_request(transport.httpx.Request("GET", "http://127.0.0.1/internal.png"))
+
+        # Transient failure is NOT cached forever: subsequent call succeeds and is then cached.
+        attempts = 0
+
+        def fake_get(_url: str) -> Any:
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise RuntimeError("temporary network failure")
+            resp = MagicMock(status_code=200, content=b"\x89PNG\r\n\x1a\nlogo")
+            resp.headers = {"content-type": "image/png"}
+            return resp
+
+        fake_client = MagicMock()
+        fake_client.__enter__.return_value = fake_client
+        fake_client.get.side_effect = fake_get
+
+        with (
+            patch.object(transport, "check_public_destination", return_value=None),
+            patch.object(transport.httpx, "Client", return_value=fake_client),
+        ):
+            self.assertIsNone(transport._fetch_logo("https://cdn.example.com/logo.png"))
+            fetched = transport._fetch_logo("https://cdn.example.com/logo.png")
+            self.assertEqual(fetched, (b"\x89PNG\r\n\x1a\nlogo", "image/png"))
+            # Third call hits cache (no extra HTTP call).
+            fetched_again = transport._fetch_logo("https://cdn.example.com/logo.png")
+            self.assertEqual(fetched_again, fetched)
+            self.assertEqual(attempts, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

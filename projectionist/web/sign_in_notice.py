@@ -172,6 +172,7 @@ def _deliver(db: Any, request: Any, *, user_id: str, label: str, kind: str) -> N
             body=body,
             payload=payload,
             from_user_id=user_id,
+            security=True,
             force_inbox=True,
             render=lambda: _sign_in_email(settings, name=name, label=label, where=where),
         )
