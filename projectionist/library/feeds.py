@@ -1665,100 +1665,104 @@ def _items_from_plex_on_deck(
     return items
 
 
-def _local_continue_watching(db: Database, *, limit: int) -> List[Dict[str, Any]]:
-    """Fallback: local in-progress movies + partially watched shows."""
+def _local_continue_watching(db: Database, *, user_id: Optional[str], limit: int) -> List[Dict[str, Any]]:
+    """This member's own unfinished titles (``member_progress``), newest first.
+
+    Never the household-wide ``view_offset_ms`` columns: with no member, nothing.
+    """
+    from projectionist.library.member_progress import in_progress
+
     items: List[Dict[str, Any]] = []
-    with db.connect() as conn:
-        movie_rows = conn.execute(
-            """
-            SELECT *
-            FROM library_items
-            WHERE media_type = 'movie'
-              AND COALESCE(view_count, 0) = 0
-              AND view_offset_ms IS NOT NULL
-              AND view_offset_ms > 0
-            ORDER BY COALESCE(last_viewed_at, 0) DESC, title ASC
-            LIMIT ?
-            """,
-            (limit,),
-        ).fetchall()
-        for row in movie_rows:
+    for progress in in_progress(db, user_id, limit=limit):
+        play_key = str(progress.get("rating_key") or "")
+        if progress.get("media_type") == "episode":
+            show_key = str(progress.get("show_rating_key") or "")
+            row = db.library_item_by_rating_key(show_key) if show_key else None
+            if row is None:
+                continue
+            episode = None
+            with db.connect() as conn:
+                episode = conn.execute(
+                    "SELECT title FROM library_episodes WHERE rating_key = ?", (play_key,)
+                ).fetchone()
+            resume = _continue_watching_resume_label(
+                media_type="episode",
+                view_offset_ms=int(progress.get("offset_ms") or 0),
+                duration_ms=int(progress.get("duration_ms") or 0) or None,
+                season_number=progress.get("season_number"),
+                episode_number=progress.get("episode_number"),
+                episode_title=str(episode["title"] or "") if episode is not None else "",
+            )
+            item = _feed_item(
+                row,
+                in_library=True,
+                card_kind="continue_watching",
+                resume_label=resume,
+                watch_state="partial",
+                view_offset_ms=int(progress.get("offset_ms") or 0),
+                duration_ms=int(progress.get("duration_ms") or 0) or None,
+                play_rating_key=play_key,
+                continue_season=progress.get("season_number"),
+                continue_episode=progress.get("episode_number"),
+                continue_episode_title=str(episode["title"] or "") if episode is not None else "",
+            )
+        else:
+            row = db.library_item_by_rating_key(play_key)
+            if row is None:
+                continue
             resume = _continue_watching_resume_label(
                 media_type="movie",
-                view_offset_ms=int(row["view_offset_ms"] or 0) if "view_offset_ms" in row.keys() else None,
-                duration_ms=int(row["duration_ms"] or 0) if "duration_ms" in row.keys() and row["duration_ms"] is not None else None,
+                view_offset_ms=int(progress.get("offset_ms") or 0),
+                duration_ms=int(progress.get("duration_ms") or 0) or None,
             )
-            items.append(
-                _feed_item(
-                    row,
-                    in_library=True,
-                    card_kind="continue_watching",
-                    resume_label=resume,
-                    watch_state="partial",
-                    play_rating_key=str(row["rating_key"] or ""),
-                )
+            item = _feed_item(
+                row,
+                in_library=True,
+                card_kind="continue_watching",
+                resume_label=resume,
+                watch_state="partial",
+                view_offset_ms=int(progress.get("offset_ms") or 0),
+                duration_ms=int(progress.get("duration_ms") or 0) or None,
+                play_rating_key=play_key,
             )
-        remaining = max(0, limit - len(items))
-        if remaining:
-            show_rows = conn.execute(
-                """
-                SELECT *
-                FROM library_items
-                WHERE media_type = 'show'
-                  AND total_episode_count > 0
-                  AND unwatched_episode_count > 0
-                  AND unwatched_episode_count < total_episode_count
-                ORDER BY COALESCE(last_viewed_at, last_episode_watched_at, 0) DESC, title ASC
-                LIMIT ?
-                """,
-                (remaining,),
-            ).fetchall()
-            for row in show_rows:
-                items.append(
-                    _feed_item(
-                        row,
-                        in_library=True,
-                        card_kind="continue_watching",
-                        resume_label="Resume",
-                        watch_state="partial",
-                        play_rating_key=str(row["rating_key"] or ""),
-                    )
-                )
+        items.append(item)
     return items
 
 
 def feed_continue_watching(
     db: Database,
     *,
+    user_id: Optional[str] = None,
     limit: int = DEFAULT_FEED_LIMIT,
     plex_client: Optional["PlexClient"] = None,
 ) -> Dict[str, Any]:
-    """Continue Watching rail — Plex on-deck when available, else local progress.
+    """Continue Watching for one member: their own progress only.
 
-    This is **not** live session / now-playing polling. On-deck is Plex's
-    in-progress shelf (``/library/onDeck``).
+    ``plex_client`` must use **this member's own** Plex account token (Sign in
+    with Plex); its on-deck merges after local progress. Never pass a client
+    built on the server token: that shelf is the server account's viewing.
+    This is **not** live session / now-playing polling.
     """
     capped = _cap_limit(limit)
-    source = "local"
-    items: List[Dict[str, Any]] = []
+    items = _local_continue_watching(db, user_id=user_id, limit=capped)
+    source = "member"
     plex_error = None
-    if plex_client is not None:
+    if plex_client is not None and len(items) < capped:
         try:
             on_deck = plex_client.on_deck(limit=capped)
-            items = _items_from_plex_on_deck(db, on_deck, limit=capped)
-            source = "plex_on_deck"
+            seen = {str(item.get("rating_key") or "") for item in items}
+            for extra in _items_from_plex_on_deck(db, on_deck, limit=capped):
+                if str(extra.get("rating_key") or "") in seen:
+                    continue
+                items.append(extra)
+                if len(items) >= capped:
+                    break
+            source = "member_and_plex_account"
         except Exception as error:  # noqa: BLE001 — degrade to local
             plex_error = str(error)
-            items = []
-    if not items:
-        items = _local_continue_watching(db, limit=capped)
-        source = "local" if not plex_error else "local_after_plex_error"
     note = None
     if not items:
-        note = (
-            "Nothing in progress — start something in Plex, or wait for watch "
-            "progress to sync."
-        )
+        note = "Nothing in progress yet. Start something and it shows up here."
     from projectionist.library.continue_watching_progress import apply_known_continue_watching
 
     return apply_known_continue_watching(
@@ -1772,6 +1776,43 @@ def feed_continue_watching(
             "note": note,
             "plex_error": plex_error,
         },
+        user_id=user_id,
+    )
+
+
+def member_plex_client(
+    db: Database,
+    settings: Any,
+    user_id: Optional[str],
+    *,
+    timeout: Optional[int] = None,
+) -> Optional["PlexClient"]:
+    """A Plex client on **this member's own** account token, or ``None``.
+
+    Members who didn't sign in with Plex have no Plex shelf; the server token
+    is never used for a member's Continue Watching.
+    """
+    uid = str(user_id or "").strip()
+    if not uid or not str(getattr(settings, "plex_url", "") or "").strip():
+        return None
+    try:
+        from projectionist.watchlist.plex_sync import resolve_account_token
+
+        resolved = resolve_account_token(db, settings, user_id=uid)
+    except Exception:  # noqa: BLE001
+        return None
+    token = str(resolved.get("token") or "").strip()
+    if not token or resolved.get("source") != "plex_token_enc":
+        return None
+    from projectionist.connectors.plex import PlexClient
+
+    extra: Dict[str, Any] = {"timeout": int(timeout)} if timeout else {}
+    return PlexClient(
+        settings.plex_url,
+        token,
+        movie_section=getattr(settings, "plex_movie_section", None) or None,
+        tv_section=getattr(settings, "plex_tv_section", None) or None,
+        **extra,
     )
 
 

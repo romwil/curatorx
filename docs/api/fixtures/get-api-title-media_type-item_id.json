@@ -65,7 +65,7 @@
     "unwatched_episode_count": 0,
     "user_stars": null,
     "view_count": 0,
-    "view_offset_ms": null,
+    "view_offset_ms": 0,
     "year": 1995
   },
   "content_type": "application/json",

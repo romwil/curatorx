@@ -351,6 +351,11 @@ class CachedArtApiTests(unittest.TestCase):
                 "duration_ms": 6_000_000,
             }
         )
+        # Continue Watching is the signed-in member's own progress (never the shared offset).
+        from projectionist.library.member_progress import record_progress
+
+        me = self.client.get("/api/auth/me").json()["user"]["id"]
+        record_progress(db, me, "rk-secret", 60_000, 6_000_000)
 
         def posters(payload: object) -> list[str]:
             found: list[str] = []
