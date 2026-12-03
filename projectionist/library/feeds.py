@@ -1749,10 +1749,17 @@ def feed_continue_watching(
     plex_error = None
     if plex_client is not None and len(items) < capped:
         try:
+            from projectionist.library.member_progress import known_keys
+
             on_deck = plex_client.on_deck(limit=capped)
             seen = {str(item.get("rating_key") or "") for item in items}
+            # This member's own record wins: a title they finished or reset here
+            # doesn't come back from Plex's shelf while Plex catches up.
+            mine = known_keys(db, user_id)
             for extra in _items_from_plex_on_deck(db, on_deck, limit=capped):
                 if str(extra.get("rating_key") or "") in seen:
+                    continue
+                if str(extra.get("play_rating_key") or extra.get("rating_key") or "") in mine:
                     continue
                 items.append(extra)
                 if len(items) >= capped:

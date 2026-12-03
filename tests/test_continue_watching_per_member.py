@@ -99,6 +99,48 @@ class MemberProgressUnitTests(unittest.TestCase):
         self.assertEqual(resume_offset_ms(self.db, "a", "ep-2"), 0)
         self.assertEqual(resolve_playable_item(self.db, "show-1", user_id="a")["rating_key"], "ep-3")
 
+    def test_unwatched_survives_the_next_session_sync(self) -> None:
+        from projectionist.library.member_progress import mark_watched
+
+        with self.db.connect() as conn:
+            conn.execute("INSERT INTO users (id, display_name, role, created_at) VALUES ('a', 'A', 'member', 0)")
+            conn.execute(
+                """
+                INSERT INTO watch_events (id, source, source_event_kind, server_machine_id, source_user_key,
+                    rating_key, media_type, occurred_at_ms, payload_hash, ingested_at)
+                VALUES ('e1', 'plex', 'stop', 'srv', 'k', 'movie-1', 'movie', 1, 'h', 0)
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO watch_sessions (id, user_id, source_user_key, rating_key, media_type, started_at_ms,
+                    ended_at_ms, max_progress_ms, duration_ms, first_event_id, last_event_id,
+                    algorithm_version, created_at, updated_at)
+                VALUES ('s1', 'a', 'k', 'movie-1', 'movie', 1000, 2000, 900000, 6000000, 'e1', 'e1', 1, 0, 0)
+                """
+            )
+        sync_from_watch_sessions(self.db)
+        self.assertEqual(resume_offset_ms(self.db, "a", "movie-1"), 900_000)
+        mark_watched(self.db, "a", "movie-1", watched=False)
+        sync_from_watch_sessions(self.db)
+        self.assertEqual(resume_offset_ms(self.db, "a", "movie-1"), 0)
+        self.assertEqual(in_progress(self.db, "a"), [])
+
+    def test_plex_shelf_does_not_bring_back_a_title_the_member_finished(self) -> None:
+        from projectionist.connectors.plex import PlexOnDeckItem
+        from projectionist.library.feeds import feed_continue_watching
+
+        record_progress(self.db, "a", "movie-1", 5_900_000, 6_000_000)
+
+        class OwnPlex:
+            def on_deck(self, *, limit: int = 20):
+                del limit
+                return [PlexOnDeckItem(rating_key="movie-1", media_type="movie", title="Example Film",
+                                       view_offset_ms=1_000_000, duration_ms=6_000_000)]
+
+        rail = feed_continue_watching(self.db, user_id="a", limit=12, plex_client=OwnPlex())
+        self.assertEqual(rail["items"], [])
+
     def test_progress_notes_are_per_member(self) -> None:
         from projectionist.library.continue_watching_progress import (
             apply_known_continue_watching,

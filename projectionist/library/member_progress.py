@@ -184,7 +184,33 @@ def mark_watched(db: Any, user_id: Any, rating_key: Any, *, watched: bool, now: 
                 only_if_newer=False,
             )
         else:
-            conn.execute("DELETE FROM user_title_progress WHERE user_id = ? AND rating_key = ?", (uid, key))
+            # Keep a fresh row with no progress rather than deleting it: an older
+            # Plex session must not bring the progress back on the next sync.
+            _upsert(
+                conn,
+                user_id=uid,
+                rating_key=key,
+                offset_ms=0,
+                duration_ms=0,
+                viewed_at=int(time.time() if now is None else now),
+                completed=False,
+                only_if_newer=False,
+            )
+            conn.execute(
+                "UPDATE user_title_progress SET completed = 0, offset_ms = 0 WHERE user_id = ? AND rating_key = ?",
+                (uid, key),
+            )
+
+
+def known_keys(db: Any, user_id: Any) -> set:
+    """Every title this member has a progress row for (in progress, finished or reset)."""
+    uid = _clean(user_id)
+    if not uid:
+        return set()
+    with db.connect() as conn:
+        ensure_table(conn)
+        rows = conn.execute("SELECT rating_key FROM user_title_progress WHERE user_id = ?", (uid,)).fetchall()
+    return {str(row["rating_key"]) for row in rows}
 
 
 def get_progress(db: Any, user_id: Any, rating_key: Any) -> Optional[Dict[str, Any]]:
