@@ -1,0 +1,456 @@
+/* Person redesign (`pp-*`), active only under `data-look="new"`. Tokens only. */
+
+:where(:root[data-look="new"]) .pp-root,
+:where(:root[data-look="new"]) .pp-state {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--space-7) var(--space-8);
+}
+
+:where(:root[data-look="new"]) .pp-root,
+:where(:root[data-look="new"]) .pp-state {
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .pp-state {
+  padding-top: var(--space-7);
+}
+
+/* 1. Head: portrait | identity | curator */
+:where(:root[data-look="new"]) .pp-head {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 360px;
+  gap: var(--space-8);
+  align-items: start;
+  margin-top: var(--space-7);
+}
+
+:where(:root[data-look="new"]) .pp-face {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  border-radius: var(--radius-round);
+  overflow: hidden;
+  background: var(--surface-2);
+  box-shadow:
+    var(--shadow-3),
+    inset 0 0 0 1px var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:where(:root[data-look="new"]) .pp-face-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(:root[data-look="new"]) .pp-face-initials {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 64px;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .pp-eyebrow {
+  margin: 0;
+  font-size: var(--text-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .pp-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 52px;
+  line-height: 1.03;
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+:where(:root[data-look="new"]) .pp-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .pp-sep {
+  opacity: 0.5;
+  margin-right: var(--space-3);
+}
+
+:where(:root[data-look="new"]) .pp-bio {
+  margin-top: var(--space-4);
+  max-width: 64ch;
+}
+
+:where(:root[data-look="new"]) .pp-bio-text {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+:where(:root[data-look="new"]) .pp-bio-text.is-open {
+  display: block;
+  -webkit-line-clamp: unset;
+}
+
+:where(:root[data-look="new"]) .pp-bio-more,
+:where(:root[data-look="new"]) .pp-more {
+  border: 0;
+  background: none;
+  padding: var(--space-1) 0;
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .pp-stats {
+  display: flex;
+  gap: var(--space-6);
+  margin: var(--space-5) 0 0;
+}
+
+:where(:root[data-look="new"]) .pp-stat {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+:where(:root[data-look="new"]) .pp-stat-value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-2xl);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(:root[data-look="new"]) .pp-stat-label {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .pp-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+:where(:root[data-look="new"]) .pp-actions {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+:where(:root[data-look="new"]) .pp-play {
+  min-height: 44px;
+}
+
+:where(:root[data-look="new"]) .pp-actions .td-icon-btn {
+  width: 44px;
+  height: 44px;
+}
+
+:where(:root[data-look="new"]) .pp-notice:empty {
+  display: none;
+}
+
+:where(:root[data-look="new"]) .pp-notice {
+  margin: var(--space-5) 0 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* 2. In your library */
+:where(:root[data-look="new"]) .pp-sechead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin: var(--space-8) 0 var(--space-4);
+}
+
+:where(:root[data-look="new"]) .pp-sectitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-lg);
+}
+
+:where(:root[data-look="new"]) .pp-count {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .pp-tabs {
+  display: flex;
+  gap: var(--space-2);
+}
+
+:where(:root[data-look="new"]) .pp-tab {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .pp-tab.is-on {
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+:where(:root[data-look="new"]) .pp-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-6) var(--card-gap, var(--space-4));
+}
+
+:where(:root[data-look="new"]) .pp-card {
+  min-width: 0;
+}
+
+:where(:root[data-look="new"]) .pp-card-link {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(:root[data-look="new"]) .pp-poster {
+  position: relative;
+  display: block;
+}
+
+:where(:root[data-look="new"]) .pp-poster .poster {
+  width: 100%;
+}
+
+:where(:root[data-look="new"]) .pp-watched {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .pp-watched .material-symbols-outlined {
+  font-size: 18px;
+}
+
+:where(:root[data-look="new"]) .pp-card-title {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  margin-top: var(--space-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:where(:root[data-look="new"]) .pp-card-role {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:where(:root[data-look="new"]) .pp-empty {
+  margin: 0;
+}
+
+/* 3. Search beyond card */
+:where(:root[data-look="new"]) .pp-beyond {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  margin-top: var(--space-7);
+}
+
+:where(:root[data-look="new"]) .pp-beyond-icon {
+  font-size: 28px;
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .pp-beyond-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+:where(:root[data-look="new"]) .pp-beyond-sub {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .pp-beyond-btn {
+  margin-left: auto;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+/* 4. Beyond your collection: dimmed posters (a modifier, same Poster) */
+:where(:root[data-look="new"]) .pp-card--out .pp-poster .poster {
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+
+:where(:root[data-look="new"]) .pp-add {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-xs);
+  color: var(--accent-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .pp-add .material-symbols-outlined {
+  font-size: 16px;
+}
+
+:where(:root[data-look="new"]) .pp-queue-state,
+:where(:root[data-look="new"]) .pp-add-error {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+/* Tablet */
+@media (max-width: 1194px) {
+  :where(:root[data-look="new"]) .pp-head {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+
+  :where(:root[data-look="new"]) .pp-face {
+    width: 160px;
+    height: 160px;
+  }
+
+  :where(:root[data-look="new"]) .pp-aside {
+    grid-column: 1 / -1;
+  }
+
+  :where(:root[data-look="new"]) .pp-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Phone */
+@media (max-width: 700px) {
+  :where(:root[data-look="new"]) .pp-root,
+  :where(:root[data-look="new"]) .pp-state {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+    padding-bottom: var(--space-7);
+  }
+
+  :where(:root[data-look="new"]) .pp-head {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: var(--space-4);
+    margin-top: var(--space-5);
+  }
+
+  :where(:root[data-look="new"]) .pp-face {
+    width: 96px;
+    height: 96px;
+  }
+
+  :where(:root[data-look="new"]) .pp-face-initials {
+    font-size: 32px;
+  }
+
+  :where(:root[data-look="new"]) .pp-name {
+    font-size: 30px;
+  }
+
+  :where(:root[data-look="new"]) .pp-bio,
+  :where(:root[data-look="new"]) .pp-stats {
+    grid-column: 1 / -1;
+  }
+
+  :where(:root[data-look="new"]) .pp-identity {
+    display: contents;
+  }
+
+  :where(:root[data-look="new"]) .pp-eyebrow,
+  :where(:root[data-look="new"]) .pp-name,
+  :where(:root[data-look="new"]) .pp-facts {
+    grid-column: 2;
+  }
+
+  :where(:root[data-look="new"]) .pp-face {
+    grid-row: 1 / span 3;
+  }
+
+  :where(:root[data-look="new"]) .pp-bio-text {
+    -webkit-line-clamp: 3;
+  }
+
+  :where(:root[data-look="new"]) .pp-name {
+    margin: 0;
+  }
+
+  :where(:root[data-look="new"]) .pp-stats {
+    gap: var(--space-5);
+    margin-top: 0;
+  }
+
+  :where(:root[data-look="new"]) .pp-sechead {
+    margin-top: var(--space-7);
+  }
+
+  :where(:root[data-look="new"]) .pp-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-3);
+  }
+
+  :where(:root[data-look="new"]) .pp-beyond {
+    flex-wrap: wrap;
+    padding: var(--space-4) var(--space-5);
+  }
+
+  :where(:root[data-look="new"]) .pp-beyond-btn {
+    margin-left: 0;
+    width: 100%;
+  }
+}
