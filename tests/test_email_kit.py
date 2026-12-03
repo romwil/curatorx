@@ -769,8 +769,8 @@ class BugbotRegressionTests(unittest.TestCase):
         ready = year_in_review_email(self.db, self.settings, user, year=2026, tease=False)
         tease = year_in_review_email(self.db, self.settings, user, year=2026, tease=True)
         sample_yir = samples.sample_year_in_review()
-        for email in (ready, tease, sample_yir):
-            self.assertNotIn("this week's letter", email.push_title.lower())
+        for rendered in (ready, tease, sample_yir):
+            self.assertNotIn("this week's letter", rendered.push_title.lower())
         self.assertIn("2026 Year in Review", ready.push_title)
         self.assertIn("2026 reel", tease.push_title)
         self.assertIn("Year in Review", sample_yir.push_title)
