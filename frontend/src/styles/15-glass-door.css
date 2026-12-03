@@ -160,3 +160,9 @@
     margin-top: var(--space-8);
   }
 }
+
+/* The full booth-projector mark above the door's eyebrow (design/specs/brand.md §3). */
+.glass-door-card > .brand-projector {
+  display: block;
+  margin: 0;
+}
