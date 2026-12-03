@@ -946,10 +946,7 @@ export default function LivePlayer({
       event.preventDefault();
       setCcOpen((open) => !open);
       bumpOsd();
-    } else if ((key === "f" || key === "F") && !previewLayout) {
-      // Fullscreen the player shell (not the page); Esc leaves it.
-      event.preventDefault();
-      toggleFullscreen();
+
     } else if (key === "Escape") {
       setCcOpen(false);
       bumpOsd();
