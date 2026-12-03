@@ -1740,9 +1740,13 @@ def library_tv_episode_detail_endpoint(
     rating_key: str,
     user=Depends(get_current_user_dep),
 ) -> Dict[str, Any]:
-    payload = get_episode_detail(_db(), rating_key)
+    db = _db()
+    payload = get_episode_detail(db, rating_key)
     if payload.get("error"):
         raise HTTPException(status_code=404, detail=str(payload["error"]))
+    from projectionist.library.episode_context import attach_episode_context
+
+    attach_episode_context(db, _settings(), _scoped_user_id(user) or user.id, payload)
     _note_caption_titles([rating_key], reason="title")
     return _sanitize_library_payload(payload, user)
 
