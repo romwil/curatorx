@@ -5,6 +5,8 @@ import BackLink from "../components/BackLink";
 import TitleCtaBar from "../components/TitleCtaBar";
 import AppShell from "../layouts/AppShell";
 import { usePageName } from "../hooks/useRouteAnnounce";
+import { useNewLook } from "../hooks/useNewLook";
+import EpisodeDetailPageNew from "./EpisodeDetailPageNew";
 import { ROUTES } from "../lib/backNav.js";
 import { episodePageName } from "../lib/routeTitles";
 import { formatEpisodeCode } from "../lib/showSeasons.js";
@@ -31,6 +33,15 @@ function formatAired(airedAt: any) {
  * Plex-like episode detail: still/meta + Play primary + next/prev + back to show.
  */
 export default function EpisodeDetailPage() {
+  const isNewLook = useNewLook();
+  const { ratingKey } = useParams();
+  if (isNewLook) {
+    return <EpisodeDetailPageNew key={String(ratingKey ?? "")} />;
+  }
+  return <EpisodeDetailPageClassic />;
+}
+
+function EpisodeDetailPageClassic() {
   const { ratingKey: rawKey } = useParams();
   const location = useLocation();
   const ratingKey = decodeURIComponent(String(rawKey || "").trim());

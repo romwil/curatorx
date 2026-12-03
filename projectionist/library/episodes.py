@@ -667,6 +667,7 @@ def get_episode_detail(db: Database, rating_key: str) -> Dict[str, Any]:
 
     show_title = str(row["show_title"] or "")
     item = _episode_api_item(show_title, row)
+    item["summary"] = str(row["summary"] or "") if "summary" in row.keys() else ""
     prev_ep = None
     next_ep = None
     for index, neighbor in enumerate(neighbors):
