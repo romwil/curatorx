@@ -1,0 +1,935 @@
+/* Explore redesign (`ex-*`) — active only under `data-look="new"`. */
+
+:where(:root[data-look="new"]) .ex-root {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 24px 36px 80px;
+  color: var(--text);
+}
+
+/* --------------------------------------------------------------------------
+ * Page header
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .ex-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+}
+
+:where(:root[data-look="new"]) .ex-eyebrow {
+  margin: 0 0 4px;
+  font-size: var(--text-xs, 0.8rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .ex-page-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 2.1rem;
+  line-height: 1.08;
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .ex-browse-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .ex-browse-link {
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+:where(:root[data-look="new"]) .ex-browse-link:hover {
+  color: var(--accent-ink);
+  border-bottom-color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .ex-owner-llm-notice {
+  margin: 0 0 18px;
+  font-size: var(--text-sm, 0.875rem);
+}
+
+:where(:root[data-look="new"]) .ex-owner-llm-link {
+  color: var(--accent-ink);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+:where(:root[data-look="new"]) .ex-owner-llm-link:hover {
+  text-decoration: underline;
+}
+
+/* --------------------------------------------------------------------------
+ * 1. Tonight hero (460px desktop, 400px phone, zero layout jump on Pick another)
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .ex-hero {
+  position: relative;
+  height: 460px;
+  border-radius: var(--radius-lg, 14px);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  isolation: isolate;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+:where(:root[data-look="new"]) .ex-hero-skeleton {
+  background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%);
+}
+
+:where(:root[data-look="new"]) .ex-hero-media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+:where(:root[data-look="new"]) .ex-hero-backdrop {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 24%;
+  display: block;
+}
+
+:where(:root[data-look="new"]) .ex-hero-fallback {
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse 75% 75% at 78% 25%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%),
+    linear-gradient(135deg, var(--surface-2) 0%, var(--surface) 100%);
+}
+
+:where(:root[data-look="new"]) .ex-hero-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--bg) 94%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 78%, transparent) 48%,
+      color-mix(in srgb, var(--bg) 24%, transparent) 100%
+    ),
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      color-mix(in srgb, var(--bg) 70%, transparent) 78%,
+      color-mix(in srgb, var(--bg) 92%, transparent) 100%
+    );
+}
+
+:where(:root[data-look="new"][data-theme="lights-up"]) .ex-hero-veil {
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--bg) 97%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 88%, transparent) 54%,
+      color-mix(in srgb, var(--bg) 42%, transparent) 100%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 35%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 85%, transparent) 78%,
+      var(--bg) 100%
+    );
+}
+
+:where(:root[data-look="new"]) .ex-hero-body {
+  width: 100%;
+  max-width: 680px;
+  padding: 36px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+:where(:root[data-look="new"]) .ex-hero-curator {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .ex-curator-monogram {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--ex-curator-accent, var(--accent));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+:where(:root[data-look="new"]) .ex-hero-curator-text strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+:where(:root[data-look="new"]) .ex-hero-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 2.75rem;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+:where(:root[data-look="new"]) .ex-hero-facts {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .ex-hero-reason {
+  margin: 4px 0 2px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: var(--text-lg, 1.125rem);
+  line-height: 1.4;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+:where(:root[data-look="new"]) .ex-seed-highlight {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+:where(:root[data-look="new"]) .ex-hero-actions {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+:where(:root[data-look="new"]) .ex-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: var(--radius, 10px);
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  font-size: 0.96rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .ex-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+:where(:root[data-look="new"]) .ex-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: var(--radius, 10px);
+  border: 1px solid var(--border-field);
+  background: color-mix(in srgb, var(--surface-2) 86%, transparent);
+  color: var(--text);
+  font-weight: 500;
+  font-size: 0.93rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .ex-btn-ghost:hover {
+  background: var(--surface-2);
+  border-color: var(--text);
+}
+
+:where(:root[data-look="new"]) .ex-another-phone {
+  display: none;
+}
+
+:where(:root[data-look="new"]) .ex-icon-md {
+  font-size: 22px;
+  line-height: 1;
+}
+
+:where(:root[data-look="new"]) .ex-icon-sm {
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* --------------------------------------------------------------------------
+ * Shared section & rail layout (`--space-7` = 32px separation)
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .ex-section {
+  margin-top: var(--space-7, 32px);
+}
+
+:where(:root[data-look="new"]) .ex-rail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+:where(:root[data-look="new"]) .ex-rail-head-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+:where(:root[data-look="new"]) .ex-rail-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-lg, 1.125rem);
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .ex-rail-sub {
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .ex-see-all {
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+:where(:root[data-look="new"]) .ex-see-all:hover {
+  color: var(--accent-ink);
+}
+
+/* Horizontal rail scroller + hover arrows */
+:where(:root[data-look="new"]) .ex-rail-wrap {
+  position: relative;
+}
+
+:where(:root[data-look="new"]) .ex-rail-track {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+
+:where(:root[data-look="new"]) .ex-rail-track::-webkit-scrollbar {
+  display: none;
+}
+
+:where(:root[data-look="new"]) .ex-rail-arrow {
+  position: absolute;
+  top: 42%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid var(--border-field);
+  background: color-mix(in srgb, var(--surface-2) 92%, transparent);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+:where(:root[data-look="new"]) .ex-rail-wrap:hover .ex-rail-arrow,
+:where(:root[data-look="new"]) .ex-rail-wrap:focus-within .ex-rail-arrow {
+  opacity: 1;
+}
+
+:where(:root[data-look="new"]) .ex-rail-arrow-prev {
+  left: -14px;
+}
+
+:where(:root[data-look="new"]) .ex-rail-arrow-next {
+  right: -14px;
+}
+
+/* --------------------------------------------------------------------------
+ * 2. Continue watching (16:9 cards: 300px desktop, 250px phone)
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .ex-continue-card {
+  flex: 0 0 300px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:where(:root[data-look="new"]) .ex-continue-still {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius, 10px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+:where(:root[data-look="new"]) .ex-continue-still img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+:where(:root[data-look="new"]) .ex-continue-still-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: linear-gradient(135deg, var(--surface-2), var(--surface));
+}
+
+:where(:root[data-look="new"]) .ex-continue-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.55) 100%);
+  pointer-events: none;
+}
+
+:where(:root[data-look="new"]) .ex-new-ep-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+:where(:root[data-look="new"]) .ex-continue-play {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: rgba(16, 18, 24, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #faf6ef;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+:where(:root[data-look="new"]) .ex-continue-play:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+:where(:root[data-look="new"]) .ex-continue-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+:where(:root[data-look="new"]) .ex-continue-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+:where(:root[data-look="new"]) .ex-continue-title-link {
+  text-decoration: none;
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .ex-continue-title-link:hover .ex-continue-title {
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .ex-continue-title {
+  font-weight: 600;
+  font-size: 0.94rem;
+  color: var(--text);
+  display: block;
+}
+
+:where(:root[data-look="new"]) .ex-continue-sub {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------------------------
+ * 3. New in the collection + toggle pills
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .ex-toggle-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:where(:root[data-look="new"]) .ex-toggle-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-field);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .ex-toggle-pill.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* Shared poster card sizes */
+:where(:root[data-look="new"]) .ex-poster-card {
+  scroll-snap-align: start;
+}
+
+:where(:root[data-look="new"]) .ex-poster-card-140 {
+  flex: 0 0 140px;
+}
+
+:where(:root[data-look="new"]) .ex-poster-card-150 {
+  flex: 0 0 150px;
+}
+
+:where(:root[data-look="new"]) .ex-poster-card-120 {
+  flex: 0 0 120px;
+}
+
+:where(:root[data-look="new"]) .ex-poster-link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-decoration: none;
+  color: inherit;
+}
+
+:where(:root[data-look="new"]) .ex-poster-140,
+:where(:root[data-look="new"]) .ex-poster-150,
+:where(:root[data-look="new"]) .ex-poster-120 {
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm, 6px);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+:where(:root[data-look="new"]) .ex-poster-140 > *,
+:where(:root[data-look="new"]) .ex-poster-150 > *,
+:where(:root[data-look="new"]) .ex-poster-120 > * {
+  width: 100%;
+  height: 100%;
+}
+
+:where(:root[data-look="new"]) .ex-card-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+:where(:root[data-look="new"]) .ex-poster-link:hover .ex-card-title,
+:where(:root[data-look="new"]) .ex-poster-link:hover .ex-foryou-title {
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .ex-card-year {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* 4. For you */
+:where(:root[data-look="new"]) .ex-foryou-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.94rem;
+  line-height: 1.25;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+:where(:root[data-look="new"]) .ex-foryou-reason {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.38;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+ * 5. On Live now (only use of --danger dot on the page)
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .ex-live-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+:where(:root[data-look="new"]) .ex-live-card-link {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius, 10px);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-decoration: none;
+  color: inherit;
+  align-items: center;
+}
+
+:where(:root[data-look="new"]) .ex-live-card-link:hover {
+  border-color: var(--border-field);
+  background: var(--surface-2);
+}
+
+:where(:root[data-look="new"]) .ex-live-thumb {
+  width: 68px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm, 6px);
+  overflow: hidden;
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+:where(:root[data-look="new"]) .ex-live-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(:root[data-look="new"]) .ex-live-thumb-fallback {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .ex-live-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+:where(:root[data-look="new"]) .ex-live-channel {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .ex-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--danger);
+  flex-shrink: 0;
+}
+
+:where(:root[data-look="new"]) .ex-live-program {
+  margin: 2px 0 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:where(:root[data-look="new"]) .ex-live-bar {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+:where(:root[data-look="new"]) .ex-live-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+:where(:root[data-look="new"]) .ex-live-meta {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------------------------
+ * 6. Seasonal shelf band
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .ex-seasonal-band {
+  padding: 22px 24px;
+  border-radius: var(--radius-lg, 14px);
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--accent) 10%, var(--surface)) 0%,
+      var(--surface) 65%
+    );
+}
+
+:where(:root[data-look="new"]) .ex-seasonal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+:where(:root[data-look="new"]) .ex-seasonal-eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .ex-seasonal-theme {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.2rem;
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .ex-seasonal-meta {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------------------------
+ * 7. Rediscover (3 side-by-side cards, stacked on phone)
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .ex-rediscover-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+:where(:root[data-look="new"]) .ex-rediscover-card {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  border-radius: var(--radius, 10px);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  align-items: start;
+}
+
+:where(:root[data-look="new"]) .ex-rediscover-poster {
+  width: 74px;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm, 6px);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+:where(:root[data-look="new"]) .ex-rediscover-poster > * {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+:where(:root[data-look="new"]) .ex-rediscover-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+:where(:root[data-look="new"]) .ex-rediscover-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .ex-rediscover-all {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+:where(:root[data-look="new"]) .ex-rediscover-all:hover {
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .ex-rediscover-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .ex-rediscover-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(:root[data-look="new"]) .ex-rediscover-title-link:hover {
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .ex-rediscover-sentence {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.42;
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------------------------
+ * Responsive: iPad (<= 1194px) and Phone (<= 700px)
+ * -------------------------------------------------------------------------- */
+@media (max-width: 1194px) {
+  :where(:root[data-look="new"]) .ex-root {
+    padding: 20px 24px 72px;
+  }
+
+  :where(:root[data-look="new"]) .ex-live-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  :where(:root[data-look="new"]) .ex-root {
+    padding: 16px 16px 88px;
+  }
+
+  :where(:root[data-look="new"]) .ex-hero {
+    height: 400px;
+  }
+
+  :where(:root[data-look="new"]) .ex-hero-body {
+    padding: 20px;
+  }
+
+  :where(:root[data-look="new"]) .ex-hero-title {
+    font-size: 1.9rem;
+  }
+
+  /* Reason sentence is desktop only per spec */
+  :where(:root[data-look="new"]) .ex-hero-reason {
+    display: none;
+  }
+
+  /* Phone hero actions: Play full width + "Another" */
+  :where(:root[data-look="new"]) .ex-hero-actions {
+    flex-wrap: nowrap;
+  }
+
+  :where(:root[data-look="new"]) .ex-btn-primary {
+    flex: 1 1 auto;
+  }
+
+  :where(:root[data-look="new"]) .ex-hero-details-btn {
+    display: none;
+  }
+
+  :where(:root[data-look="new"]) .ex-another-desktop {
+    display: none;
+  }
+
+  :where(:root[data-look="new"]) .ex-another-phone {
+    display: inline;
+  }
+
+  :where(:root[data-look="new"]) .ex-continue-card {
+    flex: 0 0 250px;
+  }
+
+  :where(:root[data-look="new"]) .ex-poster-card-150 {
+    flex: 0 0 128px;
+  }
+
+  :where(:root[data-look="new"]) .ex-rail-arrow {
+    display: none;
+  }
+
+  /* Phone Live: 1 card */
+  :where(:root[data-look="new"]) .ex-live-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :where(:root[data-look="new"]) .ex-live-card-secondary {
+    display: none;
+  }
+
+  /* Phone Rediscover: stacked */
+  :where(:root[data-look="new"]) .ex-rediscover-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

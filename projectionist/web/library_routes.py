@@ -980,8 +980,11 @@ def library_feed_explore_hub(
         else value
         for key, value in rails.items()
     }
+    from projectionist.library.title_member_context import resolve_member_curator
+
     payload = {
         **payload,
+        "curator": resolve_member_curator(_db(), user),
         "rails": sanitized_rails,
         "overview": _sanitize_library_payload(
             payload.get("overview") or {}, user, attach_watch=False

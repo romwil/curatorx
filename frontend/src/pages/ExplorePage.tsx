@@ -23,6 +23,8 @@ import { chatFromRailHref } from "../lib/backNav.js";
 import { seasonalRailTitle } from "../lib/seasonalShelves.js";
 import { ROUTES, decadeYearRange, exploreSectionPath, libraryBrowsePath } from "../lib/browseLinks.js";
 import LanguageLandingPage from "./LanguageLandingPage";
+import ExplorePageNew from "./ExplorePageNew";
+import { useNewLook } from "../hooks/useNewLook";
 import { buildPulseStats, normalizeFeed } from "../lib/exploreFeeds.js";
 import {
   CONTINUE_WATCHING_PROGRESS_EVENT,
@@ -1052,8 +1054,13 @@ function ExploreHubPage() {
   );
 }
 
+const EXPLORE_FACET_PARAMS = ["genre", "director", "cast", "decade", "tag", "collection"];
+
 export default function ExplorePage() {
   const [searchParams] = useSearchParams();
+  const isNewLook = useNewLook();
   if (searchParams.has("language")) return <LanguageLandingPage />;
+  const hasFacet = EXPLORE_FACET_PARAMS.some((k) => Boolean(searchParams.get(k)));
+  if (isNewLook && !hasFacet) return <ExplorePageNew />;
   return <ExploreHubPage />;
 }

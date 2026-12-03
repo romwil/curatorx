@@ -1,6 +1,11 @@
 {
   "body": {
     "cached": false,
+    "curator": {
+      "accent": "#FFB800",
+      "initial": "T",
+      "name": "The Professor"
+    },
     "feed": "explore-hub",
     "generated_at": 1700000000,
     "health": {},

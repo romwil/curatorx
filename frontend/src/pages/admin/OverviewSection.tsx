@@ -6,6 +6,7 @@ import InlineAlert from "../../components/InlineAlert";
 import OwnerOpsOverview from "../../components/OwnerOpsOverview";
 import SectionHelp from "../../components/SectionHelp";
 import { buildHouseholdHealthChips } from "../../lib/householdHealth.js";
+import { buildPulseStats } from "../../lib/exploreFeeds.js";
 import { liveOnboardingTip, liveOverviewLine } from "../../lib/liveChannelsCopy.js";
 import { LiveJobRail } from "./LiveChannelsParts";
 
@@ -126,6 +127,27 @@ export default function OverviewSection({
           </div>
         </section>
       </OwnerOpsOverview>
+
+      {(() => {
+        const pulseStats = buildPulseStats(libraryStats, libraryHealth);
+        if (!pulseStats.length) return null;
+        return (
+          <section className="config-section" data-testid="admin-library-pulse">
+            <h2>Library pulse</h2>
+            <div className="owner-health-grid">
+              {pulseStats.map((stat: any) => (
+                <div key={stat.label} className="owner-health-tile">
+                  <span className="owner-health-tile-value">{stat.value}</span>
+                  <span className="owner-health-tile-label">{stat.label}</span>
+                  {stat.detail ? (
+                    <span className="owner-health-tile-detail">{stat.detail}</span>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       {liveOn || tip ? (
         <section className="config-section" data-testid="live-channels-overview-echo">
