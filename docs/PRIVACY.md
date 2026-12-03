@@ -262,6 +262,7 @@ Account removal runs as one database transaction, so a failure part-way leaves t
 | A request you made to join a session | Yes | No | Deleted | `session_approvals` |
 | Session join requests you were asked to decide | No | No | Name removed | `session_approvals` |
 | Security log entries about your account | No | No | **Kept** | `security_audit_log` |
+| Continue Watching and resume points | Yes | Yes | Deleted | `user_title_progress` |
 | Plex viewing: finished titles | Yes | Yes | Deleted | `watch_completions` |
 | Plex viewing: session links | No | Yes | Deleted | `watch_session_events` |
 | Plex viewing: sessions | Yes | Yes | Deleted | `watch_sessions` |

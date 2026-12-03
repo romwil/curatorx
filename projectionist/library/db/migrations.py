@@ -340,6 +340,23 @@ def _member_autoconfirm_adds(db: "SchemaMigrationsMixin", conn: sqlite3.Connecti
         )
 
 
+def _user_title_progress(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
+    """Per-member progress (Continue Watching, resume, next episode), backfilled from
+    member-attributed watch sessions only. Never from the shared view_offset_ms columns."""
+    del db
+    from projectionist.library.member_progress import sync_with_connection
+
+    sync_with_connection(conn)
+
+
+def _ui_new_look(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
+    """Per-profile "New look" switch for the redesigned UI. Off by default."""
+    del db
+    columns = {str(row[1]) for row in conn.execute("PRAGMA table_info(users)")}
+    if "ui_new_look" not in columns:
+        conn.execute("ALTER TABLE users ADD COLUMN ui_new_look INTEGER NOT NULL DEFAULT 0")
+
+
 def _play_through_just_for_me(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
     """Per-member engine opt-in. The household switch stays a separate flag."""
     del db
@@ -622,6 +639,8 @@ def _build_migrations() -> List[Migration]:
         (72, "sign_in_clients", _sign_in_clients),
         (73, "holiday_shelf_theme", wrap("_migrate_holiday_shelf_theme")),
         (74, "play_through_just_for_me", _play_through_just_for_me),
+        (75, "ui_new_look", _ui_new_look),
+        (76, "user_title_progress", _user_title_progress),
     ]
 
 

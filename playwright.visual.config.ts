@@ -12,7 +12,9 @@ const baselineDir = path.resolve(
   process.env.VISUAL_BASELINE_DIR || "../projectionist-program/visual/baseline",
 );
 const updating = process.argv.some((arg) => arg.startsWith("--update-snapshots") || arg === "-u");
-if (!updating && !existsSync(baselineDir)) {
+// Workers reload this config without the CLI flags; only the runner checks.
+const inWorker = process.env.TEST_WORKER_INDEX !== undefined;
+if (!updating && !inWorker && !existsSync(baselineDir)) {
   throw new Error(
     `No screenshot baseline at ${baselineDir}. Set VISUAL_BASELINE_DIR to the private baseline folder.`,
   );

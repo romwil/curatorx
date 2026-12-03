@@ -111,7 +111,8 @@
       "play_through_just_for_me": false,
       "preferred_name": null,
       "role": "owner",
-      "seerr_user_id": null
+      "seerr_user_id": null,
+      "ui_new_look": false
     },
     "youth": {
       "gate_active": false,

@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A "New look" switch.** The owner can try the redesigned Projectionist from Settings → Profile; it is off by default and per profile. With it on, the new app shell (four labelled tabs, Ask the curator, one account menu) replaces the top bar, and every redesigned screen follows the same switch. With it off, nothing changes. Turn it off from the account menu.
+
 ### Fixed
 
+- **Continue Watching and resume are yours alone.** Your Continue Watching, where a title resumes and which episode a show starts on now come only from what you watched. Before, every member saw one shared shelf (the server account's Plex shelf, or the household's progress), so one member could see another's viewing. Plex's own shelf is used only when you signed in with your own Plex account.
 - **The weekly letter names its picks.** Each pick shows its title and year next to its reason; before, the letter said it had picked a few and listed only the reasons.
 - **Each member hears their own curator in the weekly letter.** A member who chose a voice gets that voice; everyone else gets the household curator, as before.
 

@@ -11,7 +11,8 @@ import { openAccountMenu } from "./fixtures/helpers";
 
 // App shell (design/specs/app-shell.md): four labelled tabs, "Ask the curator",
 // the Inbox bell and one account menu at 900px and wider; a phone top bar,
-// bottom tabs and an account sheet below.
+// bottom tabs and an account sheet below. The shell shows only when the
+// profile's "New look" switch is on; these tests sign in with it on.
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -30,7 +31,7 @@ async function signIn(page: Page, viewer: Viewer, { live = true } = {}) {
     live_channels_ready: live,
   });
   if (live) await mockLiveChannelsHousehold(page);
-  await mockAuthUser(page, viewer as never);
+  await mockAuthUser(page, { ...viewer, ui_new_look: true } as never);
 }
 
 async function focusedTestId(page: Page) {
@@ -258,5 +259,71 @@ test.describe("App shell", () => {
       .analyze();
     const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
     expect(serious, JSON.stringify(serious.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 2)).toEqual([]);
+  });
+});
+
+test.describe("New look switch", () => {
+  test.beforeEach(async ({ page }) => {
+    resetMockCertifications();
+    await mockCuratorApis(page);
+  });
+
+  /** A profile whose switch the page can read and save, like the real /api/auth/me. */
+  async function signInWithSwitch(page: Page, viewer: Viewer, on = false) {
+    await mockFeatures(page, { multi_user_enabled: true, live_channels_enabled: true, live_channels_ready: true });
+    await mockLiveChannelsHousehold(page);
+    const profile = { ...viewer, ui_new_look: on };
+    await page.route("**/api/auth/me", async (route) => {
+      if (route.request().method() === "PATCH") {
+        const body = route.request().postDataJSON() as { ui_new_look?: boolean };
+        if (body.ui_new_look && viewer.role !== "owner") {
+          await route.fulfill({ status: 403, contentType: "application/json", body: '{"detail":"owner-only"}' });
+          return;
+        }
+        if (typeof body.ui_new_look === "boolean") profile.ui_new_look = body.ui_new_look;
+      }
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: profile }) });
+    });
+    return profile;
+  }
+
+  test("off by default: the classic bar, unchanged", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signInWithSwitch(page, OWNER);
+    await page.goto("/explore");
+    await expect(page.getByTestId("app-nav-toggle")).toBeVisible();
+    await expect(page.getByTestId("account-menu-button")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.dataset.look ?? "")).toBe("");
+  });
+
+  test("the owner turns it on in Settings → Profile and off from the account menu", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    const profile = await signInWithSwitch(page, OWNER);
+    await page.goto("/settings/profile");
+    const toggle = page.getByTestId("new-look-toggle");
+    await expect(toggle).not.toBeChecked();
+    await toggle.check();
+    await expect(page.getByTestId("account-menu-button")).toBeVisible();
+    expect(profile.ui_new_look).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.dataset.look)).toBe("new");
+
+    // It stays on across pages.
+    await page.goto("/explore");
+    await expect(page.getByTestId("app-topbar-peers").getByRole("link")).toHaveText(["Explore", "Live", "Library", "Search"]);
+
+    const menu = await openAccountMenu(page);
+    await expect(menu.getByTestId("account-menu-new-look")).toHaveAttribute("aria-checked", "true");
+    await menu.getByTestId("account-menu-new-look").click();
+    await expect(page.getByTestId("app-nav-toggle")).toBeVisible();
+    await expect(page.getByTestId("account-menu-button")).toHaveCount(0);
+    expect(profile.ui_new_look).toBe(false);
+  });
+
+  test("members don't see the switch", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signInWithSwitch(page, MEMBER);
+    await page.goto("/settings/profile");
+    await expect(page.getByTestId("settings-profile")).toBeVisible();
+    await expect(page.getByTestId("new-look-panel")).toHaveCount(0);
   });
 });

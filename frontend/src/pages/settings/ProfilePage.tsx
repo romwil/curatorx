@@ -14,6 +14,7 @@ import {
 } from "../../api/client";
 import SettingsPageHeader from "../../components/settings/SettingsPageHeader";
 import SettingsPanel from "../../components/settings/SettingsPanel";
+import NewLookPanel from "../../components/settings/NewLookPanel";
 import { householdPlaybackRedirect } from "../../lib/householdPlaybackRedirect.js";
 import WeatherLocationPicker from "../../components/weather/WeatherLocationPicker";
 import UserAvatar from "../../components/UserAvatar";
@@ -499,6 +500,8 @@ export default function ProfilePage() {
             ))}
           </div>
         </SettingsPanel>
+
+        <NewLookPanel />
 
         <SettingsPanel
           title="Playback"
