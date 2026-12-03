@@ -48,7 +48,6 @@ import {
   liveUiStatusFromTheater,
   commitLiveUserPlaybackStatus,
   toggleLiveVideoPlayback,
-  nudgeLiveVideoPaint,
   tryPlayLiveVideo,
 } from "./liveChannels.ts";
 
@@ -327,25 +326,6 @@ describe("liveChannels helpers", () => {
     assert.equal(globalThis.__projectionistLiveDiag[1].event, "c");
   });
 
-  it("nudges the video layer after a Guide preview resize", () => {
-    assert.equal(nudgeLiveVideoPaint(null), false);
-    const calls = [];
-    const video = {
-      style: { opacity: "" },
-      offsetWidth: 320,
-      getBoundingClientRect() {
-        return { width: 320, height: 180 };
-      },
-      requestVideoFrameCallback(cb) {
-        calls.push("rvfc");
-        cb(0);
-      },
-    };
-    assert.equal(nudgeLiveVideoPaint(video), true);
-    assert.equal(video.style.opacity, "");
-    assert.deepEqual(calls, ["rvfc"]);
-  });
-
   it("toggles live playback and muted-first autoplay recovery", async () => {
     const playing = {
       paused: false,
@@ -459,6 +439,25 @@ describe("liveChannels helpers", () => {
     assert.equal(osd.secondsElapsed, 600);
     assert.equal(osd.secondsRemaining, 3000);
     assert.ok(osd.percent > 0);
+  });
+
+  it("an engine pad clip plays and the pad's end time is the hard cut", () => {
+    const nowMs = 1_700_000_000_000;
+    const plan = flexPlaybackPlan(
+      {
+        is_flex: true,
+        ends_at: nowMs / 1000 + 12,
+        stream_url: "/api/playback/sessions/sess-1/tok/master.m3u8",
+        playback_kind: "hls",
+        engine_session: true,
+        session_id: "sess-1",
+      },
+      nowMs,
+    );
+    assert.equal(plan.play, true);
+    assert.equal(plan.slate, false);
+    assert.equal(plan.progressive, false);
+    assert.equal(plan.holdMs, 12_000);
   });
 
   it("flex tune with a filler URL plays instead of leaving a black video", () => {
