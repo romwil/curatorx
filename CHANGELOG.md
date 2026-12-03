@@ -6,6 +6,10 @@
 
 - **A "New look" switch.** The owner can try the redesigned Projectionist from Settings → Profile; it is off by default and per profile. With it on, the new app shell (four labelled tabs, Ask the curator, one account menu) replaces the top bar, and every redesigned screen follows the same switch. With it off, nothing changes. Turn it off from the account menu.
 
+### Changed
+
+- **Filler folders have their own setting.** Admin → Live → Filler folders is saved as `live.filler_binds`, no longer under `tunarr`, so a clean-up of the old broadcast settings cannot take it. Existing folders move over automatically the first time settings load; nothing is deleted. For one release the old `tunarr.filler_binds` is kept equal to the new list so a roll back to an earlier version keeps your folders. `PROJECTIONIST_TUNARR_FILLER_BINDS` is deprecated: it still overrides the Admin list when set, with a warning in the log. The host mount variable `PROJECTIONIST_FILLER_BINDS` is unchanged.
+
 ### Fixed
 
 - **Resuming a long title in Projectionist lands where you left off.** On a title still being prepared, a resume could start minutes early (wherever preparation had reached) and then save that spot as your progress. Play now waits until it can show the right moment.

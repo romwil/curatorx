@@ -65,6 +65,7 @@ export default function LiveChannelsAdvanced({
   settings,
   persistSettings,
   updateTunarrSettings,
+  updateLiveSettings,
   testing,
   testResults,
   certifications,
@@ -267,8 +268,8 @@ export default function LiveChannelsAdvanced({
                     </div>
                     <p className="wizard-note">
                       Commercial-cut shows often need a few minutes of bumpers between episodes.
-                      Add host folders of trailers / shorts — Projectionist mounts each path into the
-                      broadcast and builds one randomized break list for every channel. Gap fill
+                      Add the folders of trailers / shorts that Projectionist plays between programs;
+                      each folder must be mounted into the Projectionist container. Gap fill
                       caps pads toward :00/:30 (0 = back-to-back). Exclusion skips a named Plex
                       collection (default NoLive) during channel fill.
                     </p>
@@ -305,9 +306,9 @@ export default function LiveChannelsAdvanced({
                             data-testid={`live-channels-filler-remove-${index}`}
                             onClick={() => {
                               const next = fillerBinds.filter((_: any, i: any) => i !== index);
-                              updateTunarrSettings({ filler_binds: next });
+                              updateLiveSettings({ filler_binds: next });
                               persistSettings({
-                                tunarr: { ...(settings.tunarr || {}), filler_binds: next },
+                                live: { ...(settings.live || {}), filler_binds: next },
                               }).catch((error: any) =>
                                 setActionFeedback?.("live-channels", "error", (error as { message?: string }).message, { block: "filler" }),
                               );
@@ -337,10 +338,10 @@ export default function LiveChannelsAdvanced({
                           const path = fillerPathDraft.trim();
                           if (!path) return;
                           const next = [...fillerBinds, path];
-                          updateTunarrSettings({ filler_binds: next });
+                          updateLiveSettings({ filler_binds: next });
                           setFillerPathDraft?.("");
                           persistSettings({
-                            tunarr: { ...(settings.tunarr || {}), filler_binds: next },
+                            live: { ...(settings.live || {}), filler_binds: next },
                           })
                             .then(() =>
                               setActionFeedback?.("live-channels",

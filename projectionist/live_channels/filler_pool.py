@@ -1,7 +1,7 @@
 """Local filler pool: the owner's short clips, owned by Projectionist.
 
 A flex pad between two programmes plays short clips (commercials, bumpers)
-from the folders in ``tunarr.filler_binds``. This module walks those folders
+from the folders in ``live.filler_binds``. This module walks those folders
 as seen **inside this container**, keeps the video files that are 1 s to 15
 min long, probes each once (size + mtime keyed, cached in the data dir), and
 hands out clips in a seeded rotation with a per-station repeat cooldown.

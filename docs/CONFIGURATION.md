@@ -133,7 +133,8 @@ Default values (also in `config/settings.example.json`):
 | `PROJECTIONIST_TUNARR_HDHR_PORT` | Preferred managed Tunarr HDHR host port (probed; default start **15004**) |
 | `PROJECTIONIST_TUNARR_IMAGE` | When set, wins over `tunarr.image_tag` (deploy pin) |
 | `PROJECTIONIST_TUNARR_MEDIA_BINDS` | Comma-separated Docker binds for Tunarr media (e.g. `/mnt/user/data/media:/data/media:ro`). Must match Plex on-disk paths inside Tunarr so ffmpeg can seek local files; without this, cold Live TV tunes often end immediately in Plex |
-| `PROJECTIONIST_TUNARR_FILLER_BINDS` | Comma-separated host folders (or `host:container:ro` binds) of short programming for Live Channels continuity. Bare host paths auto-map under `/data/filler/<basename>`. Wins over `tunarr.filler_binds` in settings when set |
+| `PROJECTIONIST_TUNARR_FILLER_BINDS` | **Deprecated.** Filler folders are now `live.filler_binds`, edited in Admin → Live → Filler folders. When this variable is set it still overrides the Admin list (and logs a warning once); unset it. There is no replacement variable. It is not the host mount variable `PROJECTIONIST_FILLER_BINDS` (below) |
+| `PROJECTIONIST_FILLER_BINDS` | **Host only.** Read by `scripts/unraid-rollout.sh` (`host:container:ro`, comma-separated) and turned into read-only `-v` mounts. The app never reads it. The container path must match a folder listed in Admin → Live → Filler folders |
 | `PROJECTIONIST_DOCKER_ORCHESTRATION` | When set (`1`/`true`/`yes`/`on`), wins over `tunarr.docker_orchestration` |
 | `PROJECTIONIST_HOST_DATA_DIR` (alias `HOST_DATA_DIR`) | Host path of the Config volume for managed Tunarr Docker binds (e.g. `/mnt/user/appdata/projectionist/config`). Required when docker.sock is mounted so Tunarr is not created at host `/config/tunarr` |
 | `PROJECTIONIST_HOST_IP` / `HOST_IP` | Optional LAN IP used to derive Plex attach URLs when `tunarr.public_url` is unset and Admin is opened via a Docker-only host |

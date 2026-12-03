@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 from urllib.request import Request, urlopen
 
+from projectionist.live_channels.filler import settings_filler_binds
 from projectionist.live_channels.guide import build_on_now_snapshot
 from projectionist.live_channels.plex_attach import (
     probe_existing_plex_livetv,
@@ -727,7 +728,7 @@ def build_live_channels_status(settings: Any) -> Dict[str, Any]:
             "channel_number_base": int(getattr(tunarr, "channel_number_base", 100) or 100)
             if tunarr
             else 100,
-            "filler_binds": list(getattr(tunarr, "filler_binds", None) or []) if tunarr else [],
+            "filler_binds": settings_filler_binds(settings),
             "media_binds": list(getattr(tunarr, "media_binds", None) or []) if tunarr else [],
             "pad_flex_max_minutes": int(
                 getattr(tunarr, "pad_flex_max_minutes", 15) or 15

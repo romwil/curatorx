@@ -847,6 +847,13 @@ export default function ConfigPage() {
     }));
   }
 
+  function updateLiveSettings(patch: JsParam) {
+    setSettings((prev: JsParam) => ({
+      ...prev,
+      live: { ...(prev?.live || {}), ...patch },
+    }));
+  }
+
   function updateYouthSettings(patch: JsParam) {
     setSettings((prev: JsParam) => ({
       ...prev,
@@ -2223,6 +2230,7 @@ export default function ConfigPage() {
             settings={settings}
             persistSettings={persistSettings}
             updateTunarrSettings={updateTunarrSettings}
+            updateLiveSettings={updateLiveSettings}
             updateFeatureFlags={updateFeatureFlags}
             setSettings={setSettings}
             testing={testing}

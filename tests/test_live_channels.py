@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from projectionist.config_store import FeatureFlags, Settings, TunarrSettings, load_merged_settings, save_settings
+from projectionist.config_store import FeatureFlags, LiveSettings, Settings, TunarrSettings, load_merged_settings, save_settings
 from projectionist.library.db import BOOTSTRAP_OWNER_ID, Database
 from projectionist.live_channels.guide import (
     DUAL_WATCH_HINT,
@@ -3415,7 +3415,7 @@ class ContinuityFillerTests(unittest.TestCase):
         ]
         client.create_filler_list.return_value = {"id": "fl-1"}
         settings = Settings(
-            tunarr=TunarrSettings(
+            live=LiveSettings(
                 filler_binds=["/mnt/a:/data/filler/a:ro", "/mnt/b:/data/filler/b:ro"]
             )
         )

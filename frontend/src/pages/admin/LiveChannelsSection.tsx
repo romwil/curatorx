@@ -22,6 +22,7 @@ type LiveAdminShared = {
   settings?: SettingsBag;
   persistSettings?: PersistSettings;
   updateTunarrSettings?: (patch: Record<string, unknown>) => void;
+  updateLiveSettings?: (patch: Record<string, unknown>) => void;
   updateFeatureFlags?: (patch: Record<string, unknown>) => void;
   setSettings?: (next: unknown) => void;
 } & Record<string, unknown>;
