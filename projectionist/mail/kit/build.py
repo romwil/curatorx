@@ -524,12 +524,11 @@ def house_letter_email(
             )
         )
     paragraphs = [str(p.get("text") or "") for p in (letter.get("paragraphs") or []) if p.get("kind") in {"hours", "dead_weight"}]
-    footer = notification_footer(
-        db,
+    footer = kit_footer(
         settings,
-        user_id=str(owner.get("id") or ""),
-        kind="digest",
         why=f"You turned on the weekly house letter. Change it in {manage_label}.",
+        settings_path="/admin/newsletters",
+        settings_label="Newsletter settings",
     )
     return layouts.house_letter(
         layouts.HouseLetterData(

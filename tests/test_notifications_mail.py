@@ -454,11 +454,17 @@ class NotificationPlatformTests(unittest.TestCase):
         self.assertTrue(content.get("quiet"))
         self.assertIn("Quiet week", content["body"])
         self.assertIn("Settings → Notifications", content["body"])
-        # A member with nothing linked this week gets no note at all.
+        # A quiet week still sends when something is new in the collection
+        # (the letter carries it); with nothing new and nothing to pick up it does not.
         result = deliver_weekly_newsletters(self.db, settings)
-        self.assertEqual(result["delivered"], 0)
-        self.assertGreaterEqual(result["skipped_empty"], 1)
-        self.assertEqual(self.db.list_notifications_for_user(user["id"], kinds=["digest"]), [])
+        self.assertEqual(result["delivered"], 1)
+        self.assertEqual(result["skipped_empty"], 0)
+        with self.db.connect() as conn:
+            conn.execute("DELETE FROM library_items")
+            conn.execute("DELETE FROM user_notifications")
+        empty = deliver_weekly_newsletters(self.db, settings)
+        self.assertEqual(empty["delivered"], 0)
+        self.assertGreaterEqual(empty["skipped_empty"], 1)
 
     def test_weekly_newsletter_scoped_skips_opt_out(self) -> None:
         self._enable_multi_user()

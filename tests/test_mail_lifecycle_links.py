@@ -164,9 +164,9 @@ class LifecycleMailTests(unittest.TestCase):
             with patch("projectionist.mail.send_mail") as send:
                 result = deliver_weekly_letter(db, _settings(domain="movies.example.com"), force=True)
         self.assertEqual(result["emailed"], 1)
-        kwargs = send.call_args.kwargs
-        self.assertIn("Stop these emails: https://movies.example.com/admin/newsletters", kwargs["body_text"])
-        self.assertEqual(kwargs["list_unsubscribe"], "https://movies.example.com/admin/newsletters")
+        rendered = send.call_args.kwargs["rendered"]
+        self.assertIn("https://movies.example.com/admin/newsletters", rendered.text)
+        self.assertEqual(rendered.list_unsubscribe, "https://movies.example.com/admin/newsletters")
 
 
 class InviteMailTests(unittest.TestCase):
