@@ -1,0 +1,537 @@
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  addWatchlistPin,
+  getShowSeasons,
+  removeWatchlistPin,
+} from "../api/client";
+import BackLink from "../components/BackLink";
+import BulkLibraryDeleteDialog from "../components/BulkLibraryDeleteDialog";
+import Button from "../components/Button";
+import MarkBadMediaDialog from "../components/MarkBadMediaDialog";
+import RecommendModal from "../components/RecommendModal";
+import RemovalSummaryDialog from "../components/RemovalSummaryDialog";
+import CuratorWhyCard from "../components/title/CuratorWhyCard";
+import TitleDetails from "../components/title/TitleDetails";
+import TitleEpisodes, { type NormalizedSeason } from "../components/title/TitleEpisodes";
+import TitleHero from "../components/title/TitleHero";
+import TitleRailsNew from "../components/title/TitleRailsNew";
+import AppShell from "../layouts/AppShell";
+import { usePageName } from "../hooks/useRouteAnnounce";
+import { useTitleDetail } from "../hooks/useTitleDetail.js";
+import { useTitleDetailInteractions } from "../hooks/useTitleDetailInteractions.js";
+import { resolveBackTarget, ROUTES } from "../lib/backNav.js";
+import { exploreCastPath, personPath, tagPath } from "../lib/browseLinks.js";
+import {
+  canOwnerDeleteLibraryTitle,
+  LIBRARY_DELETE_NOTICE_KEY,
+} from "../lib/bulkLibraryDelete.js";
+import { titlePageName } from "../lib/routeTitles";
+import { normalizeShowSeasonsPayload } from "../lib/showSeasons.js";
+import {
+  extractAboutChips,
+  extractCastMembers,
+  selectInitialSeasonNumber,
+  type TitleReason,
+  type TitleResume,
+} from "../lib/titleDetailNew";
+import { focusTrailerFrame, trailerEmbedUrl } from "../lib/trailerEmbed";
+
+function buildNormalizedSeasons(rawPayload: any): {
+  seasons: NormalizedSeason[];
+  totalSeasons: number;
+  totalEpisodes: number;
+  watchedEpisodes: number;
+} {
+  const norm = normalizeShowSeasonsPayload(rawPayload);
+  const rawSeasons = Array.isArray(rawPayload?.seasons) ? rawPayload.seasons : [];
+  let watchedEpisodes = 0;
+
+  const seasons: NormalizedSeason[] = norm.seasons.map((season: any, sIdx: number) => {
+    const rawSeason = rawSeasons[sIdx];
+    const rawEps = Array.isArray(rawSeason?.episodes) ? rawSeason.episodes : [];
+    const episodes = (season.episodes || []).map((ep: any, eIdx: number) => {
+      const rawEp = rawEps[eIdx] || {};
+      if (!ep.unwatched) watchedEpisodes += 1;
+      return {
+        ...ep,
+        summary: String(rawEp.summary || rawEp.overview || "").trim(),
+        still_url: String(rawEp.still_url || rawEp.thumb_url || "").trim(),
+        progress_pct: Number(rawEp.progress_pct || 0) || 0,
+        remaining_ms: Number(rawEp.remaining_ms || 0) || 0,
+      };
+    });
+    return {
+      season_number: season.season_number,
+      episode_count: season.episode_count,
+      watched_count: season.watched_count,
+      episodes,
+    };
+  });
+
+  return {
+    seasons,
+    totalSeasons: norm.total_seasons || seasons.length,
+    totalEpisodes: norm.total_episodes || seasons.reduce((acc, s) => acc + s.episodes.length, 0),
+    watchedEpisodes,
+  };
+}
+
+export default function TitleDetailPageNew() {
+  const { mediaType, itemId } = useParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const idType = searchParams.get("id_type") || "tmdb";
+
+  const [trailerOpen, setTrailerOpen] = useState(false);
+  const [recommendOpen, setRecommendOpen] = useState(false);
+  const [storyExpanded, setStoryExpanded] = useState(false);
+
+  const { detail, setDetail, error, loading }: any = useTitleDetail({
+    mediaType,
+    itemId,
+    idType,
+    enabled: true,
+  });
+
+  const [onList, setOnList] = useState(false);
+  const [pinId, setPinId] = useState<string | null>(null);
+  const [listBusy, setListBusy] = useState(false);
+
+  const [seasons, setSeasons] = useState<NormalizedSeason[]>([]);
+  const [seasonsCount, setSeasonsCount] = useState(0);
+  const [totalEpisodes, setTotalEpisodes] = useState(0);
+  const [watchedEpisodes, setWatchedEpisodes] = useState(0);
+  const [activeSeason, setActiveSeason] = useState<number | null>(null);
+  const [seasonsLoading, setSeasonsLoading] = useState(false);
+  const [seasonsError, setSeasonsError] = useState("");
+
+  usePageName(loading ? "" : titlePageName(detail));
+
+  // Sync watchlist state when title detail loads/changes
+  useEffect(() => {
+    setOnList(Boolean(detail?.on_list));
+    setPinId(detail?.watchlist_pin_id ? String(detail.watchlist_pin_id) : null);
+    setStoryExpanded(false);
+  }, [detail?.on_list, detail?.watchlist_pin_id, detail?.tmdb_id, detail?.rating_key]);
+
+  // Load TV show seasons when viewing an in-library show
+  useEffect(() => {
+    const isShow = detail?.media_type === "show" && Boolean(detail?.in_library);
+    if (!isShow) {
+      setSeasons([]);
+      setSeasonsCount(0);
+      setTotalEpisodes(0);
+      setWatchedEpisodes(0);
+      setActiveSeason(null);
+      setSeasonsLoading(false);
+      setSeasonsError("");
+      return undefined;
+    }
+    let cancelled = false;
+    setSeasonsLoading(true);
+    setSeasonsError("");
+    const showId = detail?.library_item_id ?? null;
+    getShowSeasons({
+      showId,
+      tmdbId: showId == null ? (detail?.tmdb_id ?? null) : null,
+      tvdbId: showId == null && detail?.tmdb_id == null ? (detail?.tvdb_id ?? null) : null,
+    })
+      .then((payload) => {
+        if (cancelled) return;
+        const parsed = buildNormalizedSeasons(payload);
+        setSeasons(parsed.seasons);
+        setSeasonsCount(parsed.totalSeasons);
+        setTotalEpisodes(parsed.totalEpisodes);
+        setWatchedEpisodes(parsed.watchedEpisodes);
+        setActiveSeason(selectInitialSeasonNumber(parsed.seasons, detail?.resume));
+      })
+      .catch((err: any) => {
+        if (cancelled) return;
+        setSeasonsError(err?.message || "Could not load seasons.");
+        setSeasons([]);
+      })
+      .finally(() => {
+        if (!cancelled) setSeasonsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    detail?.in_library,
+    detail?.media_type,
+    detail?.library_item_id,
+    detail?.tmdb_id,
+    detail?.tvdb_id,
+    detail?.resume,
+  ]);
+
+  const interactions = useTitleDetailInteractions({
+    detail,
+    setDetail,
+    onDeleted: ({ notice }: any) => {
+      const backTo = resolveBackTarget(location.state, ROUTES.library);
+      const prevState =
+        location.state && typeof location.state === "object" ? { ...location.state } : {};
+      navigate(backTo, {
+        replace: true,
+        state: {
+          ...prevState,
+          [LIBRARY_DELETE_NOTICE_KEY]: notice,
+        },
+      });
+    },
+    onDeleteSuccess: () => {},
+  });
+
+  useEffect(() => {
+    if (!trailerOpen) return undefined;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setTrailerOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [trailerOpen]);
+
+  async function handleToggleList() {
+    if (!detail || listBusy) return;
+    setListBusy(true);
+    try {
+      if (onList && pinId) {
+        await removeWatchlistPin(pinId);
+        setOnList(false);
+        setPinId(null);
+      } else {
+        const res: any = await addWatchlistPin({
+          media_type: detail.media_type === "show" ? "show" : "movie",
+          title: detail.title || "Untitled",
+          tmdb_id: detail.tmdb_id ?? null,
+          tvdb_id: detail.tvdb_id ?? null,
+          plex_rating_key: detail.rating_key || detail.plex_rating_key || null,
+        });
+        setOnList(true);
+        setPinId(res?.id ? String(res.id) : res?.pin?.id ? String(res.pin.id) : pinId);
+      }
+    } catch {
+      // Keep prior state on failure
+    } finally {
+      setListBusy(false);
+    }
+  }
+
+  if (error) {
+    return (
+      <AppShell className="td-page" testId="title-detail-page" variant="topbar" showTitles={false} mainLandmark>
+        <div className="td-shell-state">
+          <BackLink fallbackTo={ROUTES.explore} testId="title-detail-back" />
+          <p className="error">{error}</p>
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (loading || !detail) {
+    return (
+      <AppShell className="td-page" testId="title-detail-page" variant="topbar" showTitles={false} mainLandmark>
+        <div className="td-shell-state">
+          <p className="td-muted" data-testid="td-loading">
+            Loading…
+          </p>
+        </div>
+      </AppShell>
+    );
+  }
+
+  const isShow = detail.media_type === "show";
+  const trailerKey = String(detail.trailer_youtube_key || "").trim();
+  const canDeleteLibrary = canOwnerDeleteLibraryTitle(detail, {
+    role: interactions.userRole,
+    multiUserEnabled: interactions.multiUserEnabled,
+  });
+
+  const reason: TitleReason | null =
+    detail.reason && typeof detail.reason === "object" && detail.reason.sentence
+      ? (detail.reason as TitleReason)
+      : null;
+  const resume: TitleResume | null =
+    detail.resume && typeof detail.resume === "object" ? (detail.resume as TitleResume) : null;
+
+  const overview = String(detail.overview || "").trim();
+  const { concepts, keywords } = extractAboutChips(detail);
+  const cast = extractCastMembers(detail, 7);
+
+  const storyBlock = overview ? (
+    <section className="td-story" aria-label="Story" data-testid="td-story">
+      <h2 className="td-section-heading">Story</h2>
+      <p className={`td-story-text${storyExpanded ? " is-expanded" : ""}`}>{overview}</p>
+      {overview.length > 220 ? (
+        <button
+          type="button"
+          className="td-story-more"
+          aria-expanded={storyExpanded}
+          onClick={() => setStoryExpanded((v) => !v)}
+          data-testid="td-story-more"
+        >
+          <span>{storyExpanded ? "Less" : "More"}</span>
+          <span className="material-symbols-outlined td-icon-sm" aria-hidden="true">
+            expand_more
+          </span>
+        </button>
+      ) : null}
+    </section>
+  ) : null;
+
+  return (
+    <AppShell
+      className="td-page"
+      testId="title-detail-page"
+      variant="topbar"
+      showTitles={false}
+      mainLandmark
+    >
+      <div className="td-root" data-testid="td-new-root">
+        {/* 1. Full-bleed hero */}
+        <TitleHero
+          detail={detail}
+          seasonsCount={seasonsCount}
+          actionsProps={{
+            multiUserEnabled: interactions.multiUserEnabled,
+            userRole: interactions.userRole,
+            requestPath: interactions.requestPath,
+            onList,
+            listBusy,
+            onToggleList: handleToggleList,
+            addStatus: interactions.addStatus,
+            addMessage: interactions.addMessage,
+            watchStatus: interactions.watchStatus,
+            watchMessage: interactions.watchMessage,
+            deleting: interactions.deleting,
+            markingBadMedia: interactions.badMediaLoading,
+            badMediaMessage: interactions.badMediaMessage,
+            onRequestAdd: interactions.handleRequestAdd,
+            onToggleWatched: interactions.handleToggleWatched,
+            onOpenTrailer: () => setTrailerOpen(true),
+            onOpenRecommend: () => setRecommendOpen(true),
+            onOpenDelete: interactions.openLibraryDelete,
+            onOpenMarkBadMedia: interactions.openMarkBadMedia,
+          }}
+        />
+
+        <div className="td-content">
+          {/* 2. Curator "why I picked this for you" card — hidden when no specific reason */}
+          <CuratorWhyCard
+            curator={detail.curator}
+            reason={reason}
+            title={detail.title}
+          />
+
+          {/* 3. Two-column body */}
+          <div className={`td-body${isShow ? " is-show" : " is-movie"}`}>
+            <div className="td-col-main">
+              {isShow && detail.in_library ? (
+                <TitleEpisodes
+                  seasons={seasons}
+                  activeSeason={activeSeason}
+                  onSelectSeason={setActiveSeason}
+                  loading={seasonsLoading}
+                  error={seasonsError}
+                  resume={resume}
+                />
+              ) : (
+                <>
+                  {storyBlock}
+
+                  {concepts.length > 0 || keywords.length > 0 ? (
+                    <section
+                      className="td-about"
+                      aria-label="What it's about"
+                      data-testid="td-about"
+                    >
+                      <h2 className="td-section-heading">What it&apos;s about</h2>
+                      <div className="td-chip-row">
+                        {concepts.map((concept) => (
+                          <Link
+                            key={`concept-${concept}`}
+                            to={tagPath(concept)}
+                            className="td-chip td-chip-concept"
+                          >
+                            {concept}
+                          </Link>
+                        ))}
+                        {keywords.map((kw) => (
+                          <Link
+                            key={`kw-${kw}`}
+                            to={tagPath(kw)}
+                            className="td-chip td-chip-keyword"
+                          >
+                            #{kw}
+                          </Link>
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
+
+                  {cast.length > 0 ? (
+                    <section className="td-cast" aria-label="Cast" data-testid="td-cast">
+                      <h2 className="td-section-heading">Cast</h2>
+                      <ul className="td-cast-grid">
+                        {cast.map((member) => {
+                          const to =
+                            personPath(member.tmdbPersonId) || exploreCastPath(member.name);
+                          const inner = (
+                            <>
+                              <span className="td-cast-avatar" aria-hidden="true">
+                                {member.profileUrl ? (
+                                  <img
+                                    src={member.profileUrl}
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                  />
+                                ) : (
+                                  <span className="td-cast-initials">{member.initials}</span>
+                                )}
+                              </span>
+                              <span className="td-cast-name">{member.name}</span>
+                              {member.character ? (
+                                <span className="td-cast-role">{member.character}</span>
+                              ) : null}
+                            </>
+                          );
+                          return (
+                            <li key={member.name} className="td-cast-item">
+                              {to ? (
+                                <Link to={to} className="td-cast-link">
+                                  {inner}
+                                </Link>
+                              ) : (
+                                <div className="td-cast-link">{inner}</div>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  ) : null}
+                </>
+              )}
+            </div>
+
+            <aside className="td-col-aside" aria-label="Title information">
+              {isShow && detail.in_library ? storyBlock : null}
+              <TitleDetails
+                detail={detail}
+                seasonsCount={seasonsCount}
+                totalEpisodes={totalEpisodes}
+                watchedEpisodes={watchedEpisodes}
+                onRatingSaved={(savedStars) => {
+                  setDetail((prev: any) =>
+                    prev ? { ...prev, user_stars: savedStars } : prev,
+                  );
+                }}
+              />
+            </aside>
+          </div>
+
+          {/* 4. Rails (at most three; hidden when empty) */}
+          <TitleRailsNew
+            mediaType={mediaType}
+            itemId={itemId}
+            idType={idType}
+            detail={detail}
+          />
+        </div>
+      </div>
+
+      {/* Modals reused from existing app */}
+      {trailerOpen && trailerKey ? (
+        <div
+          className="trailer-modal-backdrop"
+          data-testid="trailer-modal"
+          onClick={() => setTrailerOpen(false)}
+        >
+          <div
+            className="trailer-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Trailer for ${detail.title}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="trailer-modal-header">
+              <h2>Trailer</h2>
+              <div className="trailer-modal-actions">
+                <a
+                  className="btn-link ghost"
+                  href={`https://www.youtube.com/watch?v=${encodeURIComponent(trailerKey)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open on YouTube
+                </a>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-testid="close-trailer-modal"
+                  onClick={() => setTrailerOpen(false)}
+                >
+                  Close
+                </Button>
+              </div>
+            </div>
+            <div className="trailer-modal-frame">
+              <iframe
+                ref={focusTrailerFrame}
+                title={`${detail.title} trailer`}
+                src={trailerEmbedUrl(trailerKey)}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <RecommendModal
+        item={detail}
+        open={recommendOpen}
+        onClose={() => setRecommendOpen(false)}
+      />
+
+      <BulkLibraryDeleteDialog
+        open={interactions.deleteOpen}
+        titles={canDeleteLibrary ? [detail.title || "Untitled"] : []}
+        loading={interactions.deleting}
+        error={interactions.deleteError}
+        onCancel={() => {
+          if (interactions.deleting) return;
+          interactions.setDeleteOpen(false);
+          interactions.setDeleteError("");
+        }}
+        onConfirm={interactions.handleLibraryDeleteConfirm}
+      />
+
+      <MarkBadMediaDialog
+        open={interactions.badMediaOpen}
+        title={detail.title || "Untitled"}
+        mediaType={detail.media_type || "movie"}
+        loading={interactions.badMediaLoading}
+        error={interactions.badMediaError}
+        onCancel={() => {
+          if (interactions.badMediaLoading) return;
+          interactions.setBadMediaOpen(false);
+        }}
+        onConfirm={interactions.handleMarkBadMediaConfirm}
+      />
+
+      <RemovalSummaryDialog
+        open={Boolean(interactions.removalSummary)}
+        result={interactions.removalSummary}
+        cancelRequested={interactions.removalCancelRequested}
+        onCancelRemaining={interactions.cancelRemovalRemaining}
+        onClose={interactions.dismissRemovalSummary}
+      />
+    </AppShell>
+  );
+}
