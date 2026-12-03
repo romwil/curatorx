@@ -558,9 +558,6 @@
 :where(:root[data-look="new"]) .ex-poster-150,
 :where(:root[data-look="new"]) .ex-poster-120 {
   aspect-ratio: 2 / 3;
-  border-radius: var(--radius-sm, 6px);
-  overflow: hidden;
-  background: var(--surface-2);
 }
 
 :where(:root[data-look="new"]) .ex-poster-140 > *,
@@ -790,9 +787,6 @@
 :where(:root[data-look="new"]) .ex-rediscover-poster {
   width: 74px;
   aspect-ratio: 2 / 3;
-  border-radius: var(--radius-sm, 6px);
-  overflow: hidden;
-  background: var(--surface-2);
 }
 
 :where(:root[data-look="new"]) .ex-rediscover-poster > * {

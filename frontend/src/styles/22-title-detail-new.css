@@ -145,11 +145,6 @@
 :where(:root[data-look="new"]) .td-hero-poster {
   width: 220px;
   aspect-ratio: 2 / 3;
-  border-radius: var(--radius-md, 10px);
-  overflow: hidden;
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45);
-  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  background: var(--surface-2);
 }
 
 :where(:root[data-look="new"]) .td-hero-poster > * {
@@ -986,9 +981,6 @@
 
 :where(:root[data-look="new"]) .td-rail-poster {
   aspect-ratio: 2 / 3;
-  border-radius: var(--radius-sm, 8px);
-  overflow: hidden;
-  background: var(--surface-2);
 }
 
 :where(:root[data-look="new"]) .td-rail-poster > * {
@@ -1161,5 +1153,31 @@
   :where(:root[data-look="new"]) .td-rail-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
+  }
+}
+
+/* Posters inside a card link: the frame never clips the Poster's own depth
+ * (17-poster-depth.css), and the whole card lifts the poster on hover/focus. */
+@media (hover: hover) {
+  :where(:root[data-look="new"])
+    :is(.td-rail-card-link, .sr-card__link, .ex-poster-link, .ex-rediscover-card, a):is(:hover, :focus-visible)
+    :is(.td-rail-poster, .sr-card__poster-wrap, .ex-poster-120, .ex-poster-140, .ex-poster-150, .ex-rediscover-poster)
+    > .poster {
+    transform: translateY(-4px) scale(1.04);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+      0 16px 36px rgba(0, 0, 0, 0.4);
+  }
+}
+
+:where(:root[data-look="new"]) :is(.td-rail-card-link, .sr-card__link, .ex-poster-link, .ex-rediscover-card, a):focus-visible :is(.td-rail-poster, .sr-card__poster-wrap, .ex-poster-120, .ex-poster-140, .ex-poster-150, .ex-rediscover-poster) > .poster {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(:root[data-look="new"]) :is(.td-rail-card-link, .sr-card__link, .ex-poster-link, .ex-rediscover-card, a):is(:hover, :focus-visible) :is(.td-rail-poster, .sr-card__poster-wrap, .ex-poster-120, .ex-poster-140, .ex-poster-150, .ex-rediscover-poster) > .poster {
+    transform: none;
   }
 }
