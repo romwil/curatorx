@@ -461,6 +461,25 @@ describe("liveChannels helpers", () => {
     assert.ok(osd.percent > 0);
   });
 
+  it("an engine pad clip plays and the pad's end time is the hard cut", () => {
+    const nowMs = 1_700_000_000_000;
+    const plan = flexPlaybackPlan(
+      {
+        is_flex: true,
+        ends_at: nowMs / 1000 + 12,
+        stream_url: "/api/playback/sessions/sess-1/tok/master.m3u8",
+        playback_kind: "hls",
+        engine_session: true,
+        session_id: "sess-1",
+      },
+      nowMs,
+    );
+    assert.equal(plan.play, true);
+    assert.equal(plan.slate, false);
+    assert.equal(plan.progressive, false);
+    assert.equal(plan.holdMs, 12_000);
+  });
+
   it("flex tune with a filler URL plays instead of leaving a black video", () => {
     const nowMs = 1_700_000_000_000;
     const plan = flexPlaybackPlan(
