@@ -2066,6 +2066,8 @@ def share_saved_library_page(
         recipient_ids.append(rid)
     if not recipient_ids:
         raise HTTPException(status_code=400, detail="Choose at least one recipient")
+    from projectionist.mail.kit.build import notice_email, user_for
+    from projectionist.mail.links import front_door
     from projectionist.notifications import deliver_notification
 
     delivered = []
@@ -2087,6 +2089,19 @@ def share_saved_library_page(
                 from_user_id=user.id,
                 related_id=page["id"],
                 email_subject=f"{from_name} shared “{page_name}”",
+                render=lambda rid=rid: notice_email(
+                    db,
+                    settings,
+                    user_for(db, rid),
+                    kind="library-share",
+                    subject=f"{from_name} shared “{page_name}”",
+                    eyebrow=f"{from_name} shared a page with you",
+                    headline=page_name,
+                    sentence=note or f"{from_name} shared a saved curator page with you.",
+                    button_label="Open the page",
+                    button_url=front_door(settings, f"/library/{page['id']}"),
+                    why="You are getting this because a member of your household shared it with you.",
+                ),
             )
             delivered.append({"user_id": rid, "notification": result.get("notification")})
         except Exception:  # noqa: BLE001

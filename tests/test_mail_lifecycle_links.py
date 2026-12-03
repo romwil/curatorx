@@ -180,10 +180,10 @@ class InviteMailTests(unittest.TestCase):
 
     def test_invite_email_names_inviter_and_expiry(self) -> None:
         message = invite_email(inviter="Will", join_url="https://m.example.com/join?token=t", expires_at=1_800_000_000)
-        self.assertEqual(message["subject"], "Will invited you to join Projectionist")
-        self.assertIn(POSITIONING_SENTENCE, message["text"])
-        self.assertIn("works once and expires on January 15, 2027", message["text"])
-        self.assertIn('href="https://m.example.com/join?token=t"', message["html"])
+        self.assertEqual(message.subject, "Will invited you to join Projectionist")
+        self.assertIn(POSITIONING_SENTENCE, message.text)
+        self.assertIn("Works once and expires on January 15, 2027", message.text)
+        self.assertIn('href="https://m.example.com/join?token=t"', message.html)
 
     def test_invite_is_actually_emailed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -201,8 +201,9 @@ class InviteMailTests(unittest.TestCase):
         self.assertTrue(created["emailed"])
         kwargs = send.call_args.kwargs
         self.assertEqual(kwargs["to_email"], "cousin@example.com")
-        self.assertEqual(kwargs["subject"], "Will invited you to join Projectionist")
-        self.assertIn(created["join_url"], kwargs["body_text"])
+        rendered = kwargs["rendered"]
+        self.assertEqual(rendered.subject, "Will invited you to join Projectionist")
+        self.assertIn(created["join_url"], rendered.text)
         self.assertTrue(created["join_url"].startswith("https://movies.example.com/join?token="))
 
 

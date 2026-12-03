@@ -83,6 +83,8 @@ class LetterData:
     season_items: List[Title] = field(default_factory=list)
     live: List[LiveLine] = field(default_factory=list)
     extra_sections: List[Tuple[str, List[str]]] = field(default_factory=list)
+    cta_label: str = ""
+    cta_url: str = ""
     images: List[InlineImage] = field(default_factory=list)
     logo_cid: str = ""
     push_link: str = ""
@@ -233,6 +235,11 @@ def letter(data: LetterData) -> Optional[RenderedEmail]:
         body = "".join(c.paragraph(line, size=14, margin="0 0 6px").html for line in lines)
         rows.append(c.row(c.eyebrow(heading_text).html + body))
         text.append(heading_text.upper() + "\n" + "\n".join(lines))
+
+    if data.cta_label and data.cta_url:
+        cta = c.button(data.cta_label, data.cta_url, large=True)
+        rows.append(c.row(cta.html))
+        text.append(cta.text)
 
     if data.live:
         live = c.live_lines(data.live[:3])

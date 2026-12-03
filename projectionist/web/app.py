@@ -3736,6 +3736,9 @@ def create_recommendations(
                 from_user_id=user.id,
                 related_id=rec["id"],
                 email_subject=email_subject,
+                render=lambda rid=rid, rec=rec, from_name=from_name, intent=intent, email_subject=email_subject: _recommendation_email(
+                    db, settings, rid, rec, from_name=from_name, intent=intent, subject=email_subject
+                ),
             )
         except Exception:  # noqa: BLE001
             logger.exception("Failed to fan out recommendation notification to %s", rid)
@@ -3864,6 +3867,25 @@ def bind_notification_thread(
     return {"notification": row, "session_id": payload.session_id}
 
 
+def _recommendation_email(
+    db: Any, settings: Any, recipient_id: str, rec: Dict[str, Any], *, from_name: str, intent: str, subject: str
+) -> Any:
+    from projectionist.mail.kit.build import one_title_email, user_for
+
+    return one_title_email(
+        db,
+        settings,
+        user_for(db, recipient_id),
+        kind="recommendation",
+        eyebrow=f"{from_name} wants to watch this with you" if intent == "watch_party" else f"{from_name} recommends",
+        item=rec,
+        subject=subject,
+        quote=str(rec.get("message") or "").strip(),
+        from_person=from_name,
+        footer_why="You are getting this because a member of your household sent it to you.",
+    )
+
+
 @app.post("/api/admin/mail/test")
 def test_mail_send(
     payload: MailTestPayload,
@@ -3871,6 +3893,7 @@ def test_mail_send(
 ) -> Dict[str, Any]:
     """Send a test email using the configured SMTP or Resend transport."""
     from projectionist.mail import MailSendError, mail_configured, send_mail
+    from projectionist.mail.kit.build import mail_test_email
     from projectionist.notifications.service import resolve_notification_email
 
     settings = _settings()
@@ -3893,11 +3916,7 @@ def test_mail_send(
         result = send_mail(
             settings,
             to_email=to_email,
-            subject="Projectionist mail test",
-            body_text=(
-                "This is a test message from Projectionist.\n\n"
-                "If you received it, your mail settings are working."
-            ),
+            rendered=mail_test_email(settings),
         )
     except MailSendError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc

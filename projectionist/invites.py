@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import html
 import logging
 import secrets
 from datetime import datetime, timezone
@@ -14,6 +13,8 @@ from urllib.parse import urljoin
 from projectionist.config_store import Settings, invite_required_for_new_users
 from projectionist.library.db import Database
 from projectionist.mail import MailSendError, mail_configured, send_mail
+from projectionist.mail.kit.build import notice_email
+from projectionist.mail.kit.model import RenderedEmail
 from projectionist.mail.links import app_base_url
 from projectionist.web.auth import _hash_password, row_to_current_user_from_dict
 from projectionist.web.ingress import JOIN_LINK_DETAIL
@@ -94,27 +95,30 @@ def _inviter_name(db: Database, owner_id: str) -> str:
     return str(user.get("display_name") or user.get("username") or "").strip()
 
 
-def invite_email(*, inviter: str, join_url: str, expires_at: float) -> Dict[str, str]:
-    """Subject, text, and HTML for an invite email (GRO-009)."""
+def invite_email(
+    *, inviter: str, join_url: str, expires_at: float, settings: Optional[Settings] = None
+) -> RenderedEmail:
+    """The invite email: the Notice layout, one button, the one-time link (GRO-009)."""
     who = inviter or "Someone in your household"
     day = datetime.fromtimestamp(float(expires_at), tz=timezone.utc)
     expires = f"{day:%B} {day.day}, {day.year}"
-    subject = f"{who} invited you to join Projectionist"
-    lines = [
-        f"{who} invited you to their Projectionist household.",
-        POSITIONING_SENTENCE,
-        f"Your link works once and expires on {expires}.",
-    ]
-    ignore = "If you did not expect this, you can ignore this email."
     is_absolute = join_url.startswith(("http://", "https://"))
-    text = "\n\n".join([*lines, f"Accept the invite: {join_url}", ignore])
-    link = (
-        f'<p><a href="{html.escape(join_url, quote=True)}">Accept invite</a></p>'
-        if is_absolute
-        else f"<p>Accept the invite: {html.escape(join_url)}</p>"
+    return notice_email(
+        None,
+        settings,
+        None,
+        kind="account",
+        subject=f"{who} invited you to join Projectionist",
+        eyebrow="You are invited",
+        headline=f"{who} invited you to their household",
+        sentence=POSITIONING_SENTENCE,
+        facts=[("Your link", f"Works once and expires on {expires}")],
+        button_label="Accept the invite" if is_absolute else "",
+        button_url=join_url if is_absolute else "",
+        second_line="" if is_absolute else f"Accept the invite: {join_url}",
+        security=True,
+        why=f"{who} sent you this invite. If you did not expect it, you can ignore this email.",
     )
-    markup = "".join(f"<p>{html.escape(line)}</p>" for line in lines) + link + f"<p>{html.escape(ignore)}</p>"
-    return {"subject": subject, "text": text, "html": markup}
 
 
 def create_household_invite(
@@ -167,15 +171,10 @@ def create_household_invite(
             inviter=_inviter_name(db, owner_id),
             join_url=join_url,
             expires_at=expires_at,
+            settings=settings,
         )
         try:
-            send_mail(
-                settings,
-                to_email=str(email),
-                subject=message["subject"],
-                body_text=message["text"],
-                body_html=message["html"],
-            )
+            send_mail(settings, to_email=str(email), rendered=message)
             mailed = True
         except MailSendError:
             logger.exception("Could not email invite to %s", email)
