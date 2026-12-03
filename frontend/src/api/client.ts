@@ -2007,6 +2007,11 @@ export async function getPerson(tmdbPersonId?: string | number | null) {
   return api(`/person/${encodeURIComponent(String(tmdbPersonId ?? ""))}`);
 }
 
+/** A person's credits that are not in the library. Runs only on Search beyond. */
+export async function getPersonBeyond(tmdbPersonId?: string | number | null) {
+  return api(`/person/${encodeURIComponent(String(tmdbPersonId ?? ""))}/beyond`);
+}
+
 export async function resolvePerson(name: string) {
   const params = new URLSearchParams({ name: String(name || "").trim() });
   return api(`/person/resolve?${params}`);

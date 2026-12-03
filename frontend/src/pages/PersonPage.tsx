@@ -4,6 +4,8 @@ import BackLink from "../components/BackLink";
 import LibraryMediaCard from "../components/LibraryMediaCard";
 import { getPerson } from "../api/client";
 import AppShell from "../layouts/AppShell";
+import { useNewLook } from "../hooks/useNewLook";
+import PersonPageNew from "./PersonPageNew";
 import { ROUTES } from "../lib/backNav.js";
 import {
   filterPersonTitles,
@@ -20,6 +22,15 @@ const ROLE_FILTERS = [
 ];
 
 export default function PersonPage() {
+  const isNewLook = useNewLook();
+  const { tmdbPersonId } = useParams();
+  if (isNewLook) {
+    return <PersonPageNew key={String(tmdbPersonId ?? "")} />;
+  }
+  return <PersonPageClassic />;
+}
+
+function PersonPageClassic() {
   const { tmdbPersonId } = useParams();
   const [person, setPerson] = useState<any | null>(null);
   const [error, setError] = useState("");

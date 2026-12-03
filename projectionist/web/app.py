@@ -2223,6 +2223,7 @@ def person_detail(
     db = _db()
     tmdb_payload: Dict[str, Any] = {}
     filmography_total: Optional[int] = None
+    beyond_total: Optional[int] = None
     if settings.tmdb_api_key:
         try:
             client = TMDBClient(settings.tmdb_api_key)
@@ -2242,6 +2243,13 @@ def person_detail(
                     "known_for_department": str(raw.get("known_for_department") or "").strip(),
                 }
                 filmography_total = TMDBClient.filmography_total_from_combined_credits(raw)
+                from projectionist.library.person_beyond import beyond_count
+
+                beyond_total = beyond_count(
+                    raw.get("combined_credits"),
+                    owned_movies=db.owned_tmdb_ids("movie"),
+                    owned_shows=db.owned_tmdb_ids("show"),
+                )
         except RuntimeError:
             tmdb_payload = {}
 
@@ -2288,7 +2296,13 @@ def person_detail(
         "in_library_count": in_library_count,
         "filmography_total": filmography_total,
         "library_owned_pct": library_owned_pct,
+        # Credits TMDB lists that the library does not have. None: TMDB is not
+        # connected, so the page offers no Search beyond.
+        "beyond_count": beyond_total,
     }
+    from projectionist.library.person_member import attach_person_member_context
+
+    attach_person_member_context(db, settings, user, payload)
     return _sanitize_library_payload(payload, user)
 
 
