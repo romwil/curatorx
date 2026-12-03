@@ -306,30 +306,6 @@ export function shouldBumpOsdFromPointerMove(prev: JsParam, next: JsParam) {
 }
 
 /**
- * Force a compositor refresh after a large container resize (Guide preview ↔ Watch).
- * Browsers can keep audio/progress while the video layer stays blank until nudged.
- * Uses opacity (not transform) so it still works when CSS already promotes the layer.
- * @param {HTMLVideoElement|null|undefined} video
- */
-export function nudgeLiveVideoPaint(video: JsParam) {
-  if (!video || typeof video !== "object") return false;
-  const el = video as HTMLVideoElement;
-  if (typeof el.getBoundingClientRect !== "function") return false;
-  try {
-    const prev = el.style.opacity;
-    el.style.opacity = "0.999";
-    void el.offsetWidth;
-    el.style.opacity = prev || "";
-    if (typeof el.requestVideoFrameCallback === "function") {
-      el.requestVideoFrameCallback(() => {});
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Start playback with muted-first fallback (pop-out / Safari autoplay).
  * @param {HTMLMediaElement|null|undefined} video
  * @returns {Promise<"playing"|"ready"|"idle">}

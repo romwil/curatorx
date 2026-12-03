@@ -2347,21 +2347,21 @@ html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live
   overflow: hidden;
 }
 
-.live-player-slot--stage .live-player--shell,
-.live-page--guide-watching .live-player-slot--preview .live-player--shell,
-.live-page--guide-watching .live-player--guide-preview {
+/* The player shell fills its slot. `.theater-player.live-player` (13-watch.css,
+   loaded later) sets position: relative at the same (0,2,0) specificity, which
+   used to win: the shell fell back to height: 100% of a parent with no definite
+   height, collapsed to 0 px, and the video vanished in Watch. Measured in
+   e2e/live-watch-fills-stage.spec.ts. These selectors carry .theater-player so
+   they win on specificity, not on file order. */
+.live-player-slot--stage .theater-player.live-player--shell,
+.live-page--guide-watching .live-player-slot--preview .theater-player.live-player--shell,
+.live-page--guide-watching .theater-player.live-player--guide-preview {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   flex: none;
   min-height: 0;
-}
-
-/* Promote the video layer so large preview↔stage resizes repaint reliably. */
-.live-player-slot .theater-player-video.live-player-video {
-  transform: translateZ(0);
-  backface-visibility: hidden;
 }
 
 /* Program sheet */
