@@ -510,5 +510,29 @@ class RealEngineTests(_Base):
         filler_session.stop_filler_sessions("owner", "ch-b")
 
 
+class UnplayableMemoryTests(unittest.TestCase):
+    def setUp(self) -> None:
+        filler_session.reset_filler_sessions()
+
+    def _clip(self, mtime_ns: int = 1, size: int = 10) -> filler_pool.FillerClip:
+        return filler_pool.FillerClip(
+            pool_id="abc", root="/r", relative="a.mp4", duration_ms=5000, size=size, mtime_ns=mtime_ns
+        )
+
+    def test_a_clip_that_failed_is_skipped_for_now(self) -> None:
+        filler_session._mark_unplayable(self._clip(), 100.0)
+        self.assertTrue(filler_session._is_unplayable(self._clip(), 101.0))
+
+    def test_a_clip_replaced_in_place_is_tried_again(self) -> None:
+        filler_session._mark_unplayable(self._clip(mtime_ns=1), 100.0)
+        self.assertFalse(filler_session._is_unplayable(self._clip(mtime_ns=2), 101.0))
+        self.assertFalse(filler_session._is_unplayable(self._clip(size=11), 101.0))
+
+    def test_a_failure_is_forgotten_after_the_retry_window(self) -> None:
+        filler_session._mark_unplayable(self._clip(), 100.0)
+        later = 100.0 + filler_session.UNPLAYABLE_RETRY_SECONDS + 1
+        self.assertFalse(filler_session._is_unplayable(self._clip(), later))
+
+
 if __name__ == "__main__":
     unittest.main()

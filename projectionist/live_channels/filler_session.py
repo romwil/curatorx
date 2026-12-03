@@ -42,8 +42,30 @@ _LOCK = threading.Lock()
 # (user, station) -> (session id, started at, scratch directory)
 _OPEN: Dict[tuple[str, str], tuple[str, float, Optional[Path]]] = {}
 _KEY_LOCKS: Dict[tuple[str, str], threading.Lock] = {}
-# Clips this process found it cannot play, so it does not open them again.
-_UNPLAYABLE: set[str] = set()
+# Clips this process found it cannot play, so it does not open them again. Keyed
+# by the file as it is now (size and mtime) and forgotten after an hour, so a
+# clip replaced in place, or one that failed on a passing error, is tried again.
+_UNPLAYABLE: Dict[tuple[str, int, int], float] = {}
+UNPLAYABLE_RETRY_SECONDS = 3600
+
+
+def _unplayable_key(clip: FillerClip) -> tuple[str, int, int]:
+    return (clip.pool_id, int(clip.size), int(clip.mtime_ns))
+
+
+def _mark_unplayable(clip: FillerClip, now: float) -> None:
+    _UNPLAYABLE[_unplayable_key(clip)] = now
+
+
+def _is_unplayable(clip: FillerClip, now: float) -> bool:
+    key = _unplayable_key(clip)
+    failed_at = _UNPLAYABLE.get(key)
+    if failed_at is None:
+        return False
+    if now - failed_at >= UNPLAYABLE_RETRY_SECONDS:
+        _UNPLAYABLE.pop(key, None)
+        return False
+    return True
 # A viewer who closes the tab never asks for the next clip. Their last session is
 # swept the next time anyone's pad needs a clip, once it is this old.
 _STALE_SECONDS = 20 * 60
@@ -178,7 +200,8 @@ def start_filler_clip(
         now=now,
         max_duration_ms=remaining_ms if remaining_ms and remaining_ms > 0 else None,
     )
-    skip = set(tried) | _UNPLAYABLE
+    skip = set(tried)
+    clock = time.time()
     key = (user_id, str(channel_id))
     # One start per viewer and station at a time: two overlapping tunes must not
     # both pass the stop and leave an untracked session running.
@@ -186,7 +209,7 @@ def start_filler_clip(
         stop_filler_sessions(user_id, channel_id)
         sweep_stale_filler_sessions(time.time())
         for clip in order:
-            if clip.pool_id in skip:
+            if clip.pool_id in skip or _is_unplayable(clip, clock):
                 continue
             if resolve_clip(clip.pool_id, settings, data_dir) is None:
                 continue
@@ -198,13 +221,13 @@ def start_filler_clip(
                 logger.warning("live filler clip could not start: %s", error)
                 continue
             if session is None:
-                _UNPLAYABLE.add(clip.pool_id)
+                _mark_unplayable(clip, clock)
                 continue
             if not session.playable:
                 # open_engine_session registers every session. Drop the one that
                 # cannot play so it does not stay in the table.
                 _stop_session_id(session.session_id, session.directory)
-                _UNPLAYABLE.add(clip.pool_id)
+                _mark_unplayable(clip, clock)
                 continue
             with _LOCK:
                 _OPEN[key] = (session.session_id, time.time(), session.directory)
