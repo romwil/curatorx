@@ -1470,6 +1470,7 @@ async def library_query_endpoint(
     in_sonarr: Optional[bool] = None,
     missing_tmdb_id: bool = False,
     in_progress_only: bool = False,
+    watched_only: bool = False,
     sort: str = "title",
     sort_dir: Optional[Literal["asc", "desc"]] = None,
     offset: int = 0,
@@ -1513,6 +1514,7 @@ async def library_query_endpoint(
             "in_sonarr": in_sonarr,
             "missing_tmdb_id": missing_tmdb_id,
             "in_progress_only": in_progress_only,
+            "watched_only": watched_only,
             "sort": sort,
             "sort_dir": sort_dir,
             "offset": offset,
@@ -1588,7 +1590,7 @@ async def library_export_csv(
 ) -> StreamingResponse:
     """Export the current filtered library view after applying the normal privacy boundary."""
     raw: Dict[str, Any] = dict(request.query_params)
-    for key in ("unwatched_only", "missing_tmdb_id", "in_progress_only"):
+    for key in ("unwatched_only", "missing_tmdb_id", "in_progress_only", "watched_only"):
         if key in raw:
             raw[key] = str(raw[key]).lower() in {"1", "true", "yes", "on"}
     raw["limit"] = 5000
@@ -2066,6 +2068,8 @@ def share_saved_library_page(
         recipient_ids.append(rid)
     if not recipient_ids:
         raise HTTPException(status_code=400, detail="Choose at least one recipient")
+    from projectionist.mail.kit.build import notice_email, user_for
+    from projectionist.mail.links import front_door
     from projectionist.notifications import deliver_notification
 
     delivered = []
@@ -2087,6 +2091,19 @@ def share_saved_library_page(
                 from_user_id=user.id,
                 related_id=page["id"],
                 email_subject=f"{from_name} shared “{page_name}”",
+                render=lambda rid=rid: notice_email(
+                    db,
+                    settings,
+                    user_for(db, rid),
+                    kind="library-share",
+                    subject=f"{from_name} shared “{page_name}”",
+                    eyebrow=f"{from_name} shared a page with you",
+                    headline=page_name,
+                    sentence=note or f"{from_name} shared a saved curator page with you.",
+                    button_label="Open the page",
+                    button_url=front_door(settings, f"/library/{page['id']}"),
+                    why="You are getting this because a member of your household shared it with you.",
+                ),
             )
             delivered.append({"user_id": rid, "notification": result.get("notification")})
         except Exception:  # noqa: BLE001

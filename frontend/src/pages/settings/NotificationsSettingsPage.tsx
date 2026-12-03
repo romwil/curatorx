@@ -11,6 +11,7 @@ import {
   patchAuthMe,
 } from "../../api/client";
 import AdminExecutionCard from "../../components/AdminExecutionCard";
+import { MyLetterPreviewPanel } from "../../components/settings/EmailPreview";
 import AppriseDestinationsEditor from "../../components/settings/AppriseDestinationsEditor";
 import SettingsPageHeader from "../../components/settings/SettingsPageHeader";
 import SettingsPanel from "../../components/settings/SettingsPanel";
@@ -361,6 +362,8 @@ export default function NotificationsSettingsPage() {
           </button>
         </div>
       </form>
+
+      <MyLetterPreviewPanel />
 
       {isOwner ? (
         <SettingsPanel title="Send me this week’s newsletter">
