@@ -254,6 +254,65 @@ class NotificationPlatformTests(unittest.TestCase):
         self.assertEqual(test_resp.status_code, 200, test_resp.text)
         self.assertTrue(test_resp.json()["ok"])
 
+    def test_admin_previews_render_each_layout_with_inline_posters(self) -> None:
+        self._enable_multi_user()
+        self._login(plex_id=50, title="Owner", email="owner50@example.com")
+        resp = self.client.get("/api/admin/mail/previews")
+        self.assertEqual(resp.status_code, 200)
+        layouts_seen = [row["layout"] for row in resp.json()["layouts"]]
+        self.assertEqual(layouts_seen, ["letter", "house_letter", "one_title", "notice", "year_in_review"])
+        letter = resp.json()["layouts"][0]
+        self.assertIn("data:image/jpeg;base64,", letter["html"])
+        self.assertNotIn("cid:", letter["html"])
+        self.assertTrue(letter["text"].strip())
+
+    def test_preview_routes_are_signed_in_and_owner_only_as_named(self) -> None:
+        self._enable_multi_user()
+        self._login(plex_id=51, title="Owner", email="owner51@example.com")
+        self._login(plex_id=52, title="Member", email="member52@example.com")
+        self.assertEqual(self.client.get("/api/admin/mail/previews").status_code, 403)
+        self.assertEqual(
+            self.client.post("/api/admin/mail/previews/send-test", json={"layout": "notice"}).status_code, 403
+        )
+        mine = self.client.get("/api/me/email/letter-preview")
+        self.assertEqual(mine.status_code, 200)
+        self.assertIn("empty", mine.json())
+        self.client.cookies.clear()
+        self.assertIn(self.client.get("/api/me/email/letter-preview").status_code, (401, 403))
+        self.assertIn(self.client.get("/api/admin/mail/previews").status_code, (401, 403))
+
+    def test_preview_send_test_goes_only_to_the_signed_in_person(self) -> None:
+        self._enable_multi_user()
+        owner = self._login(plex_id=53, title="Owner", email="owner53@example.com")
+        unknown = self.client.post("/api/admin/mail/previews/send-test", json={"layout": "nope"})
+        self.assertEqual(unknown.status_code, 400)
+        with patch(
+            "projectionist.mail.send_mail", return_value=MailSendResult(ok=True, provider="resend", message_id="m1")
+        ) as sent:
+            resp = self.client.post("/api/admin/mail/previews/send-test", json={"layout": "notice"})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(resp.json()["to_email"], "owner53@example.com")
+        sent.assert_called_once()
+        self.assertEqual(sent.call_args.kwargs["to_email"], "owner53@example.com")
+        self.assertEqual(sent.call_args.kwargs["rendered"].subject, "New sign-in to your account")
+        del owner
+
+    def test_member_letter_test_sends_the_members_own_letter(self) -> None:
+        self._enable_multi_user()
+        self._login(plex_id=54, title="Owner", email="owner54@example.com")
+        member = self._login(plex_id=55, title="Member", email="member55@example.com")
+        self.db.upsert_library_item(
+            {"rating_key": "rk-new", "media_type": "movie", "title": "Sample New Film", "year": 2024, "added_at": int(time.time())}
+        )
+        with patch(
+            "projectionist.mail.send_mail", return_value=MailSendResult(ok=True, provider="resend", message_id="m2")
+        ) as sent:
+            resp = self.client.post("/api/me/email/letter-test")
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(sent.call_args.kwargs["to_email"], "member55@example.com")
+        self.assertIn("this week's picks from", sent.call_args.kwargs["rendered"].subject)
+        del member
+
     def test_inbox_kinds_and_unread_badge(self) -> None:
         self._enable_multi_user()
         owner = self._login(plex_id=1, title="Owner", email="owner@example.com")

@@ -14,6 +14,7 @@ from typing import Iterable, Optional, Sequence, Tuple
 from projectionist.mail.kit.model import (
     ACCENT,
     ACCENT_PANEL,
+    ACCENT_RGB,
     CARD,
     HAIRLINE,
     MUTED,
@@ -92,7 +93,7 @@ def brand_header(*, aside: str = "", logo_cid: str = "") -> Part:
             f'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:{ACCENT};'
             f'vertical-align:middle;box-shadow:0 0 8px {ACCENT}"></span>'
             '<span style="display:inline-block;width:16px;height:14px;vertical-align:middle;margin-left:-2px;'
-            "background:linear-gradient(90deg,rgba(255,184,0,.55),rgba(255,184,0,0));"
+            f"background:linear-gradient(90deg,rgba({ACCENT_RGB},.55),rgba({ACCENT_RGB},0));"
             'clip-path:polygon(0 40%,100% 0,100% 100%,0 60%)"></span><!--/pj-mark-->&nbsp;Projectionist'
         )
     markup = (
@@ -192,7 +193,7 @@ def sign_off(curator: Curator) -> Part:
 
 def panel(inner: str, *, accent: bool = False) -> str:
     background = ACCENT_PANEL if accent else PANEL
-    shadow = ";box-shadow:inset 0 0 0 1px rgba(255,184,0,.25)" if accent else ""
+    shadow = f";box-shadow:inset 0 0 0 1px rgba({ACCENT_RGB},.25)" if accent else ""
     return (
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
         f'style="background:{background};border-radius:12px{shadow}"><tr><td style="padding:18px 20px">{inner}</td></tr></table>'

@@ -8,6 +8,7 @@ import {
 } from "../api/client";
 import InlineAlert from "../components/InlineAlert";
 import SettingsPageHeader from "../components/settings/SettingsPageHeader";
+import { MailPreviewsPanel } from "../components/settings/EmailPreview";
 import SettingsPanel from "../components/settings/SettingsPanel";
 import SettingsToggle from "../components/settings/SettingsToggle";
 import {
@@ -482,6 +483,8 @@ export default function MailSettingsPage() {
             />
           </div>
         </SettingsPanel>
+
+        <MailPreviewsPanel />
 
         <div className="mail-settings-save-bar">
           <InlineAlert

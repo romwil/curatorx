@@ -61,8 +61,8 @@ def _facts(row: Optional[Mapping[str, Any]]) -> str:
         minutes = 0
     if minutes > 0 and media != "show":
         bits.append(f"{minutes} min")
-    if year and not bits:
-        bits.append(str(year))
+    # The year is already in the title's label; facts carry only what the label lacks.
+    del year
     return " · ".join(bits)
 
 

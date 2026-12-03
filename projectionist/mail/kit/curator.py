@@ -275,6 +275,16 @@ def letter_voice(
     return opener, sign_off, source
 
 
+def _preset_tagline(preset_id: str) -> str:
+    try:
+        from projectionist.persona.presets import get_preset
+
+        preset = get_preset(preset_id) if preset_id else None
+        return str(getattr(preset, "tagline", "") or "") if preset is not None else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def curator_for(
     db: Any,
     settings: Any,
@@ -291,9 +301,12 @@ def curator_for(
     who = member_curator(db, user, for_guest=role == "guest")
     voice = who.get("voice")
     accent = safe_accent((voice or {}).get("accent_color"), _preset_id(voice))
+    tagline = str(who.get("tagline") or "").strip()
+    if not tagline:
+        tagline = _preset_tagline(_preset_id(voice))
     curator = Curator(
         name=str(who.get("name") or "Your curator"),
-        tagline=str(who.get("tagline") or ""),
+        tagline=tagline,
         accent=accent,
         opener=opener,
         sign_off=sign_off or template_sign_off(_preset_id(voice)),

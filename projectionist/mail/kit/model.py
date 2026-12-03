@@ -6,7 +6,9 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
 # Email can't read CSS tokens. This fixed map is 01-tokens.css, Lights Down
-# (design/specs/email.md, "Literal colours"). Nothing else is used.
+# (design/specs/email.md, "Literal colours"). Nothing else is used, and this is
+# the only place a colour literal lives: when the brand palette changes, this
+# map is the one thing to swap (ACCENT_RGB is ACCENT as "r,g,b" for rgba()).
 PAGE = "#0D0D0D"
 CARD = "#111318"
 PANEL = "#171A22"
@@ -16,6 +18,7 @@ BORDER = "#2C313C"
 TEXT = "#E6E2D6"
 MUTED = "#9A958A"
 ACCENT = "#FFB800"
+ACCENT_RGB = "255,184,0"
 ON_ACCENT = "#1A1208"
 ACCENT_PANEL = "#2A2414"
 SUCCESS = "#7DBA98"

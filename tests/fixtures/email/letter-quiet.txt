@@ -1,0 +1,27 @@
+PROJECTIONIST · Week of December 1
+
+Jefferson · your curator
+Slow cinema, strong coffee.
+
+Hi Ada
+Jefferson here. Three films for a quiet week.
+
+PICK UP WHERE YOU LEFT OFF
+Sample Film Four (2011) · 38 min left
+  https://projectionist.example/title/movie/2011
+
+NEW IN THE COLLECTION
+Sample Film Five (2020), Sample Film Six (2021)
+2 new in the collection this week.
+See them all: https://projectionist.example/explore
+
+ON LIVE THIS WEEK
+Channel One · On now · Sample Programme
+
+Lights low, sound up.
+— Jefferson. Tell me what you thought: https://projectionist.example/chat
+
+You are getting this weekly letter because you opted in to newsletters.
+Open Projectionist: https://projectionist.example/
+Email settings: https://projectionist.example/settings/notifications
+Unsubscribe: https://projectionist.example/api/mail/unsubscribe/sample-token
