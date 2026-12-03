@@ -1,13 +1,18 @@
 /* Projectionist app shell. Never stores API, art, or media. */
 import { installableCacheDecision } from "./installable-cache.mjs";
 
-const SHELL_CACHE = "projectionist-shell-v1";
+const SHELL_CACHE = "projectionist-shell-v2";
 const SHELL_URLS = [
   "/offline.html",
   "/manifest.webmanifest",
   "/favicon.svg",
   "/icon-192.png",
   "/icon-512.png",
+  "/favicon.ico",
+  "/favicon-16.png",
+  "/favicon-32.png",
+  "/apple-touch-icon.png",
+  "/icon-maskable-512.png",
 ];
 
 self.addEventListener("install", (event) => {

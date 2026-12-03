@@ -3,25 +3,31 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
+from importlib import resources
 from typing import List, Optional, Sequence, Tuple
 
 # Email can't read CSS tokens. This fixed map is 01-tokens.css, Lights Down
 # (design/specs/email.md, "Literal colours"). Nothing else is used, and this is
 # the only place a colour literal lives: when the brand palette changes, this
 # map is the one thing to swap (ACCENT_RGB is ACCENT as "r,g,b" for rgba()).
-PAGE = "#0D0D0D"
-CARD = "#111318"
-PANEL = "#171A22"
-RAISED = "#1C2029"
-HAIRLINE = "#22262F"
-BORDER = "#2C313C"
-TEXT = "#E6E2D6"
-MUTED = "#9A958A"
-ACCENT = "#FFB800"
-ACCENT_RGB = "255,184,0"
-ON_ACCENT = "#1A1208"
-ACCENT_PANEL = "#2A2414"
+PAGE = "#121010"
+CARD = "#171413"
+PANEL = "#1E1A18"
+RAISED = "#24201E"
+HAIRLINE = "#2A2422"
+BORDER = "#3A322E"
+TEXT = "#F2EAE3"
+MUTED = "#A5978C"
+ACCENT = "#FF6B3D"
+ACCENT_RGB = "255,107,61"
+ON_ACCENT = "#2B0F05"
+ACCENT_PANEL = "#2C1A14"
 SUCCESS = "#7DBA98"
+
+# The brand header (design/brand/email-header.png, 1200x300 shown at 600x150),
+# attached to every kit email as a cid: image.
+BRAND_HEADER_CID = "brand-header@projectionist"
 
 SERIF = "'Fraunces',Georgia,'Times New Roman',serif"
 SANS = "'DM Sans',Helvetica,Arial,sans-serif"
@@ -44,6 +50,15 @@ class InlineImage:
     filename: str = ""
     # Lower numbers are dropped first when the email is over budget.
     priority: int = 1
+
+
+@lru_cache(maxsize=1)
+def brand_header_image() -> InlineImage:
+    """The brand header picture, attached to every kit email (never dropped for budget)."""
+    data = resources.files("projectionist.mail.kit").joinpath("email-header.png").read_bytes()
+    return InlineImage(
+        cid=BRAND_HEADER_CID, data=data, content_type="image/png", filename="projectionist.png", priority=10
+    )
 
 
 @dataclass(frozen=True)

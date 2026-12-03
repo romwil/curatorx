@@ -51,39 +51,38 @@
   --space-8: 48px;
   /* Fallback chamber tokens before FOUC script / theme attrs apply */
   color-scheme: dark;
-  --bg: #0d0d0d;
-  --surface: #101218;
-  --surface-2: #171a22;
-  --surface-raised: #1c2029;
-  --border-subtle: #22262f;
-  --border: #2c313c;
+  --bg: #121010;
+  --surface: #171413;
+  --surface-2: #1e1a18;
+  --surface-raised: #24201e;
+  --border-subtle: #2a2422;
+  --border: #3a322e;
   /* VIS-002 / VIS-024: a stronger boundary than the decorative --border, used
      only for interactive field outlines. ≥3:1 against bg/surface/surface-2/raised. */
-  --border-field: #636d82;
-  --text: #e6e2d6;
-  --muted: #9a958a;
-  --accent: #ffb800;
-  --accent-2: #e0a200;
+  --border-field: #7a6d64;
+  --text: #f2eae3;
+  --muted: #a5978c;
+  --accent: #ff6b3d;
+  --accent-2: #e5532a;
   /* VIS-001 / A11Y-002: fill (--accent, backgrounds/borders) vs ink (--accent-text
-     color, readable amber text/icons). Lights Down keeps the bright fill as its
-     own ink — already ≥4.5:1 on all four dark surfaces — so this theme renders
-     unchanged. */
-  --accent-ink: var(--accent);
-  --accent-soft: rgba(255, 184, 0, 0.14);
-  --accent-text: #1a1208;
-  --danger: #e8918a;
+     color, readable accent text/icons). Lights Down ink is a lighter tint of the
+     fill, ≥4.5:1 on all four dark surfaces (design/specs/brand.md). */
+  --accent-ink: #ff8a63;
+  --accent-soft: rgba(255, 107, 61, 0.14);
+  --accent-text: #2b0f05;
+  --danger: #ff8f9c;
   --success: #7dba98;
   /* VIS-002: status and decorative hues as tokens, not literals. */
   --warning: #e0b25c;
-  --on-danger: #1a1208;
+  --on-danger: #2b0a10;
   --star: #f5c542;
-  --ambient-accent: hsl(36 18% 22%);
+  --ambient-accent: hsl(14 22% 20%);
   --workspace-wash-a: #1a1612;
   --workspace-wash-b: #12151c;
   --workspace-base: #0c0d11;
   /* Ink for a surface that stays dark in both themes (the picture, a poster veil). */
-  --ink-on-media: #e6e2d6;
-  --muted-on-media: #c8c2b4;
+  --ink-on-media: #f2eae3;
+  --muted-on-media: #d1c5ba;
   --picture-black: #000;
   --live-bg: var(--workspace-base);
   --live-panel: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -91,32 +90,38 @@
   font-family: var(--font-body);
   font-size: var(--base-font-size);
   line-height: var(--leading-body);
+  /* Brand mark + lamp (design/specs/brand.md). */
+  --brand-drum: var(--accent);
+  --brand-body: #f2eae3;
+  --brand-lamp: #ffe6cc;
+  --brand-cut: var(--bg);
+  --brand-lamp-glow: rgba(255, 230, 204, 0.45);
 }
 
 /* Cinema Dark / Lights Down — chamber */
 html[data-theme="lights-down"] {
   color-scheme: dark;
-  --bg: #0d0d0d;
-  --surface: #101218;
-  --surface-2: #171a22;
-  --surface-raised: #1c2029;
-  --border-subtle: #22262f;
-  --border: #2c313c;
-  --border-field: #636d82;
-  --text: #e6e2d6;
-  --muted: #9a958a;
-  --accent: #ffb800;
-  --accent-2: #e0a200;
-  --accent-ink: var(--accent);
-  --accent-soft: rgba(255, 184, 0, 0.14);
-  --accent-text: #1a1208;
-  --danger: #e8918a;
+  --bg: #121010;
+  --surface: #171413;
+  --surface-2: #1e1a18;
+  --surface-raised: #24201e;
+  --border-subtle: #2a2422;
+  --border: #3a322e;
+  --border-field: #7a6d64;
+  --text: #f2eae3;
+  --muted: #a5978c;
+  --accent: #ff6b3d;
+  --accent-2: #e5532a;
+  --accent-ink: #ff8a63;
+  --accent-soft: rgba(255, 107, 61, 0.14);
+  --accent-text: #2b0f05;
+  --danger: #ff8f9c;
   --success: #7dba98;
   /* VIS-002: status and decorative hues as tokens, not literals. */
   --warning: #e0b25c;
-  --on-danger: #1a1208;
+  --on-danger: #2b0a10;
   --star: #f5c542;
-  --ambient-accent: hsl(36 18% 22%);
+  --ambient-accent: hsl(14 22% 20%);
   --workspace-wash-a: #1a1612;
   --workspace-wash-b: #12151c;
   --workspace-base: #0c0d11;
@@ -124,33 +129,39 @@ html[data-theme="lights-down"] {
   --live-bg: var(--workspace-base);
   --live-panel: color-mix(in srgb, var(--surface) 92%, transparent);
   --live-line: color-mix(in srgb, var(--text) 12%, transparent);
+  /* Brand mark + lamp (design/specs/brand.md). */
+  --brand-drum: var(--accent);
+  --brand-body: #f2eae3;
+  --brand-lamp: #ffe6cc;
+  --brand-cut: var(--bg);
+  --brand-lamp-glow: rgba(255, 230, 204, 0.45);
 }
 
 /* Gallery paper / Lights Up */
 html[data-theme="lights-up"] {
   color-scheme: light;
-  --bg: #f9f7f2;
-  --surface: #fbf9f4;
-  --surface-2: #f0eee9;
+  --bg: #f8f4ef;
+  --surface: #fbf8f4;
+  --surface-2: #f1ebe4;
   --surface-raised: #ffffff;
-  --border-subtle: #e5e2da;
-  --border: #d0c5af;
-  --border-field: #857a62;
-  --text: #1b1c19;
-  --muted: #4d4635;
-  --accent: #b8860b;
-  --accent-2: #735c00;
-  /* VIS-001 / A11Y-002 / cross-exam ruling: Lights Up ink is #735c00 (not the
-     lighter #b8860b fill, and not #866200). 4.5:1+ on bg/surface/surface-2/raised. */
-  --accent-ink: #735c00;
-  --accent-soft: rgba(184, 134, 11, 0.12);
-  --accent-text: #1a1208;
-  --danger: #ba1a1a;
-  --success: #2e7d57;
+  --border-subtle: #e7ded5;
+  --border: #d3c4b6;
+  --border-field: #857163;
+  --text: #1f1a17;
+  --muted: #5c4f46;
+  --accent: #c9441a;
+  --accent-2: #a63612;
+  /* VIS-001 / A11Y-002: Lights Up ink is the darker accent, 4.5:1+ on
+     bg/surface/surface-2/raised (design/specs/brand.md). */
+  --accent-ink: #a63612;
+  --accent-soft: rgba(201, 68, 26, 0.10);
+  --accent-text: #ffffff;
+  --danger: #b4234a;
+  --success: #266b4a;
   --warning: #8a5a00;
   --on-danger: #ffffff;
   --star: #f5c542;
-  --ambient-accent: hsl(40 28% 78%);
+  --ambient-accent: hsl(20 30% 84%);
   --workspace-wash-a: #f0ebe0;
   --workspace-wash-b: #e8e4d8;
   --workspace-base: #f5f2ea;
@@ -159,6 +170,12 @@ html[data-theme="lights-up"] {
   --live-panel: var(--surface);
   --live-line: var(--border-subtle);
   --shadow-3: 0 18px 48px rgba(28, 22, 12, 0.18), 0 2px 8px rgba(28, 22, 12, 0.1);
+  /* Brand mark + lamp (design/specs/brand.md). */
+  --brand-drum: var(--accent);
+  --brand-body: #2a221e;
+  --brand-lamp: #ff8a4d;
+  --brand-cut: var(--bg);
+  --brand-lamp-glow: rgba(255, 138, 77, 0.35);
 }
 
 html {

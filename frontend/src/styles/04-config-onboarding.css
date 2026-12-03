@@ -25,52 +25,182 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  font-size: 0.85em;
+  font-size: 24px;
   line-height: 1;
-  color: var(--text);
   vertical-align: middle;
 }
 
-.projectionist-brand-lamp-svg {
+/* The booth-projector mark (BrandLamp): coloured only through --brand-*. */
+.brand-lamp-svg {
   display: block;
+  overflow: visible;
 }
 
-.projectionist-brand-lamp.running,
-.projectionist-brand-lamp.thinking {
-  color: var(--accent-ink);
-  animation: projectionist-lamp-pulse 1.6s ease-in-out infinite;
+.brand-lamp-svg .bm-drum {
+  fill: var(--brand-drum);
 }
 
-.projectionist-brand-lamp.error {
-  color: var(--danger);
+.brand-lamp-svg .bm-cut {
+  fill: var(--brand-cut);
 }
 
-.projectionist-brand-lamp.idle {
-  color: var(--text);
+.brand-lamp-svg .bm-body {
+  fill: var(--brand-body);
 }
 
-.projectionist-brand-lamp.idle .projectionist-brand-lamp-core {
-  opacity: 0.55;
+.brand-lamp-svg .bm-lamp {
+  fill: var(--brand-lamp);
 }
 
-.projectionist-brand-lamp.thinking .projectionist-brand-lamp-core,
-.projectionist-brand-lamp.running .projectionist-brand-lamp-core {
-  opacity: 1;
+/* The lamp's life (design/specs/brand.md §4); keyframes from the canvas
+   flicker study. Sputter at rest, offset 1.3 s so Strike finishes first. */
+.brand-lamp-svg .fx-lamp {
+  animation: fx-lamp-sputter 7.3s linear 1.3s infinite;
 }
 
-.projectionist-brand-lamp.error .projectionist-brand-lamp-core {
-  opacity: 1;
+.brand-lamp-svg .fx-beam {
+  animation: fx-beam-sputter 7.3s linear 1.3s infinite;
 }
 
-@keyframes projectionist-lamp-pulse {
+/* Strike: once per app start, 1.3 s, then Sputter takes over. */
+.brand-lamp-svg.fx-strike .fx-lamp {
+  animation:
+    fx-strike 1.3s linear both,
+    fx-lamp-sputter 7.3s linear 1.3s infinite;
+}
+
+.brand-lamp-svg.fx-strike .fx-beam {
+  animation:
+    fx-strike 1.3s linear both,
+    fx-beam-sputter 7.3s linear 1.3s infinite;
+}
+
+/* Shutter shimmer: 1.6 s of beam flutter at about 12 steps a second. */
+.brand-lamp-svg.fx-shimmer .fx-beam {
+  animation:
+    fx-beam-sputter 7.3s linear 1.3s infinite,
+    fx-shimmer 0.33s steps(4) 5;
+}
+
+/* The curator working: the 1.6 s breathe replaces the flicker. */
+.brand-lamp-svg.is-thinking .fx-lamp,
+.brand-lamp-svg.is-thinking .fx-beam,
+.brand-lamp-svg.is-running .fx-lamp,
+.brand-lamp-svg.is-running .fx-beam {
+  animation: fx-work 1.6s ease-in-out infinite;
+}
+
+/* Error: the lamp turns danger, the beam dims, no flicker. */
+.brand-lamp-svg.is-error .fx-lamp,
+.brand-lamp-svg.is-error .fx-beam {
+  animation: none;
+}
+
+.brand-lamp-svg.is-error .bm-lamp {
+  fill: var(--danger);
+}
+
+.brand-lamp-svg.is-error .fx-beam {
+  opacity: 0.18;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-lamp-svg .fx-lamp,
+  .brand-lamp-svg .fx-beam {
+    animation: none !important;
+  }
+}
+
+@keyframes fx-strike {
+  0% {
+    opacity: 0;
+  }
+  30.8% {
+    opacity: 0.55;
+  }
+  42.3% {
+    opacity: 0.08;
+  }
+  61.5% {
+    opacity: 0.85;
+  }
+  73.1% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes fx-lamp-sputter {
+  0%,
+  57%,
+  60%,
+  86%,
+  86.8%,
+  100% {
+    opacity: 1;
+  }
+  57.6% {
+    opacity: 0.62;
+  }
+  58.2% {
+    opacity: 1;
+  }
+  59.4% {
+    opacity: 0.8;
+  }
+  86.4% {
+    opacity: 0.86;
+  }
+}
+
+@keyframes fx-beam-sputter {
+  0%,
+  57%,
+  60%,
+  86%,
+  86.8%,
+  100% {
+    opacity: 1;
+  }
+  57.6% {
+    opacity: 0.35;
+  }
+  58.2% {
+    opacity: 1;
+  }
+  59.4% {
+    opacity: 0.6;
+  }
+  86.4% {
+    opacity: 0.7;
+  }
+}
+
+@keyframes fx-shimmer {
   0%,
   100% {
     opacity: 1;
-    filter: drop-shadow(0 0 0 color-mix(in srgb, var(--accent) 45%, transparent));
+  }
+  25% {
+    opacity: 0.9;
   }
   50% {
-    opacity: 0.75;
-    filter: drop-shadow(0 0 6px transparent);
+    opacity: 0.97;
+  }
+  75% {
+    opacity: 0.88;
+  }
+}
+
+@keyframes fx-work {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
@@ -428,8 +558,8 @@
   margin-top: 16px;
   padding: 14px 16px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 193, 7, 0.35);
-  background: rgba(255, 193, 7, 0.08);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .persona-confirm-banner p {

@@ -71,45 +71,18 @@
   color: var(--text);
 }
 
-/* The mark: an amber lens and its beam. A placeholder until a real logo. */
+/* The mark: the booth projector (BrandLamp, styles in 04-config-onboarding.css).
+   30 px in the bar, 24 px on a phone (design/specs/brand.md §3). */
 .brand-mark {
-  position: relative;
   display: block;
   flex: 0 0 auto;
-  width: 26px;
-  height: 22px;
+  font-size: 30px;
 }
 
-.brand-mark::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 6px;
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-round);
-  background: var(--accent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
-}
-
-.brand-mark::after {
-  content: "";
-  position: absolute;
-  left: 7px;
-  top: 0;
-  width: 19px;
-  height: 22px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, transparent), transparent);
-  clip-path: polygon(0 40%, 100% 0, 100% 100%, 0 60%);
-}
-
-.brand-mark.error::before {
-  background: var(--danger);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--danger) 60%, transparent);
-}
-
-.brand-mark.error::after {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--danger) 55%, transparent), transparent);
+@media (max-width: 899.98px) {
+  .brand-mark {
+    font-size: 24px;
+  }
 }
 
 /* ---- tabs ---- */

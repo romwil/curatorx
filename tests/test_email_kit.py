@@ -34,6 +34,7 @@ from projectionist.mail.kit.curator import (
 from projectionist.mail.kit.images import PosterSet
 from projectionist.mail.kit.model import (
     ACCENT,
+    BRAND_HEADER_CID,
     CARD,
     EMAIL_MAX_BYTES,
     IMAGE_MAX_BYTES,
@@ -123,7 +124,7 @@ class LayoutRuleTests(unittest.TestCase):
                 continue
             found = re.findall(r"#[0-9a-fA-F]{6}\b", path.read_text(encoding="utf-8"))
             self.assertEqual(found, [], f"{path.name} writes a colour literal; use projectionist.mail.kit.model")
-        self.assertNotIn("rgba(255,184,0", (kit / "components.py").read_text(encoding="utf-8"))
+        self.assertNotIn("rgba(255,107,61", (kit / "components.py").read_text(encoding="utf-8"))
 
     def test_escaping(self) -> None:
         nasty = 'A <b>&"quote"</b> \'x\''
@@ -431,7 +432,7 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(msg["List-Unsubscribe"], f"<{letter.list_unsubscribe}>")
         self.assertEqual(msg["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click")
 
-    def test_smtp_without_images_is_plain_alternative(self) -> None:
+    def test_smtp_notice_attaches_only_the_brand_header(self) -> None:
         sent: List[Any] = []
         smtp = MagicMock()
         smtp.__enter__.return_value = smtp
@@ -439,7 +440,11 @@ class TransportTests(unittest.TestCase):
         with patch.object(transport.smtplib, "SMTP", return_value=smtp):
             transport.send_mail(self._mail("smtp"), to_email="ada@example.com", rendered=samples.sample_notice())
         msg = email_lib.message_from_bytes(sent[0].as_bytes(), policy=email.policy.default)
-        self.assertEqual([p.get_content_type() for p in msg.iter_parts()], ["text/plain", "text/html"])
+        # design/specs/brand.md: the brand header is a cid: image on every kit email.
+        self.assertEqual([p.get_content_type() for p in msg.iter_parts()], ["text/plain", "multipart/related"])
+        related = list(msg.iter_parts())[1]
+        _html, *images = list(related.iter_parts())
+        self.assertEqual([img["Content-ID"].strip("<>") for img in images], [BRAND_HEADER_CID])
         self.assertIsNone(msg["List-Unsubscribe"])
 
     def test_resend_payload_has_content_id_attachments(self) -> None:
@@ -481,7 +486,7 @@ class TransportTests(unittest.TestCase):
             transport.send_mail(self._mail("resend"), to_email="a@example.com", subject="Hi", body_text="Hello there.")
         payload = client.post.call_args.kwargs["json"]
         self.assertIn("Hello there.", payload["text"])
-        self.assertIn("#0D0D0D", payload["html"])
+        self.assertIn("#121010", payload["html"])
 
 
 class PosterBudgetTests(unittest.TestCase):
@@ -511,7 +516,7 @@ class PosterBudgetTests(unittest.TestCase):
         html = layouts.one_title(
             layouts.OneTitleData(subject="s", preheader="p", eyebrow="e", item=item, footer=Footer(why="w"))
         ).html
-        self.assertIn("#171A22", html)
+        self.assertIn("#1E1A18", html)
         self.assertIn("Sample 0", html)
 
     def test_one_fetch_per_poster_within_a_run(self) -> None:
@@ -596,11 +601,15 @@ class PreviewHelperTests(unittest.TestCase):
         payload = samples.preview_payload(samples.sample_letter())
         self.assertNotIn("cid:", payload["html"])
         self.assertIn("data:image/jpeg;base64,", payload["html"])
-        self.assertEqual(payload["images"], 6)
+        # Six posters plus the brand header.
+        self.assertEqual(payload["images"], 7)
 
-    def test_preview_of_an_email_without_posters_is_unchanged(self) -> None:
+    def test_preview_of_an_email_without_posters_inlines_only_the_header(self) -> None:
         email = samples.sample_notice()
-        self.assertEqual(samples.preview_payload(email)["html"], email.html)
+        html = samples.preview_payload(email)["html"]
+        self.assertNotIn("cid:", html)
+        self.assertIn("data:image/png;base64,", html)
+        self.assertEqual(html.count("data:image/"), 1)
 
 
 class BugbotRegressionTests(unittest.TestCase):

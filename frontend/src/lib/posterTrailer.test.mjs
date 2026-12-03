@@ -60,9 +60,9 @@ describe("poster trailer lookup", () => {
     assert.match(overlay, /className="menu-action-flash"/);
     assert.match(css, /\.menu-action-flash\s*\{[^}]*color:\s*var\(--text\)/s);
     assert.match(css, /\.menu-action-flash\s*\{[^}]*background:\s*var\(--surface-raised/s);
-    assert.match(tokens, /html\[data-theme="lights-down"\][\s\S]*?--text:\s*#e6e2d6/);
-    assert.match(tokens, /html\[data-theme="lights-up"\][\s\S]*?--text:\s*#1b1c19/);
-    assert.match(tokens, /html\[data-theme="lights-down"\][\s\S]*?--surface-raised:\s*#1c2029/);
+    assert.match(tokens, /html\[data-theme="lights-down"\][\s\S]*?--text:\s*#f2eae3/);
+    assert.match(tokens, /html\[data-theme="lights-up"\][\s\S]*?--text:\s*#1f1a17/);
+    assert.match(tokens, /html\[data-theme="lights-down"\][\s\S]*?--surface-raised:\s*#24201e/);
     assert.match(tokens, /html\[data-theme="lights-up"\][\s\S]*?--surface-raised:\s*#ffffff/);
   });
 });
