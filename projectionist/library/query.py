@@ -111,6 +111,8 @@ class LibraryFilters:
     min_total_episodes: Optional[int] = None
     max_total_episodes: Optional[int] = None
     in_progress_only: bool = False
+    # Fully watched: a movie played, or a show with every episode watched.
+    watched_only: bool = False
     sort: SortField = "title"
     sort_dir: Literal["asc", "desc"] | None = None
     offset: int = 0
@@ -234,6 +236,7 @@ def filters_from_mapping(data: Mapping[str, Any]) -> LibraryFilters:
         min_total_episodes=_optional_int(data.get("min_total_episodes")),
         max_total_episodes=_optional_int(data.get("max_total_episodes")),
         in_progress_only=bool(data.get("in_progress_only")),
+        watched_only=bool(data.get("watched_only")),
         sort=sort,  # type: ignore[arg-type]
         sort_dir=sort_dir,
         offset=int(data.get("offset") or 0),
@@ -368,6 +371,14 @@ def build_facet_match_details(
             )
         ):
             matches.append("In progress")
+    if filters.watched_only:
+        total_eps = int(item.get("total_episode_count") or 0)
+        unwatched_eps = item.get("unwatched_episode_count")
+        if (
+            (total_eps > 0 and unwatched_eps is not None and int(unwatched_eps) == 0)
+            or (total_eps == 0 and int(item.get("view_count") or 0) > 0)
+        ):
+            matches.append("Watched")
     if filters.semantic_query:
         matches.append(f"Mood: {filters.semantic_query}")
     if filters.query:
@@ -726,6 +737,15 @@ def _build_where(filters: LibraryFilters) -> Tuple[str, List[Any]]:
             "AND unwatched_episode_count < total_episode_count) "
             "OR (media_type = 'movie' AND (view_count IS NULL OR view_count = 0) "
             "AND view_offset_ms > 0)"
+            ")"
+        )
+    if filters.watched_only:
+        clauses.append(
+            "("
+            "(total_episode_count > 0 AND unwatched_episode_count IS NOT NULL "
+            "AND unwatched_episode_count = 0) "
+            "OR ((total_episode_count IS NULL OR total_episode_count = 0) "
+            "AND view_count > 0)"
             ")"
         )
 

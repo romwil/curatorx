@@ -11,8 +11,15 @@ import ListsPage from "./ListsPage";
 import WatchlistPage from "./WatchlistPage";
 import CollectionsPage from "./CollectionsPage";
 import LibraryBrowsePage from "./LibraryBrowsePage";
+import LibraryHubNew from "./LibraryHubNew";
+import { useNewLook } from "../hooks/useNewLook";
 
 export default function LibraryHubPage() {
+  const newLook = useNewLook();
+  return newLook ? <LibraryHubNew /> : <LibraryHubClassic />;
+}
+
+function LibraryHubClassic() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const activeTab = parseLibraryTab(searchParams);

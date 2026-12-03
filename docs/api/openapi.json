@@ -2875,6 +2875,16 @@
           },
           {
             "in": "query",
+            "name": "watched_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Watched Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
