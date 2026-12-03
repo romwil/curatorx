@@ -1,15 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { saveReview } from "../../api/client";
-import {
-  exploreDirectorsPath,
-  exploreGenrePath,
-  personPath,
-} from "../../lib/browseLinks.js";
-import {
-  formatTitleReleaseBadge,
-  formatTvProgress,
-} from "../../lib/titleDetailExtras.js";
+import { exploreDirectorsPath, exploreGenrePath, personPath } from "../../lib/browseLinks.js";
+import { formatTitleReleaseBadge, formatTvProgress } from "../../lib/titleDetailExtras.js";
 import { languageBrowseMeta } from "../../lib/titleDetailMeta.js";
 import {
   extractDirectors,
@@ -63,9 +56,7 @@ export default function TitleDetails({
     ? detail.genres.map((g: unknown) => String(g || "").trim()).filter(Boolean)
     : [];
 
-  const langMeta = detail?.original_language
-    ? languageBrowseMeta(detail.original_language)
-    : null;
+  const langMeta = detail?.original_language ? languageBrowseMeta(detail.original_language) : null;
   const countries = Array.isArray(detail?.countries)
     ? detail.countries.map((c: unknown) => String(c || "").trim()).filter(Boolean)
     : [];
@@ -169,9 +160,13 @@ export default function TitleDetails({
               {genres.map((genre: string, idx: number) => (
                 <span key={genre}>
                   {idx > 0 ? ", " : ""}
-                  <Link to={exploreGenrePath(genre)} className="td-detail-link">
-                    {genre}
-                  </Link>
+                  {exploreGenrePath(genre) ? (
+                    <Link to={exploreGenrePath(genre) as string} className="td-detail-link">
+                      {genre}
+                    </Link>
+                  ) : (
+                    genre
+                  )}
                 </span>
               ))}
             </dd>

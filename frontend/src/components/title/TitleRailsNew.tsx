@@ -150,11 +150,7 @@ export default function TitleRailsNew({
         items={moreLike}
         testId="td-rail-more-like"
       />
-      <RailPosterStrip
-        heading="Shared cast & crew"
-        items={sharedCrew}
-        testId="td-rail-crew"
-      />
+      <RailPosterStrip heading="Shared cast & crew" items={sharedCrew} testId="td-rail-crew" />
       {collectionName ? (
         <RailPosterStrip
           heading={`More in ${collectionName}`}

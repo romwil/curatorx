@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import {
+  contrastInkForHex,
   normalizeCurator,
   splitReasonHighlight,
   type CuratorIdentity,
@@ -51,7 +52,10 @@ export default function CuratorWhyCard({
       <div className="td-curator-head">
         <span
           className="td-curator-monogram"
-          style={{ ["--td-curator-accent" as string]: identity.accent }}
+          style={{
+            ["--td-curator-accent" as string]: identity.accent,
+            color: contrastInkForHex(identity.accent),
+          }}
           aria-hidden="true"
         >
           {identity.initial}

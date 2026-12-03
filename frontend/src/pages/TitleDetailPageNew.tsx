@@ -1,10 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import {
-  addWatchlistPin,
-  getShowSeasons,
-  removeWatchlistPin,
-} from "../api/client";
+import { addWatchlistPin, getShowSeasons, removeWatchlistPin } from "../api/client";
 import BackLink from "../components/BackLink";
 import BulkLibraryDeleteDialog from "../components/BulkLibraryDeleteDialog";
 import Button from "../components/Button";
@@ -22,10 +18,7 @@ import { useTitleDetail } from "../hooks/useTitleDetail.js";
 import { useTitleDetailInteractions } from "../hooks/useTitleDetailInteractions.js";
 import { resolveBackTarget, ROUTES } from "../lib/backNav.js";
 import { exploreCastPath, personPath, tagPath } from "../lib/browseLinks.js";
-import {
-  canOwnerDeleteLibraryTitle,
-  LIBRARY_DELETE_NOTICE_KEY,
-} from "../lib/bulkLibraryDelete.js";
+import { canOwnerDeleteLibraryTitle, LIBRARY_DELETE_NOTICE_KEY } from "../lib/bulkLibraryDelete.js";
 import { titlePageName } from "../lib/routeTitles";
 import { normalizeShowSeasonsPayload } from "../lib/showSeasons.js";
 import {
@@ -222,7 +215,13 @@ export default function TitleDetailPageNew() {
 
   if (error) {
     return (
-      <AppShell className="td-page" testId="title-detail-page" variant="topbar" showTitles={false} mainLandmark>
+      <AppShell
+        className="td-page"
+        testId="title-detail-page"
+        variant="topbar"
+        showTitles={false}
+        mainLandmark
+      >
         <div className="td-shell-state">
           <BackLink fallbackTo={ROUTES.explore} testId="title-detail-back" />
           <p className="error">{error}</p>
@@ -233,7 +232,13 @@ export default function TitleDetailPageNew() {
 
   if (loading || !detail) {
     return (
-      <AppShell className="td-page" testId="title-detail-page" variant="topbar" showTitles={false} mainLandmark>
+      <AppShell
+        className="td-page"
+        testId="title-detail-page"
+        variant="topbar"
+        showTitles={false}
+        mainLandmark
+      >
         <div className="td-shell-state">
           <p className="td-muted" data-testid="td-loading">
             Loading…
@@ -320,11 +325,7 @@ export default function TitleDetailPageNew() {
 
         <div className="td-content">
           {/* 2. Curator "why I picked this for you" card — hidden when no specific reason */}
-          <CuratorWhyCard
-            curator={detail.curator}
-            reason={reason}
-            title={detail.title}
-          />
+          <CuratorWhyCard curator={detail.curator} reason={reason} title={detail.title} />
 
           {/* 3. Two-column body */}
           <div className={`td-body${isShow ? " is-show" : " is-movie"}`}>
@@ -350,24 +351,28 @@ export default function TitleDetailPageNew() {
                     >
                       <h2 className="td-section-heading">What it&apos;s about</h2>
                       <div className="td-chip-row">
-                        {concepts.map((concept) => (
-                          <Link
-                            key={`concept-${concept}`}
-                            to={tagPath(concept)}
-                            className="td-chip td-chip-concept"
-                          >
-                            {concept}
-                          </Link>
-                        ))}
-                        {keywords.map((kw) => (
-                          <Link
-                            key={`kw-${kw}`}
-                            to={tagPath(kw)}
-                            className="td-chip td-chip-keyword"
-                          >
-                            #{kw}
-                          </Link>
-                        ))}
+                        {concepts
+                          .filter((concept) => tagPath(concept))
+                          .map((concept) => (
+                            <Link
+                              key={`concept-${concept}`}
+                              to={tagPath(concept) as string}
+                              className="td-chip td-chip-concept"
+                            >
+                              {concept}
+                            </Link>
+                          ))}
+                        {keywords
+                          .filter((kw) => tagPath(kw))
+                          .map((kw) => (
+                            <Link
+                              key={`kw-${kw}`}
+                              to={tagPath(kw) as string}
+                              className="td-chip td-chip-keyword"
+                            >
+                              #{kw}
+                            </Link>
+                          ))}
                       </div>
                     </section>
                   ) : null}
@@ -426,21 +431,14 @@ export default function TitleDetailPageNew() {
                 totalEpisodes={totalEpisodes}
                 watchedEpisodes={watchedEpisodes}
                 onRatingSaved={(savedStars) => {
-                  setDetail((prev: any) =>
-                    prev ? { ...prev, user_stars: savedStars } : prev,
-                  );
+                  setDetail((prev: any) => (prev ? { ...prev, user_stars: savedStars } : prev));
                 }}
               />
             </aside>
           </div>
 
           {/* 4. Rails (at most three; hidden when empty) */}
-          <TitleRailsNew
-            mediaType={mediaType}
-            itemId={itemId}
-            idType={idType}
-            detail={detail}
-          />
+          <TitleRailsNew mediaType={mediaType} itemId={itemId} idType={idType} detail={detail} />
         </div>
       </div>
 
@@ -493,11 +491,7 @@ export default function TitleDetailPageNew() {
         </div>
       ) : null}
 
-      <RecommendModal
-        item={detail}
-        open={recommendOpen}
-        onClose={() => setRecommendOpen(false)}
-      />
+      <RecommendModal item={detail} open={recommendOpen} onClose={() => setRecommendOpen(false)} />
 
       <BulkLibraryDeleteDialog
         open={interactions.deleteOpen}

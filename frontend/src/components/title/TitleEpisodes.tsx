@@ -136,9 +136,7 @@ export default function TitleEpisodes({
       <div
         id={panelId}
         role="tabpanel"
-        aria-label={
-          selectedSeason ? formatSeasonLabel(selectedSeason.season_number) : "Episodes"
-        }
+        aria-label={selectedSeason ? formatSeasonLabel(selectedSeason.season_number) : "Episodes"}
         className="td-episode-list"
         data-testid="td-episode-list"
       >
@@ -211,9 +209,7 @@ export default function TitleEpisodes({
                     </span>
                   </span>
                 ) : (
-                  <span className="td-episode-meta">
-                    {leftLabel || runtimeLabel}
-                  </span>
+                  <span className="td-episode-meta">{leftLabel || runtimeLabel}</span>
                 )}
                 {playTo ? (
                   <Link

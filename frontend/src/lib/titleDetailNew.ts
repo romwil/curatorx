@@ -60,6 +60,17 @@ export function normalizeCurator(raw: unknown): CuratorIdentity {
   return { name, accent, initial };
 }
 
+/** Pick dark or light ink with >= 4.5:1 contrast against a 6-digit hex background. */
+export function contrastInkForHex(hex: string): string {
+  const clean = HEX_COLOR_RE.test(hex) ? hex.slice(1) : "ffb800";
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return lum > 0.34 ? "#16120c" : "#faf6ef";
+}
+
 /** Format remaining milliseconds as "1:02:14 left" (>= 1h) or "18 min left" (< 1h). */
 export function formatRemainingDuration(remainingMs: unknown): string {
   const ms = Number(remainingMs);
@@ -86,7 +97,9 @@ export function formatResumeButtonLabel(
     const s = resume.season_number;
     const e = resume.episode_number;
     const epTag =
-      s != null && e != null ? `S${s} E${e}` : String(resume.episode_code || "").replace(/(\d)(E)/, "$1 $2");
+      s != null && e != null
+        ? `S${s} E${e}`
+        : String(resume.episode_code || "").replace(/(\d)(E)/, "$1 $2");
     if (epTag && left && Number(resume.offset_ms || 0) > 0) {
       return `Resume ${epTag} · ${left}`;
     }
@@ -236,9 +249,10 @@ export function extractDirectors(
   return out;
 }
 
-export function extractAboutChips(
-  detail: LibraryItem | Record<string, any> | null | undefined,
-): { concepts: string[]; keywords: string[] } {
+export function extractAboutChips(detail: LibraryItem | Record<string, any> | null | undefined): {
+  concepts: string[];
+  keywords: string[];
+} {
   if (!detail) return { concepts: [], keywords: [] };
   const pk =
     detail.plot_knowledge && typeof detail.plot_knowledge === "object"
@@ -274,7 +288,9 @@ export function extractAboutChips(
 }
 
 export function normalizeTvStatus(status: unknown): string {
-  const s = String(status || "").trim().toLowerCase();
+  const s = String(status || "")
+    .trim()
+    .toLowerCase();
   if (!s) return "";
   if (s === "ended" || s === "canceled" || s === "cancelled") return "Ended";
   if (s.includes("returning")) return "Returning";

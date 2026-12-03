@@ -104,7 +104,9 @@ export default function TitleActions({
     autoConfirms: peekViewerAutoconfirmsAdds(),
   });
   const canRequest =
-    !inLibrary && Boolean(addCap?.allowed) && Boolean(detail?.tmdb_id || detail?.tvdb_id);
+    !inLibrary &&
+    Boolean(addCap?.canAdd || addCap?.canRequest) &&
+    Boolean(detail?.tmdb_id || detail?.tvdb_id);
 
   // Fetch household rooms lazily only when the More menu opens
   useEffect(() => {
@@ -191,7 +193,9 @@ export default function TitleActions({
       setMoreOpen(false);
       navigate(`/remote/${encodeURIComponent(id)}`, { state: { roomName: room.name } });
     } catch (err) {
-      setRoomError(err instanceof Error && err.message ? err.message : "That room is not available.");
+      setRoomError(
+        err instanceof Error && err.message ? err.message : "That room is not available.",
+      );
     }
   }
 
@@ -213,12 +217,12 @@ export default function TitleActions({
 
   const hasMoreItems = Boolean(
     startOverTo ||
-      plexHref ||
-      canDeleteLibrary ||
-      canToggleWatched ||
-      canShare ||
-      rooms.length > 0 ||
-      inLibrary,
+    plexHref ||
+    canDeleteLibrary ||
+    canToggleWatched ||
+    canShare ||
+    rooms.length > 0 ||
+    inLibrary,
   );
 
   return (

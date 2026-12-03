@@ -45,7 +45,10 @@ export default function TitleHero({ detail, seasonsCount, actionsProps }: TitleH
   const backdropUrl = String(detail?.backdrop_url || "").trim();
   const year = detail?.year ? String(detail.year) : "";
   const genres = Array.isArray(detail?.genres)
-    ? detail.genres.map((g: unknown) => String(g || "").trim()).filter(Boolean).slice(0, 3)
+    ? detail.genres
+        .map((g: unknown) => String(g || "").trim())
+        .filter(Boolean)
+        .slice(0, 3)
     : [];
   const runtime = !isShow ? formatRuntimeMinutes(detail?.runtime_minutes) : "";
   const contentRating = String(detail?.content_rating || "").trim();
@@ -70,7 +73,10 @@ export default function TitleHero({ detail, seasonsCount, actionsProps }: TitleH
   const topCast = extractCastMembers(detail, 2);
 
   return (
-    <header className={`td-hero${backdropUrl ? " has-backdrop" : " no-backdrop"}`} data-testid="td-hero">
+    <header
+      className={`td-hero${backdropUrl ? " has-backdrop" : " no-backdrop"}`}
+      data-testid="td-hero"
+    >
       {/* Backdrop layer */}
       <div className="td-hero-media" aria-hidden="true">
         {backdropUrl ? (
