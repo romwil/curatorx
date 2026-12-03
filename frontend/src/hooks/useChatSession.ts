@@ -267,6 +267,8 @@ export default function useChatSession({
   const chatFromRailSeedRef = useRef<JsParam>(null);
   const liveLlmFillStartedRef = useRef(false);
   const savedLibraryStartedRef = useRef(false);
+  const askParamStartedRef = useRef(false);
+  const prefillParamAppliedRef = useRef(false);
   const [slashPaletteIndex, setSlashPaletteIndex] = useState(0);
   const [savedShelf, setSavedShelf] = useState<JsParam[]>([]);
 
@@ -1025,6 +1027,35 @@ export default function useChatSession({
     setSearchParams(next, { replace: true });
     sendMessage(liveLlmFillPrompt(seed));
   }, [authReady, threadsReady, loading, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (!authReady || !threadsReady || loading || askParamStartedRef.current) return;
+    const ask = String(searchParams.get("ask") || "").trim();
+    if (!ask) {
+      askParamStartedRef.current = false;
+      return;
+    }
+    askParamStartedRef.current = true;
+    const next = new URLSearchParams(searchParams);
+    next.delete("ask");
+    setSearchParams(next, { replace: true });
+    sendMessage(ask);
+  }, [authReady, threadsReady, loading, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (!authReady || !threadsReady || prefillParamAppliedRef.current) return;
+    const prefill = String(searchParams.get("prefill") || "").trim();
+    if (!prefill) {
+      prefillParamAppliedRef.current = false;
+      return;
+    }
+    prefillParamAppliedRef.current = true;
+    const next = new URLSearchParams(searchParams);
+    next.delete("prefill");
+    setSearchParams(next, { replace: true });
+    setInput(prefill);
+    composerRef.current?.focus();
+  }, [authReady, threadsReady, searchParams, setSearchParams]);
 
   useEffect(() => {
     return () => {
