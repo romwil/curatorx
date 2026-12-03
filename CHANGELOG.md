@@ -2,9 +2,23 @@
 
 ## [Unreleased]
 
+## [1.48.0] — 2026-12-03
+
+A new Marquee look across Projectionist, an opt-in "New look" preview of the redesigned app, per-member Continue Watching, local Live filler clips, redesigned emails, and tighter playback sync.
+
+### Highlights
+
+- **A new Marquee look everywhere.** Warm charcoal and projector-lamp orange in Lights Down, cream paper and deeper orange in Lights Up, a booth projector mark whose lamp responds to the app, updated app icons, and a matching header on every email.
+- **Try the redesigned app with the "New look" switch.** Owners can turn on the new app shell and redesigned Explore, Library, Search, Title detail, Episode, Person, and Watch player screens from Settings → Profile (off by default, per profile).
+- **Continue Watching and resume are yours alone.** Each member's shelf, resume point, and next episode come only from what they watched.
+- **Redesigned household emails and local Live filler.** Weekly letters name each pick in each member's chosen curator voice, with previews in Settings and Admin; Live stations can play local filler clips between programs, and Guide → Watch fills the screen again.
+
 ### Added
 
 - **A "New look" switch.** The owner can try the redesigned Projectionist from Settings → Profile; it is off by default and per profile. With it on, the new app shell (four labelled tabs, Ask the curator, one account menu) replaces the top bar, and every redesigned screen follows the same switch. With it off, nothing changes. Turn it off from the account menu.
+- **Redesigned screens behind the "New look" switch.** Explore, Library (with a server-backed Watched filter), Search (titles, plot matches, and on-demand Search beyond), Title detail (with per-member curator voice, reason, resume, and watchlist context), Episode detail (per-member progress, season strip, and credits), Person (per-member watched state, where to start, and Search beyond), and Watch player controls (icon-led controls and Up next countdown).
+- **Live filler from local clips.** Projectionist owns the pool of local filler clips and plays them through the engine between scheduled programs, cleaning up scratch files and retrying unplayable files automatically.
+- **Redesigned email kit and previews.** Weekly letters, house letters, one-title picks, and access or security notices each use a tailored layout with inline brand headers and previews in Settings → Notifications and Admin → Mail.
 
 ### Changed
 
@@ -13,11 +27,15 @@
 
 ### Fixed
 
-- **Resuming a long title in Projectionist lands where you left off.** On a title still being prepared, a resume could start minutes early (wherever preparation had reached) and then save that spot as your progress. Play now waits until it can show the right moment.
+- **Resuming a long title in Projectionist lands where you left off.** On a title still being prepared, a resume could start minutes early (wherever preparation had reached) and then save that spot as your progress. Play now waits until it can show the right moment, and subtitle sync is covered by an automated timecode fixture.
 - **Live Watch fills the screen again.** After Guide → Watch (Watch, Back to fullscreen, Esc, or a direct link), the picture could stay hidden while the sound played. The player now fills the stage every time.
 - **Continue Watching and resume are yours alone.** Your Continue Watching, where a title resumes and which episode a show starts on now come only from what you watched. Before, every member saw one shared shelf (the server account's Plex shelf, or the household's progress), so one member could see another's viewing. Plex's own shelf is used only when you signed in with your own Plex account.
 - **The weekly letter names its picks.** Each pick shows its title and year next to its reason; before, the letter said it had picked a few and listed only the reasons.
 - **Each member hears their own curator in the weekly letter.** A member who chose a voice gets that voice; everyone else gets the household curator, as before.
+
+### Verification
+
+- Backend tests (`pytest`), frontend unit tests, ESLint (0 errors), production SPA build, and Playwright end-to-end suites (including new-look specs, email kit golden renders, subtitle-sync timecode fixture, and brand token checks) on #376–#398 and this release.
 
 ## [1.47.7] — 2026-12-01
 
