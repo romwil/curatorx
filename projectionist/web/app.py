@@ -2300,6 +2300,9 @@ def person_detail(
         # connected, so the page offers no Search beyond.
         "beyond_count": beyond_total,
     }
+    from projectionist.library.person_member import attach_person_member_context
+
+    attach_person_member_context(db, settings, user, payload)
     return _sanitize_library_payload(payload, user)
 
 

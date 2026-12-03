@@ -105,9 +105,7 @@ def beyond_count(
     owned_movies: Iterable[int],
     owned_shows: Iterable[int],
 ) -> int:
-    return len(
-        beyond_credits(combined_credits, owned_movies=owned_movies, owned_shows=owned_shows)
-    )
+    return len(beyond_credits(combined_credits, owned_movies=owned_movies, owned_shows=owned_shows))
 
 
 def beyond_cards(
