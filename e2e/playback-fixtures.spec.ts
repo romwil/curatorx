@@ -336,6 +336,23 @@ async function syncSample(page: Page): Promise<SyncSample | null> {
 const REMUX_CATCH_UP_MS = 90_000;
 
 async function seekAndSample(page: Page, targetS: number): Promise<SyncSample> {
+  // On a growing EVENT playlist, assigning currentTime past seekable.end clamps
+  // immediately to the current end and never seeks again once remux catches up.
+  // Wait for seekable to cover the target first, then seek and wait for a frame.
+  await page.waitForFunction(
+    (target) => {
+      const video = [...document.querySelectorAll("video")].find(
+        (item) => item.videoWidth > 0,
+      );
+      if (!video) return false;
+      const ranges = video.seekable;
+      return Boolean(
+        ranges && ranges.length && ranges.end(ranges.length - 1) >= target,
+      );
+    },
+    targetS,
+    { timeout: REMUX_CATCH_UP_MS },
+  );
   await page.evaluate((target) => {
     const video = [...document.querySelectorAll("video")].find(
       (item) => item.videoWidth > 0,
@@ -355,7 +372,7 @@ async function seekAndSample(page: Page, targetS: number): Promise<SyncSample> {
       );
     },
     targetS,
-    { timeout: REMUX_CATCH_UP_MS },
+    { timeout: 30_000 },
   );
   let sample: SyncSample | null = null;
   await expect
@@ -385,6 +402,12 @@ test("subtitle sync on the engine path: within 150 ms from the start, after seek
   const firstSessionResponse = await sessionResponse;
   const firstSessionBody = firstSessionResponse.request().postDataJSON();
   const session = await firstSessionResponse.json();
+  // On a retry after a mid-test failure, clear any leftover resume gate cleanly.
+  if ((session.view_offset_ms || 0) >= 1500 && session.can_resume) {
+    const gateAtStart = page.getByTestId("library-resume-gate");
+    await expect(gateAtStart).toBeVisible({ timeout: 20_000 });
+    await gateAtStart.getByRole("button", { name: "Start over" }).click();
+  }
   await page.waitForFunction(
     () =>
       [...document.querySelectorAll("video")].some(
