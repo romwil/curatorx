@@ -18,9 +18,7 @@ from projectionist.mail.kit.curator import curator_for, letter_voice
 from projectionist.mail.kit.images import PosterSet, default_fetcher
 from projectionist.mail.kit.model import (
     Curator,
-    Footer,
     HealthLine,
-    InlineImage,
     LiveLine,
     RenderedEmail,
     Stat,

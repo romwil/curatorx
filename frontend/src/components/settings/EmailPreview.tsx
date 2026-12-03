@@ -180,7 +180,10 @@ export function MailPreviewsPanel() {
     setStatus(null);
     try {
       const result = await sendMailPreviewTest({ layout });
-      setStatus({ type: "success", message: `Sent the ${layout.replace(/_/g, " ")} sample to ${result.to_email}.` });
+      setStatus({
+        type: "success",
+        message: `Sent the ${layout.replace(/_/g, " ")} sample to ${result.to_email}.`,
+      });
     } catch (error: unknown) {
       setStatus({ type: "error", message: errorMessage(error, "Could not send the test.") });
     } finally {
