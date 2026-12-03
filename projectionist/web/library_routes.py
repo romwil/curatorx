@@ -1470,6 +1470,7 @@ async def library_query_endpoint(
     in_sonarr: Optional[bool] = None,
     missing_tmdb_id: bool = False,
     in_progress_only: bool = False,
+    watched_only: bool = False,
     sort: str = "title",
     sort_dir: Optional[Literal["asc", "desc"]] = None,
     offset: int = 0,
@@ -1513,6 +1514,7 @@ async def library_query_endpoint(
             "in_sonarr": in_sonarr,
             "missing_tmdb_id": missing_tmdb_id,
             "in_progress_only": in_progress_only,
+            "watched_only": watched_only,
             "sort": sort,
             "sort_dir": sort_dir,
             "offset": offset,
@@ -1588,7 +1590,7 @@ async def library_export_csv(
 ) -> StreamingResponse:
     """Export the current filtered library view after applying the normal privacy boundary."""
     raw: Dict[str, Any] = dict(request.query_params)
-    for key in ("unwatched_only", "missing_tmdb_id", "in_progress_only"):
+    for key in ("unwatched_only", "missing_tmdb_id", "in_progress_only", "watched_only"):
         if key in raw:
             raw[key] = str(raw[key]).lower() in {"1", "true", "yes", "on"}
     raw["limit"] = 5000
