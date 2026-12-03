@@ -1,0 +1,629 @@
+import { useRef, useState } from "react";
+import type { ChangeEvent, PointerEvent as ReactPointerEvent } from "react";
+import { Link } from "react-router-dom";
+
+import { POP_OUT_OF_WINDOW_LABEL } from "../../lib/inAppPip.js";
+import { formatClockMs, SCRUB_MAX } from "../../lib/theaterPlayer.js";
+import { playFrameMenuLabel } from "../../lib/uiPrefs.js";
+import {
+  clampSubtitleDelay,
+  formatSubtitleDelay,
+  stepSubtitleDelay,
+  SUBTITLE_DELAY_STEP_SEC,
+} from "../../lib/subtitleCues.js";
+import {
+  formatRemainingMs,
+  hoverTimeMs,
+  PLAYBACK_SPEEDS,
+  speedLabel,
+  WATCH_SKIP_SECONDS,
+} from "../../lib/watchNew";
+import type { SubtitleStyle, WatchTitleBlock } from "../../lib/watchNew";
+import type { SubtitleTrack } from "./SubtitlePicker";
+
+type Panel = "" | "subs" | "settings" | "more";
+
+export type LibraryPlayerOsdNewProps = {
+  title: WatchTitleBlock;
+  popout?: boolean;
+  phone?: boolean;
+  nowMs: number;
+  durationMs: number;
+  bufferedPct: number;
+  sliderPct: number;
+  playing: boolean;
+  panel: Panel;
+  onPanel: (panel: Panel) => void;
+  volume: number;
+  muted: boolean;
+  onVolume: (value: number) => void;
+  onToggleMute: () => void;
+  speed: number;
+  onSpeed: (rate: number) => void;
+  fullscreen: boolean;
+  pipSupported?: boolean;
+  shrinkOntoPage?: boolean;
+  popOutOfWindow?: boolean;
+  plexHref?: string;
+  blackFrame?: boolean;
+  nextLabel?: string;
+  showNextPill?: boolean;
+  onNext?: () => void;
+  titleHref?: string;
+  onMarkWatched?: () => void;
+  markedWatched?: boolean;
+  onReport?: () => void;
+  subTracks: SubtitleTrack[];
+  burnInTracks: SubtitleTrack[];
+  activeSub: number | string;
+  subsState?: string;
+  subsError?: string;
+  subListNote?: string;
+  subDelay: number;
+  activeBurnIn?: boolean;
+  subStyle: SubtitleStyle;
+  onSubStyle: (style: Partial<SubtitleStyle>) => void;
+  onFindMore?: () => void;
+  findingMore?: boolean;
+  onSkipBy: (seconds: number) => void;
+  onTogglePlayback: () => void;
+  onBeginScrub?: () => void;
+  onEndScrub?: () => void;
+  onScrubInput?: (event: ChangeEvent<HTMLInputElement>) => void;
+  onFullscreen: () => void;
+  onPictureInPicture: () => void;
+  onLeaveWatch: () => void;
+  onOpenPopout?: () => void;
+  onToggleBlackFrame?: () => void;
+  onSelectSubtitle: (track: Pick<SubtitleTrack, "index"> | SubtitleTrack) => void;
+  onDelayChange?: (value: number) => void;
+};
+
+function Icon({ name }: { name: string }) {
+  return (
+    <span className="material-symbols-outlined" aria-hidden="true">
+      {name}
+    </span>
+  );
+}
+
+/**
+ * New-look Watch controls (design/specs/watch.md). Renders inside the theater
+ * OSD host, so show/hide and the 3 s idle timer stay with `TheaterPlayer`.
+ */
+export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
+  const {
+    title,
+    popout,
+    phone,
+    nowMs,
+    durationMs,
+    bufferedPct,
+    sliderPct,
+    playing,
+    panel,
+    onPanel,
+    volume,
+    muted,
+    onVolume,
+    onToggleMute,
+    speed,
+    onSpeed,
+    fullscreen,
+    pipSupported,
+    shrinkOntoPage,
+    popOutOfWindow,
+    plexHref,
+    blackFrame,
+    nextLabel,
+    showNextPill,
+    onNext,
+    titleHref,
+    onMarkWatched,
+    markedWatched,
+    onReport,
+    subTracks,
+    burnInTracks,
+    activeSub,
+    subsState,
+    subsError,
+    subListNote,
+    subDelay,
+    activeBurnIn,
+    subStyle,
+    onSubStyle,
+    onFindMore,
+    findingMore,
+    onSkipBy,
+    onTogglePlayback,
+    onBeginScrub,
+    onEndScrub,
+    onScrubInput,
+    onFullscreen,
+    onPictureInPicture,
+    onLeaveWatch,
+    onOpenPopout,
+    onToggleBlackFrame,
+    onSelectSubtitle,
+    onDelayChange,
+  } = props;
+  const trackRef = useRef<HTMLLabelElement | null>(null);
+  const [hover, setHover] = useState<{ ms: number; pct: number } | null>(null);
+  const subsOn = activeSub !== -1;
+  const pickable = subTracks.filter((track) => track.renderable !== false && !track.burnIn);
+  const playedPct = Math.max(0, Math.min(100, (sliderPct / SCRUB_MAX) * 100));
+  const toggle = (next: Panel) => onPanel(panel === next ? "" : next);
+  const showPip = pipSupported || shrinkOntoPage;
+
+  function onTrackMove(event: ReactPointerEvent<HTMLLabelElement>) {
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (!rect || !durationMs) return;
+    const ms = hoverTimeMs(event.clientX, rect.left, rect.width, durationMs);
+    setHover({ ms, pct: (ms / durationMs) * 100 });
+  }
+
+  return (
+    <div
+      className={`pl-osd${phone ? " pl-osd--phone" : ""}${panel === "subs" ? " pl-osd--panel" : ""}`}
+      data-testid="library-osd-inner"
+      data-look="new"
+    >
+      <div className="pl-top" data-theater-chrome="true">
+        <button
+          type="button"
+          className="pl-glass"
+          onClick={onLeaveWatch}
+          aria-label="Back"
+          data-testid="library-close"
+        >
+          <Icon name="arrow_back" />
+        </button>
+        <div className="pl-titleblock">
+          {popout ? <p className="pl-kicker">Pop-out</p> : null}
+          {title.kicker ? (
+            <p className="pl-kicker" data-testid="pl-kicker">
+              {title.kicker}
+            </p>
+          ) : null}
+          <h2 className="pl-title" data-testid="pl-title">
+            {title.title}
+            {title.year ? <span className="pl-year"> ({title.year})</span> : null}
+          </h2>
+          {title.meta ? <p className="pl-meta">{title.meta}</p> : null}
+        </div>
+        {panel === "subs" ? null : (
+          <div className="pl-top-actions">
+            <div className="pl-menu-wrap">
+              <button
+                type="button"
+                className={`pl-glass${panel === "more" ? " is-active" : ""}`}
+                onClick={() => toggle("more")}
+                aria-label="More"
+                aria-expanded={panel === "more"}
+                aria-haspopup="menu"
+                data-testid="library-osd-more"
+              >
+                <Icon name="more_horiz" />
+              </button>
+              {panel === "more" ? (
+                <div className="pl-menu pl-menu--down" role="menu" data-testid="library-osd-menu">
+                  {titleHref ? (
+                    <Link role="menuitem" to={titleHref} data-testid="pl-title-details">
+                      Title details
+                    </Link>
+                  ) : null}
+                  {onMarkWatched ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={onMarkWatched}
+                      disabled={markedWatched}
+                      data-testid="pl-mark-watched"
+                    >
+                      {markedWatched ? "Marked watched" : "Mark watched"}
+                    </button>
+                  ) : null}
+                  {onReport ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={onReport}
+                      data-testid="pl-report"
+                    >
+                      Report a problem
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {panel === "subs" ? (
+        <section
+          className="pl-panel"
+          aria-label="Audio & subtitles"
+          data-theater-chrome="true"
+          data-testid="library-cc-picker"
+        >
+          <header className="pl-panel-head">
+            <h3>Audio &amp; subtitles</h3>
+            <button
+              type="button"
+              className="pl-icon-btn"
+              onClick={() => onPanel("")}
+              aria-label="Close"
+              data-testid="pl-subs-close"
+            >
+              <Icon name="close" />
+            </button>
+          </header>
+          <p className="pl-panel-label">Subtitles</p>
+          <div className="pl-rows" role="radiogroup" aria-label="Subtitles">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!subsOn}
+              className={`pl-row${!subsOn ? " is-selected" : ""}`}
+              onClick={() => onSelectSubtitle({ index: -1 })}
+              data-testid="library-cc-picker-off"
+            >
+              <span className="pl-row-check">{!subsOn ? <Icon name="check" /> : null}</span>
+              <span className="pl-row-label">Off</span>
+            </button>
+            {pickable.map((track) => (
+              <button
+                key={track.index}
+                type="button"
+                role="radio"
+                aria-checked={activeSub === track.index}
+                className={`pl-row${activeSub === track.index ? " is-selected" : ""}`}
+                onClick={() => onSelectSubtitle(track)}
+                data-testid="library-cc-picker-track"
+              >
+                <span className="pl-row-check">
+                  {activeSub === track.index ? <Icon name="check" /> : null}
+                </span>
+                <span className="pl-row-label">{track.label}</span>
+              </button>
+            ))}
+            {burnInTracks.map((track) => (
+              <button
+                key={track.index}
+                type="button"
+                role="radio"
+                aria-checked={activeSub === track.index}
+                className={`pl-row${activeSub === track.index ? " is-selected" : ""}`}
+                onClick={() => onSelectSubtitle(track)}
+                data-testid="library-cc-picker-burn-in"
+              >
+                <span className="pl-row-check">
+                  {activeSub === track.index ? <Icon name="check" /> : null}
+                </span>
+                <span className="pl-row-label">{track.label}</span>
+                <span className="pl-row-source">Burned in</span>
+              </button>
+            ))}
+          </div>
+          {subsState === "loading" ? <p className="pl-note">Loading subtitles…</p> : null}
+          {subsState === "error" && subsError ? (
+            <p className="pl-note" role="alert">
+              {subsError}
+            </p>
+          ) : null}
+          {subListNote ? (
+            <p className="pl-note" data-testid="library-cc-picker-empty">
+              {subListNote}
+            </p>
+          ) : null}
+          {onFindMore ? (
+            <button
+              type="button"
+              className="pl-find"
+              onClick={onFindMore}
+              disabled={findingMore}
+              data-testid="pl-find-more"
+            >
+              <Icon name="search" />
+              {findingMore ? "Finding subtitles…" : "Find more subtitles…"}
+            </button>
+          ) : null}
+          {subsOn && !activeBurnIn && onDelayChange ? (
+            <>
+              <p className="pl-panel-label">Subtitle timing</p>
+              <div className="pl-stepper" data-testid="library-cc-picker-sync">
+                <button
+                  type="button"
+                  className="pl-step"
+                  onClick={() =>
+                    onDelayChange(
+                      clampSubtitleDelay(stepSubtitleDelay(subDelay, -SUBTITLE_DELAY_STEP_SEC)),
+                    )
+                  }
+                  aria-label="Show subtitles earlier"
+                  data-testid="library-cc-picker-sync-earlier"
+                >
+                  <Icon name="remove" />
+                </button>
+                <span className="pl-step-value" data-testid="pl-sync-value">
+                  {formatSubtitleDelay(subDelay)}
+                </span>
+                <button
+                  type="button"
+                  className="pl-step"
+                  onClick={() =>
+                    onDelayChange(
+                      clampSubtitleDelay(stepSubtitleDelay(subDelay, SUBTITLE_DELAY_STEP_SEC)),
+                    )
+                  }
+                  aria-label="Show subtitles later"
+                  data-testid="library-cc-picker-sync-later"
+                >
+                  <Icon name="add" />
+                </button>
+                <button
+                  type="button"
+                  className="pl-reset"
+                  onClick={() => onDelayChange(0)}
+                  disabled={subDelay === 0}
+                  data-testid="pl-sync-reset"
+                >
+                  Reset
+                </button>
+              </div>
+            </>
+          ) : null}
+          <div className="pl-style">
+            <div>
+              <p className="pl-panel-label">Size</p>
+              <div className="pl-seg" role="radiogroup" aria-label="Subtitle size">
+                {(["s", "m", "l"] as const).map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    role="radio"
+                    aria-checked={subStyle.size === size}
+                    className={subStyle.size === size ? "is-selected" : ""}
+                    onClick={() => onSubStyle({ size })}
+                    data-testid={`pl-size-${size}`}
+                  >
+                    {size.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="pl-panel-label">Position</p>
+              <div className="pl-seg" role="radiogroup" aria-label="Subtitle position">
+                {(["bottom", "top"] as const).map((position) => (
+                  <button
+                    key={position}
+                    type="button"
+                    role="radio"
+                    aria-checked={subStyle.position === position}
+                    className={subStyle.position === position ? "is-selected" : ""}
+                    onClick={() => onSubStyle({ position })}
+                    data-testid={`pl-position-${position}`}
+                  >
+                    {position === "bottom" ? "Bottom" : "Top"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      <div className="pl-bottom" data-theater-chrome="true">
+        <div className="pl-scrub-wrap" data-testid="library-scrubber-row">
+          <label
+            ref={trackRef}
+            className="pl-scrub"
+            onPointerMove={onTrackMove}
+            onPointerLeave={() => setHover(null)}
+          >
+            <span className="visually-hidden">Seek</span>
+            <span className="pl-scrub-track" aria-hidden="true">
+              <span
+                className="pl-scrub-buffered"
+                style={{ width: `${Math.max(0, Math.min(100, bufferedPct))}%` }}
+              />
+              <span className="pl-scrub-played" style={{ width: `${playedPct}%` }} />
+              <span className="pl-scrub-thumb" style={{ left: `${playedPct}%` }} />
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={SCRUB_MAX}
+              step={1}
+              value={Math.max(0, Math.min(SCRUB_MAX, sliderPct))}
+              aria-label="Seek"
+              aria-valuetext={formatClockMs(nowMs)}
+              onPointerDown={onBeginScrub}
+              onPointerUp={onEndScrub}
+              onPointerCancel={onEndScrub}
+              onChange={onScrubInput}
+            />
+            {hover ? (
+              <span
+                className="pl-scrub-tip"
+                style={{ left: `${hover.pct}%` }}
+                data-testid="pl-scrub-tip"
+              >
+                {formatClockMs(hover.ms)}
+              </span>
+            ) : null}
+          </label>
+          <div className="pl-times">
+            <span data-testid="pl-elapsed">{formatClockMs(nowMs)}</span>
+            <span data-testid="pl-remaining">{formatRemainingMs(nowMs, durationMs)}</span>
+          </div>
+        </div>
+
+        <div className="pl-controls" data-testid="library-osd-transport">
+          <div className="pl-controls-left">
+            <button
+              type="button"
+              className="pl-play"
+              onClick={onTogglePlayback}
+              aria-label={playing ? "Pause" : "Play"}
+              data-testid="library-play-toggle"
+            >
+              <Icon name={playing ? "pause" : "play_arrow"} />
+            </button>
+            <button
+              type="button"
+              className="pl-icon-btn"
+              onClick={() => onSkipBy(-WATCH_SKIP_SECONDS)}
+              aria-label={`Skip back ${WATCH_SKIP_SECONDS} seconds`}
+              data-testid="library-skip-back"
+            >
+              <Icon name="replay_10" />
+            </button>
+            <button
+              type="button"
+              className="pl-icon-btn"
+              onClick={() => onSkipBy(WATCH_SKIP_SECONDS)}
+              aria-label={`Skip forward ${WATCH_SKIP_SECONDS} seconds`}
+              data-testid="library-skip-forward"
+            >
+              <Icon name="forward_10" />
+            </button>
+            {phone ? null : (
+              <div className="pl-volume">
+                <button
+                  type="button"
+                  className="pl-icon-btn"
+                  onClick={onToggleMute}
+                  aria-label={muted ? "Unmute" : "Mute"}
+                  data-testid="pl-mute"
+                >
+                  <Icon name={muted || volume === 0 ? "volume_off" : "volume_up"} />
+                </button>
+                <input
+                  type="range"
+                  className="pl-volume-slider"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={muted ? 0 : Math.round(volume * 100)}
+                  aria-label="Volume"
+                  onChange={(event) => onVolume(Number(event.target.value) / 100)}
+                  data-testid="pl-volume"
+                />
+              </div>
+            )}
+          </div>
+          <div className="pl-controls-right">
+            {showNextPill && onNext ? (
+              <button
+                type="button"
+                className="pl-next-pill"
+                onClick={onNext}
+                data-testid="pl-next-episode"
+              >
+                <Icon name="skip_next" />
+                {nextLabel || "Next episode"}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={`pl-icon-btn${subsOn ? " is-on" : ""}${panel === "subs" ? " is-active" : ""}`}
+              onClick={() => toggle("subs")}
+              aria-label="Audio & subtitles"
+              aria-expanded={panel === "subs"}
+              data-testid="library-cc"
+            >
+              <Icon name="subtitles" />
+            </button>
+            <div className="pl-menu-wrap">
+              <button
+                type="button"
+                className={`pl-icon-btn${panel === "settings" ? " is-active" : ""}`}
+                onClick={() => toggle("settings")}
+                aria-label="Settings"
+                aria-expanded={panel === "settings"}
+                aria-haspopup="menu"
+                data-testid="pl-settings"
+              >
+                <Icon name="settings" />
+              </button>
+              {panel === "settings" ? (
+                <div className="pl-menu pl-menu--up" role="menu" data-testid="pl-settings-menu">
+                  <p className="pl-menu-label">Playback speed</p>
+                  <div className="pl-speeds" role="radiogroup" aria-label="Playback speed">
+                    {PLAYBACK_SPEEDS.map((rate) => (
+                      <button
+                        key={rate}
+                        type="button"
+                        role="radio"
+                        aria-checked={speed === rate}
+                        className={speed === rate ? "is-selected" : ""}
+                        onClick={() => onSpeed(rate)}
+                        data-testid={`pl-speed-${rate}`}
+                      >
+                        {speedLabel(rate)}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={onToggleBlackFrame}
+                    data-testid="library-black-frame"
+                  >
+                    {playFrameMenuLabel(blackFrame)}
+                  </button>
+                  {popOutOfWindow ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onOpenPopout?.();
+                        onPanel("");
+                      }}
+                    >
+                      {POP_OUT_OF_WINDOW_LABEL}
+                    </button>
+                  ) : null}
+                  {plexHref ? (
+                    <a
+                      role="menuitem"
+                      href={plexHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => onPanel("")}
+                    >
+                      Open in Plex
+                    </a>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            {showPip ? (
+              <button
+                type="button"
+                className="pl-icon-btn"
+                onClick={onPictureInPicture}
+                aria-label="Picture in picture"
+                data-testid={pipSupported ? "pl-pip" : "library-shrink"}
+              >
+                <Icon name="picture_in_picture_alt" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="pl-icon-btn"
+              onClick={onFullscreen}
+              aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+              data-testid="library-fullscreen"
+            >
+              <Icon name={fullscreen ? "fullscreen_exit" : "fullscreen"} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

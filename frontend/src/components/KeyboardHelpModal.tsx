@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { useNewLook } from "../hooks/useNewLook";
+import { WATCH_SHORTCUTS } from "../lib/watchNew";
 
 const SHORTCUTS = [
   { keys: "/", description: "Focus the composer" },
@@ -24,6 +26,7 @@ export default function KeyboardHelpModal({
   // A11Y-009: focus moves in on open, Tab cycles inside, Escape closes, and
   // focus returns to whatever opened it (the `?` shortcut / help trigger).
   const dialogRef = useFocusTrap<HTMLDivElement>({ open: Boolean(open), onClose });
+  const newLook = useNewLook();
 
   if (!open) return null;
 
@@ -52,6 +55,19 @@ export default function KeyboardHelpModal({
             </li>
           ))}
         </ul>
+        {newLook ? (
+          <>
+            <h3 className="keyboard-help-section">Player</h3>
+            <ul className="keyboard-help-list" data-testid="keyboard-help-player">
+              {WATCH_SHORTCUTS.map((entry) => (
+                <li key={entry.keys}>
+                  <kbd>{entry.keys}</kbd>
+                  <span>{entry.description}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
         <p className="keyboard-help-footnote">
           Slash commands: `/help`, `/stats`, `/sync`, `/purge`{plexCollectionsEnabled ? ", `/collections`" : ""}
         </p>
