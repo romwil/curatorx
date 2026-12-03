@@ -1509,18 +1509,18 @@ class HouseholdBridgeTests(unittest.TestCase):
             self.assertNotIn(junk, kit.html.lower())
             self.assertNotIn(junk, kit.text.lower())
 
-        # Nothing new, nothing to pick up, no picks: nothing is sent.
-        empty = self.db.create_local_user(
-            user_id="empty-member",
-            display_name="Empty",
-            password_hash="x",
-            role="member",
-            email="empty@example.com",
-        )
-        self.db.update_user_profile(empty["id"], newsletter_opt_in=True, notify_channel_inbox=True)
-        skipped = deliver_weekly_newsletters(
-            self.db, Settings(), now=now + 90 * 86400, user_ids=[empty["id"]]
-        )
+        # Nothing new, nothing to pick up, no picks (an empty library): nothing is sent.
+        with tempfile.TemporaryDirectory() as tmp:
+            bare = Database(Path(tmp) / "bare.db")
+            empty = bare.create_local_user(
+                user_id="empty-member",
+                display_name="Empty",
+                password_hash="x",
+                role="member",
+                email="empty@example.com",
+            )
+            bare.update_user_profile(empty["id"], newsletter_opt_in=True, notify_channel_inbox=True)
+            skipped = deliver_weekly_newsletters(bare, Settings(), now=now, user_ids=[empty["id"]])
         self.assertEqual(skipped["delivered"], 0)
         self.assertGreaterEqual(skipped["skipped_empty"], 1)
 
