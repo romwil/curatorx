@@ -542,15 +542,18 @@ export function isPlayShortcutBlockedTarget(target: JsParam) {
  * Returns true when the event was consumed (including Space key-repeat, which
  * is swallowed so the page does not scroll).
  */
-export function dispatchLibraryPlayKey(event: JsParam, { skipBy, togglePlayback, onFullscreen }: JsParam = {}) {
+export function dispatchLibraryPlayKey(
+  event: JsParam,
+  { skipBy, togglePlayback, onFullscreen, skipSeconds = SKIP_SECONDS }: JsParam = {},
+) {
   if (!event || isPlayShortcutBlockedTarget(event.target)) return false;
   const action = theaterKeyAction(event.key);
   if (action !== "toggle" && action !== "skipBack" && action !== "skipForward" && action !== "fullscreen") return false;
   event.preventDefault?.();
   if (event.repeat && action === "toggle") return true;
   if (action === "toggle") togglePlayback?.();
-  else if (action === "skipBack") skipBy?.(-SKIP_SECONDS);
-  else if (action === "skipForward") skipBy?.(SKIP_SECONDS);
+  else if (action === "skipBack") skipBy?.(-skipSeconds);
+  else if (action === "skipForward") skipBy?.(skipSeconds);
   else onFullscreen?.();
   return true;
 }
