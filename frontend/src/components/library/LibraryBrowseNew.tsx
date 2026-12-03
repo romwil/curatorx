@@ -60,6 +60,16 @@ const EMPTY_RESULTS: Results = { loading: true, loadingMore: false, items: [], t
 
 type Props = { isOwner: boolean };
 
+/**
+ * React Router v7 wraps BrowserRouter updates in startTransition, and its
+ * setSearchParams(fn) still passes the last committed render's searchParams.
+ * Reading window.location.search sees uncommitted pushState calls immediately
+ * so rapid filter clicks never clobber an earlier selection.
+ */
+function liveSearchParams(fallback: URLSearchParams): URLSearchParams {
+  return typeof window !== "undefined" ? new URLSearchParams(window.location.search) : fallback;
+}
+
 /** Library → Browse (New look): one row of filters over a poster grid. */
 export default function LibraryBrowseNew({ isOwner }: Props) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -81,9 +91,12 @@ export default function LibraryBrowseNew({ isOwner }: Props) {
 
   const update = useCallback(
     (patch: Partial<LibraryBrowseState>) => {
-      setSearchParams(buildLibraryBrowseParams(searchParams, { ...state, ...patch }));
+      setSearchParams((prev) => {
+        const current = liveSearchParams(prev);
+        return buildLibraryBrowseParams(current, { ...parseLibraryBrowse(current), ...patch });
+      });
     },
-    [searchParams, setSearchParams, state],
+    [setSearchParams],
   );
 
   function toggleColumn(columnId: string) {
@@ -387,7 +400,12 @@ export default function LibraryBrowseNew({ isOwner }: Props) {
               type="button"
               className="lib-empty-clear"
               data-testid="library-clear-filters"
-              onClick={() => setSearchParams(buildLibraryBrowseParams(searchParams, clearLibraryFilters(state)))}
+              onClick={() =>
+                setSearchParams((prev) => {
+                  const current = liveSearchParams(prev);
+                  return buildLibraryBrowseParams(current, clearLibraryFilters(parseLibraryBrowse(current)));
+                })
+              }
             >
               Clear filters
             </button>
@@ -456,7 +474,13 @@ export default function LibraryBrowseNew({ isOwner }: Props) {
                 type="button"
                 className="lib-sheet-clear"
                 disabled={!filterCount}
-                onClick={() => setSearchParams(buildLibraryBrowseParams(searchParams, { ...clearLibraryFilters(state), type: state.type }))}
+                onClick={() =>
+                  setSearchParams((prev) => {
+                    const current = liveSearchParams(prev);
+                    const parsed = parseLibraryBrowse(current);
+                    return buildLibraryBrowseParams(current, { ...clearLibraryFilters(parsed), type: parsed.type });
+                  })
+                }
               >
                 Clear
               </button>
