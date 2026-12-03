@@ -15,7 +15,9 @@ describe("live platform nav", () => {
   it("mounts in-app /live in AppShell so guide uses the shared primary nav", () => {
     const page = source("pages/LivePage.tsx");
     const shell = source("layouts/AppShell.tsx");
-    const topbar = source("components/PrimaryTopbar.tsx");
+    const topbar = source("components/ShellTopbar.tsx");
+    const classicTopbar = source("components/classic/PrimaryTopbar.tsx");
+    const switcher = source("components/PrimaryTopbar.tsx");
 
     assert.match(page, /import AppShell from "\.\.\/layouts\/AppShell"/);
     assert.match(page, /function LivePlatformFrame/);
@@ -26,7 +28,12 @@ describe("live platform nav", () => {
     assert.doesNotMatch(page, /data-testid="live-back-chat"/);
 
     assert.match(shell, /<PrimaryTopbar/);
+    // The "New look" switch picks the shell bar or the classic bar.
+    assert.match(switcher, /useNewLook\(\)/);
+    assert.match(switcher, /<ShellTopbar[\s\S]*<ClassicTopbar/);
     assert.match(topbar, /buildShellNav/);
+    assert.match(classicTopbar, /buildPrimaryNavItems/);
+    assert.match(classicTopbar, /data-testid="app-topbar-peers"/);
     assert.match(topbar, /data-testid="projectionist-brand"|<ProjectionistBrand/);
     assert.match(topbar, /data-testid="app-topbar-peers"/);
 

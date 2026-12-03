@@ -206,6 +206,17 @@
             ],
             "title": "Ui Font Size"
           },
+          "ui_new_look": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ui New Look"
+          },
           "ui_theme": {
             "anyOf": [
               {

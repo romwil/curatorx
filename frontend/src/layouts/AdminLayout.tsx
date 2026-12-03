@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react
 import { listMediaIssues, listNotifications } from "../api/client";
 import { applyAuthSnapshot, loadAuthSnapshot } from "../lib/authGate.js";
 import PrimaryTopbar from "../components/PrimaryTopbar";
+import { useNewLook } from "../hooks/useNewLook";
 import { ADMIN_NAV, adminNavGroups } from "../lib/adminNav.js";
 import { ROUTES } from "../lib/backNav.js";
 import { applyLiveChannelsFeature, initialLiveChannelsReady } from "../lib/liveNavReady.js";
@@ -44,8 +45,9 @@ export default function AdminLayout() {
   // Below 1024px the section rail slides in from a toggle, like Settings.
   // It belongs to the page it was opened on, so moving to a section closes it.
   const location = useLocation();
+  const newLook = useNewLook();
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
-  const drawerOpen = drawerPath === location.pathname;
+  const drawerOpen = newLook && drawerPath === location.pathname;
   const setDrawerOpen = (open: boolean | ((current: boolean) => boolean)) => {
     const next = typeof open === "function" ? open(drawerOpen) : open;
     setDrawerPath(next ? location.pathname : null);
@@ -169,6 +171,7 @@ export default function AdminLayout() {
             onThemeChange={setUiTheme}
             adminBadges={badgeValue as never} // PrimaryTopbar still infers adminBadges as null
           />
+          {newLook ? (
           <header className="shell-app-chrome admin-app-chrome" data-testid="admin-app-chrome">
             <button
               type="button"
@@ -181,6 +184,7 @@ export default function AdminLayout() {
               {drawerOpen ? "Close menu" : "Admin menu"}
             </button>
           </header>
+          ) : null}
           {drawerOpen ? (
             <button
               type="button"

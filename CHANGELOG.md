@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A "New look" switch.** The owner can try the redesigned Projectionist from Settings → Profile; it is off by default and per profile. With it on, the new app shell (four labelled tabs, Ask the curator, one account menu) replaces the top bar, and every redesigned screen follows the same switch. With it off, nothing changes. Turn it off from the account menu.
+
 ### Fixed
 
 - **The weekly letter names its picks.** Each pick shows its title and year next to its reason; before, the letter said it had picked a few and listed only the reasons.

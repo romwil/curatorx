@@ -139,6 +139,7 @@ class CurrentUser:
     auth_method: str = "plex"
     default_page: str = "explore"
     play_through_just_for_me: bool = False
+    ui_new_look: bool = False
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -167,6 +168,7 @@ class CurrentUser:
             "auth_method": self.auth_method,
             "default_page": self.default_page,
             "play_through_just_for_me": self.play_through_just_for_me,
+            "ui_new_look": self.ui_new_look,
         }
 
 
@@ -243,6 +245,7 @@ def row_to_current_user(row) -> CurrentUser:
     play_through_just_for_me = (
         "play_through_just_for_me" in keys and bool(int(row["play_through_just_for_me"] or 0))
     )
+    ui_new_look = "ui_new_look" in keys and bool(int(row["ui_new_look"] or 0))
     user_id = str(row["id"])
     return CurrentUser(
         id=user_id,
@@ -270,6 +273,7 @@ def row_to_current_user(row) -> CurrentUser:
         weather_lat=weather_lat,
         weather_lon=weather_lon,
         play_through_just_for_me=play_through_just_for_me,
+        ui_new_look=ui_new_look,
     )
 
 
