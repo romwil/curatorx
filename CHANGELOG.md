@@ -8,6 +8,7 @@
 
 ### Changed
 
+- **A new look for the Projectionist brand.** The palette moves from amber on black to Marquee: a warm near-black with a projector-lamp orange in Lights Down, and cream paper with a deeper orange in Lights Up. Every screen changes colour; layouts stay as they were apart from the new marks. The top bar now carries a small booth projector whose lamp strikes once when the app opens, flickers now and then like a real lamp, breathes while the curator works and turns red on an error (and stays still with reduced motion). Sign-in, join and setup show the full projector. New favicon and app icons, including a proper maskable icon for installed apps, and every email opens with the new brand header.
 - **Filler folders have their own setting.** Admin → Live → Filler folders is saved as `live.filler_binds`, no longer under `tunarr`, so a clean-up of the old broadcast settings cannot take it. Existing folders move over automatically the first time settings load; nothing is deleted. For one release the old `tunarr.filler_binds` is kept equal to the new list so a roll back to an earlier version keeps your folders. `PROJECTIONIST_TUNARR_FILLER_BINDS` is deprecated: it still overrides the Admin list when set, with a warning in the log. The host mount variable `PROJECTIONIST_FILLER_BINDS` is unchanged.
 
 ### Fixed
