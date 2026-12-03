@@ -150,12 +150,16 @@ class PersonApiMemberTests(unittest.TestCase):
         self.assertIn("name", payload["curator"])
 
     def test_beyond_needs_tmdb(self) -> None:
-        with patch.object(self.app_mod, "_settings", return_value=self._settings("")):
+        import projectionist.web.library_routes as library_routes
+
+        with patch.object(library_routes, "_settings", return_value=self._settings("")):
             response = self.client.get("/api/person/7/beyond")
         self.assertEqual(response.status_code, 503)
 
-    @patch("projectionist.web.app.TMDBClient")
+    @patch("projectionist.connectors.tmdb.TMDBClient")
     def test_beyond_lists_unowned_credits(self, mock_tmdb_cls) -> None:
+        import projectionist.web.library_routes as library_routes
+
         _movie(self.db, "rk-9", "Title Nine", 909, {"department": "Acting", "character": "A"})
         mock_tmdb = mock_tmdb_cls.return_value
         mock_tmdb.person_details.return_value = {
@@ -171,7 +175,7 @@ class PersonApiMemberTests(unittest.TestCase):
         }
         mock_tmdb.poster_url.return_value = ""
         mock_tmdb.backdrop_url.return_value = ""
-        with patch.object(self.app_mod, "_settings", return_value=self._settings("tmdb")):
+        with patch.object(library_routes, "_settings", return_value=self._settings("tmdb")):
             response = self.client.get("/api/person/7/beyond")
         self.assertEqual(response.status_code, 200)
         payload = response.json()
