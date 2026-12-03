@@ -280,5 +280,8 @@ def apply_known_continue_watching(db: Any, rail: Dict[str, Any], *, user_id: Opt
     if items:
         updated["note"] = None
     elif not updated.get("pending") and not updated.get("note"):
-        updated["note"] = "Nothing in progress yet. Start something and it shows up here."
+        updated["note"] = (
+            "Nothing in progress — start something in Plex, or wait for watch "
+            "progress to sync."
+        )
     return updated

@@ -1762,7 +1762,10 @@ def feed_continue_watching(
             plex_error = str(error)
     note = None
     if not items:
-        note = "Nothing in progress yet. Start something and it shows up here."
+        note = (
+            "Nothing in progress — start something in Plex, or wait for watch "
+            "progress to sync."
+        )
     from projectionist.library.continue_watching_progress import apply_known_continue_watching
 
     return apply_known_continue_watching(
