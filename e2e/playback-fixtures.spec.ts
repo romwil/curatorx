@@ -292,16 +292,23 @@ async function syncSample(page: Page): Promise<SyncSample | null> {
       const x = bit * 16 + 8;
       if (row[x * 4] > 160) frame |= 1 << bit;
     }
+    // Read the cue that covers the picture's own time from the track's cue list,
+    // not the track's activeCues. Chrome refreshes activeCues from timeupdate, and
+    // with a 39,600-cue track on a slow shared runner it stays on a cue several
+    // seconds old after a pause. That measures the browser, not the subtitle timing.
     let cue = "";
+    const at = video.currentTime;
     const tracks = video.textTracks;
-    for (let index = 0; tracks && index < tracks.length; index += 1) {
+    for (let index = 0; tracks && index < tracks.length && !cue; index += 1) {
       const track = tracks[index];
-      if (!track || track.mode !== "showing" || !track.activeCues) continue;
-      for (let c = 0; c < track.activeCues.length; c += 1) {
-        const text = String(
-          (track.activeCues[c] as { text?: string }).text || "",
-        );
-        if (text.startsWith("TC ")) cue = text;
+      if (!track || track.mode !== "showing" || !track.cues) continue;
+      for (let c = 0; c < track.cues.length; c += 1) {
+        const item = track.cues[c] as { text?: string; startTime: number; endTime: number };
+        if (item.startTime <= at && at < item.endTime) {
+          const text = String(item.text || "");
+          if (text.startsWith("TC ")) cue = text;
+          break;
+        }
       }
     }
     if (!cue) {
