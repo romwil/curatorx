@@ -2223,6 +2223,7 @@ def person_detail(
     db = _db()
     tmdb_payload: Dict[str, Any] = {}
     filmography_total: Optional[int] = None
+    beyond_total: Optional[int] = None
     if settings.tmdb_api_key:
         try:
             client = TMDBClient(settings.tmdb_api_key)
@@ -2242,6 +2243,13 @@ def person_detail(
                     "known_for_department": str(raw.get("known_for_department") or "").strip(),
                 }
                 filmography_total = TMDBClient.filmography_total_from_combined_credits(raw)
+                from projectionist.library.person_beyond import beyond_count
+
+                beyond_total = beyond_count(
+                    raw.get("combined_credits"),
+                    owned_movies=db.owned_tmdb_ids("movie"),
+                    owned_shows=db.owned_tmdb_ids("show"),
+                )
         except RuntimeError:
             tmdb_payload = {}
 
@@ -2288,8 +2296,54 @@ def person_detail(
         "in_library_count": in_library_count,
         "filmography_total": filmography_total,
         "library_owned_pct": library_owned_pct,
+        # Credits TMDB lists that the library does not have. None: TMDB is not
+        # connected, so the page offers no Search beyond.
+        "beyond_count": beyond_total,
     }
     return _sanitize_library_payload(payload, user)
+
+
+@app.get("/api/person/{tmdb_person_id}/beyond")
+def person_beyond(
+    tmdb_person_id: int,
+    user=Depends(get_current_user_dep),
+) -> Dict[str, Any]:
+    """A person's credits that are not in the library, with queue state.
+
+    Runs only when a member presses Search beyond on the Person page. Items
+    have the shape of ``/api/search/external`` plus ``role``.
+    """
+    settings = _settings()
+    if not settings.tmdb_api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Search beyond the collection isn't available right now.",
+        )
+    from projectionist.library.person_beyond import beyond_cards, beyond_credits
+
+    db = _db()
+    try:
+        client = TMDBClient(settings.tmdb_api_key)
+        raw = client.person_details(tmdb_person_id, append_to_response="combined_credits")
+    except RuntimeError:
+        raise HTTPException(
+            status_code=400, detail="Could not search beyond the collection."
+        ) from None
+    if not isinstance(raw, dict) or not raw.get("id"):
+        raise HTTPException(status_code=404, detail="Person not found")
+    credits = beyond_credits(
+        raw.get("combined_credits"),
+        owned_movies=db.owned_tmdb_ids("movie"),
+        owned_shows=db.owned_tmdb_ids("show"),
+    )
+    items = beyond_cards(db, settings, client, credits)
+    sanitized = _sanitize_library_payload(items, user)
+    return {
+        "tmdb_person_id": int(tmdb_person_id),
+        "total": len(credits),
+        "returned": len(sanitized) if isinstance(sanitized, list) else 0,
+        "items": sanitized,
+    }
 
 
 def _resolve_library_row_for_title(
