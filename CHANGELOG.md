@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **Resuming a long title in Projectionist lands where you left off.** On a title still being prepared, a resume could start minutes early (wherever preparation had reached) and then save that spot as your progress. Play now waits until it can show the right moment.
 - **The weekly letter names its picks.** Each pick shows its title and year next to its reason; before, the letter said it had picked a few and listed only the reasons.
 - **Each member hears their own curator in the weekly letter.** A member who chose a voice gets that voice; everyone else gets the household curator, as before.
 

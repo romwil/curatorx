@@ -506,16 +506,38 @@ export default function LibraryPlayer({
     if (target < 1500) return undefined;
     const video = videoRef.current;
     if (!video) return undefined;
-    const apply = () => {
-      try {
-        video.currentTime = target / 1000;
-      } catch {
-        // The playlist will accept the seek once metadata arrives.
-      }
+    const targetSec = target / 1000;
+    // The engine's remux writes a growing (event) playlist. A seek past what it
+    // has written so far is clamped to its end, so a resume at 40 minutes could
+    // land minutes early. Hold the picture until the playlist reaches the
+    // resume point, then seek (e2e/playback-fixtures.spec.ts, subtitle sync).
+    let done = false;
+    const events = ["loadedmetadata", "durationchange", "progress", "timeupdate"];
+    const covered = () => {
+      const ranges = video.seekable;
+      return Boolean(ranges && ranges.length && ranges.end(ranges.length - 1) >= targetSec);
     };
-    if (video.readyState >= 1) apply();
-    else video.addEventListener("loadedmetadata", apply);
-    return () => video.removeEventListener("loadedmetadata", apply);
+    const stop = () => {
+      for (const name of events) video.removeEventListener(name, apply);
+    };
+    function apply() {
+      if (done || video.readyState < 1) return;
+      if (!covered()) {
+        if (!video.paused) video.pause();
+        return;
+      }
+      done = true;
+      stop();
+      try {
+        video.currentTime = targetSec;
+      } catch {
+        // Rare: the seek is retried by the browser once the range is buffered.
+      }
+      void video.play().catch(() => {});
+    }
+    for (const name of events) video.addEventListener(name, apply);
+    apply();
+    return stop;
   }, [session?.engine, session?.session_id, session?.view_offset_ms, resumeOpen]);
 
   const applyEngineFallback = useCallback((next: any) => {
