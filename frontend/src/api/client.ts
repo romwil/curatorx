@@ -284,6 +284,29 @@ export async function testMailSend(payload: JsonObject = {}) {
   });
 }
 
+/** Owner: each email layout rendered with sample data. */
+export async function getMailPreviews() {
+  return api("/admin/mail/previews");
+}
+
+/** Owner: send one sample layout to yourself. */
+export async function sendMailPreviewTest(payload: JsonObject) {
+  return api("/admin/mail/previews/send-test", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Member: this week's letter as it would arrive. */
+export async function getMyLetterPreview() {
+  return api("/me/email/letter-preview");
+}
+
+/** Member: send this week's letter to yourself. */
+export async function sendMyLetterTest() {
+  return api("/me/email/letter-test", { method: "POST" });
+}
+
 export async function testAppriseSend(payload: JsonObject = {}) {
   return api("/admin/apprise/test", {
     method: "POST",

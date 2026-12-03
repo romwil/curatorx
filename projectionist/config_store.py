@@ -655,6 +655,8 @@ class AppriseSettings:
     config: str = ""
     # Optional Apprise tag filter when notifying (empty = all).
     tag: str = ""
+    # Sign-in and other security notices go by email only unless the owner turns this on.
+    security_notices: bool = False
 
 
 @dataclass
