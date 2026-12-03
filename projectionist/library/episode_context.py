@@ -179,6 +179,13 @@ def attach_episode_context(
 
     if show_item_id:
         show.update(_show_extras(db, int(show_item_id)))
+    show_key = str(show.get("rating_key") or "").strip()
+    if show_key:
+        # Cached art only: the upstream address stays on the server.
+        from projectionist.library.cached_art import art_route
+
+        show["poster_url"] = art_route("show", "rating_key", show_key, "poster")
+        show["backdrop_url"] = art_route("show", "rating_key", show_key, "backdrop")
 
     extras: Dict[str, Any] = {
         "stills": {},
@@ -200,6 +207,17 @@ def attach_episode_context(
             )
         except Exception:
             logger.debug("TMDB season extras unavailable", exc_info=True)
+
+    payload["plex_machine_id"] = ""
+    plex_url = str(getattr(settings, "plex_url", "") or "") if settings is not None else ""
+    plex_token = str(getattr(settings, "plex_token", "") or "") if settings is not None else ""
+    if plex_url and plex_token:
+        try:
+            from projectionist.connectors.plex import cached_machine_identifier
+
+            payload["plex_machine_id"] = cached_machine_identifier(plex_url, plex_token, timeout=2)
+        except Exception:
+            logger.debug("Plex machine id unavailable", exc_info=True)
 
     stills: Dict[int, str] = extras["stills"]
     number = payload.get("episode_number")

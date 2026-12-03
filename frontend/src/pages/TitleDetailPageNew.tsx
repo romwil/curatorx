@@ -109,6 +109,8 @@ export default function TitleDetailPageNew() {
     setStoryExpanded(false);
   }, [detail?.on_list, detail?.watchlist_pin_id, detail?.tmdb_id, detail?.rating_key]);
 
+  const askedSeasonParam = searchParams.get("season");
+
   // Load TV show seasons when viewing an in-library show
   useEffect(() => {
     const isShow = detail?.media_type === "show" && Boolean(detail?.in_library);
@@ -138,7 +140,14 @@ export default function TitleDetailPageNew() {
         setSeasonsCount(parsed.totalSeasons);
         setTotalEpisodes(parsed.totalEpisodes);
         setWatchedEpisodes(parsed.watchedEpisodes);
-        setActiveSeason(selectInitialSeasonNumber(parsed.seasons, detail?.resume));
+        // `?season=N` (the Episode page's breadcrumb) opens that season's tab.
+        const asked = parsed.seasons.find(
+          (s: NormalizedSeason) =>
+            askedSeasonParam != null && s.season_number === Number(askedSeasonParam),
+        );
+        setActiveSeason(
+          asked ? asked.season_number : selectInitialSeasonNumber(parsed.seasons, detail?.resume),
+        );
       })
       .catch((err: any) => {
         if (cancelled) return;
@@ -158,6 +167,7 @@ export default function TitleDetailPageNew() {
     detail?.tmdb_id,
     detail?.tvdb_id,
     detail?.resume,
+    askedSeasonParam,
   ]);
 
   const interactions = useTitleDetailInteractions({

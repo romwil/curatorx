@@ -592,6 +592,27 @@ test.describe("Title detail redesign behind New look switch", () => {
     );
   });
 
+  test("?season=N (the Episode breadcrumb) opens that season's tab", async ({
+    page,
+  }) => {
+    await stubTitleApis(page, {
+      newLook: true,
+      detailPayload: TV_SHOW,
+      relations: { items: [] },
+    });
+    await page.goto("/title/show/90201?season=3");
+    await expect(page.getByTestId("td-season-tab-3")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page.goto("/title/show/90201?season=9");
+    // Unknown season: falls back to the resume season.
+    await expect(page.getByTestId("td-season-tab-2")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   test("not-in-library title shows Request CTA and keeps curator card", async ({
     page,
   }) => {

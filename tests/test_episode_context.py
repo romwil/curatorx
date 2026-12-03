@@ -81,7 +81,10 @@ class EpisodeContextTests(unittest.TestCase):
     def _detail(self, key: str, user_id: str, settings=None):
         payload = get_episode_detail(self.db, key)
         return attach_episode_context(
-            self.db, settings or MagicMock(tmdb_api_key=""), user_id, payload
+            self.db,
+            settings or MagicMock(tmdb_api_key="", plex_url="", plex_token=""),
+            user_id,
+            payload,
         )
 
     def test_progress_is_per_member(self) -> None:
@@ -126,7 +129,9 @@ class EpisodeContextTests(unittest.TestCase):
         client.tv_season_details.return_value = SEASON_2
         client.backdrop_url.side_effect = _Client().backdrop_url
         client.profile_url.side_effect = _Client().profile_url
-        payload = self._detail("e-202", "member-a", MagicMock(tmdb_api_key="k"))
+        payload = self._detail(
+            "e-202", "member-a", MagicMock(tmdb_api_key="k", plex_url="", plex_token="")
+        )
         client.tv_season_details.assert_called_once_with(500, 2)
         self.assertEqual(payload["still_url"], "https://img.example/w780/s2.jpg")
         self.assertEqual(payload["prev_episode"]["still_url"], "https://img.example/w780/s1.jpg")
@@ -137,7 +142,9 @@ class EpisodeContextTests(unittest.TestCase):
     @patch("projectionist.connectors.tmdb.TMDBClient")
     def test_tmdb_failure_leaves_page_usable(self, mock_cls) -> None:
         mock_cls.return_value.tv_season_details.side_effect = RuntimeError("down")
-        payload = self._detail("e-202", "member-a", MagicMock(tmdb_api_key="k"))
+        payload = self._detail(
+            "e-202", "member-a", MagicMock(tmdb_api_key="k", plex_url="", plex_token="")
+        )
         self.assertIsNone(payload["still_url"])
         self.assertEqual(payload["guest_stars"], [])
         self.assertEqual(len(payload["season_episodes"]), 2)

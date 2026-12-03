@@ -1,0 +1,532 @@
+/* Episode redesign (`epd-*`), active only under `data-look="new"`. Tokens only.
+ * Buttons, facts, chips, cast and the details table reuse Title detail's `td-*`. */
+
+:where(:root[data-look="new"]) .epd-root,
+:where(:root[data-look="new"]) .epd-state {
+  color: var(--text);
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--space-7) var(--space-8);
+}
+
+:where(:root[data-look="new"]) .epd-state {
+  padding-top: var(--space-7);
+}
+
+/* Breadcrumb */
+:where(:root[data-look="new"]) .epd-crumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--muted);
+  margin: var(--space-6) 0 var(--space-4);
+}
+
+:where(:root[data-look="new"]) .epd-crumb a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+:where(:root[data-look="new"]) .epd-crumb a:hover,
+:where(:root[data-look="new"]) .epd-crumb a:focus-visible {
+  text-decoration: underline;
+}
+
+:where(:root[data-look="new"]) .epd-crumb .material-symbols-outlined {
+  font-size: 18px;
+}
+
+/* Top: still | details */
+:where(:root[data-look="new"]) .epd-top {
+  display: grid;
+  grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+/* Stills share the poster depth language (edge, layered shadow, lift). */
+:where(:root[data-look="new"]) .epd-still-frame {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 0 0 1px var(--border-subtle),
+    0 1px 2px color-mix(in srgb, var(--bg) 60%, transparent),
+    0 12px 28px color-mix(in srgb, var(--bg) 45%, transparent);
+}
+
+:where(:root[data-look="new"]) .epd-still-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(:root[data-look="new"]) .epd-still-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+:where(:root[data-look="new"]) .epd-still-progress {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: color-mix(in srgb, var(--text) 22%, transparent);
+}
+
+:where(:root[data-look="new"]) .epd-still-progress > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+}
+
+:where(:root[data-look="new"]) .epd-still {
+  position: relative;
+  display: block;
+  border-radius: var(--radius-lg);
+  color: inherit;
+}
+
+:where(:root[data-look="new"]) .epd-still .epd-still-frame {
+  border-radius: var(--radius-lg);
+  box-shadow:
+    var(--shadow-3),
+    inset 0 0 0 1px var(--border);
+}
+
+:where(:root[data-look="new"]) .epd-still .epd-still-progress {
+  height: 5px;
+}
+
+:where(:root[data-look="new"]) .epd-play {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 76px;
+  height: 76px;
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 80%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  transition: transform 160ms ease;
+}
+
+:where(:root[data-look="new"]) .epd-play .material-symbols-outlined {
+  font-size: 42px;
+}
+
+:where(:root[data-look="new"]) a.epd-still:hover .epd-play,
+:where(:root[data-look="new"]) a.epd-still:focus-visible .epd-play {
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+:where(:root[data-look="new"]) .epd-show {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+}
+
+:where(:root[data-look="new"]) .epd-show-poster {
+  flex: 0 0 auto;
+  width: 40px;
+}
+
+:where(:root[data-look="new"]) .epd-show-poster .poster {
+  width: 40px;
+  border-radius: 6px;
+}
+
+:where(:root[data-look="new"]) .epd-show strong {
+  display: block;
+  font-weight: 600;
+}
+
+:where(:root[data-look="new"]) .epd-show-meta {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+:where(:root[data-look="new"]) .epd-no {
+  margin: var(--space-5) 0 0;
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+:where(:root[data-look="new"]) .epd-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 44px;
+  line-height: 1.05;
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+:where(:root[data-look="new"]) .epd-actions {
+  margin-top: var(--space-5);
+  flex-wrap: wrap;
+}
+
+:where(:root[data-look="new"]) .epd-more {
+  position: relative;
+}
+
+:where(:root[data-look="new"]) .epd-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 180px;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--surface-raised, var(--surface-2));
+  box-shadow:
+    var(--shadow-3),
+    inset 0 0 0 1px var(--border);
+}
+
+:where(:root[data-look="new"]) .epd-menu-item {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+
+:where(:root[data-look="new"]) .epd-menu-item:hover,
+:where(:root[data-look="new"]) .epd-menu-item:focus-visible {
+  background: var(--surface-2);
+}
+
+:where(:root[data-look="new"]) .epd-notice {
+  margin: var(--space-2) 0 0;
+  min-height: 1em;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .epd-notice:empty {
+  min-height: 0;
+  margin: 0;
+}
+
+:where(:root[data-look="new"]) .epd-syn {
+  margin-top: var(--space-4);
+  max-width: 64ch;
+}
+
+:where(:root[data-look="new"]) .epd-syn-text {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+:where(:root[data-look="new"]) .epd-syn-text.is-open {
+  display: block;
+  -webkit-line-clamp: unset;
+}
+
+:where(:root[data-look="new"]) .epd-syn-more,
+:where(:root[data-look="new"]) .epd-sechead-more {
+  border: 0;
+  background: none;
+  padding: var(--space-1) 0;
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  font-size: var(--text-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Body: guest cast + crew | details */
+:where(:root[data-look="new"]) .epd-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+}
+
+:where(:root[data-look="new"]) .epd-body-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  min-width: 0;
+}
+
+/* More in Season N */
+:where(:root[data-look="new"]) .epd-season {
+  margin-top: var(--space-8);
+}
+
+:where(:root[data-look="new"]) .epd-sechead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+}
+
+:where(:root[data-look="new"]) .epd-sechead .td-section-heading {
+  margin: 0;
+}
+
+:where(:root[data-look="new"]) .epd-strip {
+  list-style: none;
+  margin: 0;
+  padding: 4px 4px var(--space-3);
+  display: flex;
+  gap: var(--card-gap, var(--space-4));
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+
+:where(:root[data-look="new"]) .epd-card {
+  flex: 0 0 248px;
+  scroll-snap-align: start;
+}
+
+:where(:root[data-look="new"]) .epd-card-link {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(:root[data-look="new"]) .epd-card-still {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+:where(:root[data-look="new"]) .epd-card-link:hover .epd-card-still,
+:where(:root[data-look="new"]) .epd-card-link:focus-visible .epd-card-still {
+  transform: translateY(-4px) scale(1.04);
+}
+
+:where(:root[data-look="new"]) .epd-card.is-current .epd-card-still {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+:where(:root[data-look="new"]) .epd-card-no {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+:where(:root[data-look="new"]) .epd-card.is-current .epd-card-no {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+:where(:root[data-look="new"]) .epd-card-title {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:where(:root[data-look="new"]) .epd-card-runtime {
+  display: none;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+/* Previous / Next */
+:where(:root[data-look="new"]) .epd-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+}
+
+:where(:root[data-look="new"]) .epd-navc {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(:root[data-look="new"]) .epd-navc--empty {
+  background: none;
+  box-shadow: none;
+}
+
+:where(:root[data-look="new"]) .epd-navc--next {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+:where(:root[data-look="new"]) .epd-navc:hover,
+:where(:root[data-look="new"]) .epd-navc:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+:where(:root[data-look="new"]) .epd-navc-still {
+  flex: 0 0 144px;
+  width: 144px;
+}
+
+:where(:root[data-look="new"]) .epd-navc-chev {
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .epd-navc-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:where(:root[data-look="new"]) .epd-navc-label {
+  font-size: var(--text-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+:where(:root[data-look="new"]) .epd-navc-title {
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+/* Tablet */
+@media (max-width: 1194px) {
+  :where(:root[data-look="new"]) .epd-top,
+  :where(:root[data-look="new"]) .epd-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+}
+
+/* Phone */
+@media (max-width: 700px) {
+  :where(:root[data-look="new"]) .epd-root,
+  :where(:root[data-look="new"]) .epd-state {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  :where(:root[data-look="new"]) .epd-root {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :where(:root[data-look="new"]) .epd-top {
+    display: contents;
+  }
+
+  :where(:root[data-look="new"]) .epd-still {
+    order: -1;
+    margin: 0 calc(-1 * var(--space-4));
+    border-radius: 0;
+  }
+
+  :where(:root[data-look="new"]) .epd-still .epd-still-frame {
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  :where(:root[data-look="new"]) .epd-play {
+    width: 60px;
+    height: 60px;
+  }
+
+  :where(:root[data-look="new"]) .epd-crumb {
+    margin: var(--space-4) 0 0;
+  }
+
+  :where(:root[data-look="new"]) .epd-crumb-last,
+  :where(:root[data-look="new"]) .epd-show,
+  :where(:root[data-look="new"]) .epd-desktop-only {
+    display: none;
+  }
+
+  :where(:root[data-look="new"]) .epd-no {
+    margin-top: var(--space-3);
+  }
+
+  :where(:root[data-look="new"]) .epd-title {
+    font-size: 28px;
+  }
+
+  :where(:root[data-look="new"]) .epd-actions .td-btn-primary {
+    flex: 1 1 100%;
+  }
+
+  :where(:root[data-look="new"]) .epd-body {
+    margin-top: var(--space-6);
+  }
+
+  :where(:root[data-look="new"]) .epd-strip {
+    flex-direction: column;
+    overflow: visible;
+    gap: 0;
+    padding: 0;
+  }
+
+  :where(:root[data-look="new"]) .epd-card {
+    flex: none;
+  }
+
+  :where(:root[data-look="new"]) .epd-card-link {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--space-3);
+    padding: var(--space-3) 0;
+  }
+
+  :where(:root[data-look="new"]) .epd-card-still {
+    grid-row: 1 / span 3;
+  }
+
+  :where(:root[data-look="new"]) .epd-card-link:hover .epd-card-still,
+  :where(:root[data-look="new"]) .epd-card-link:focus-visible .epd-card-still {
+    transform: none;
+  }
+
+  :where(:root[data-look="new"]) .epd-card-no {
+    margin-top: 0;
+  }
+
+  :where(:root[data-look="new"]) .epd-card-runtime {
+    display: block;
+  }
+
+  :where(:root[data-look="new"]) .epd-nav {
+    display: none;
+  }
+}
