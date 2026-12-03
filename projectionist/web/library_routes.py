@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from projectionist.agent.providers import get_chat_provider
 from projectionist.config_store import Settings
-from projectionist.connectors.plex import PlexClient, cached_plex_friendly_name
+from projectionist.connectors.plex import cached_plex_friendly_name
 from projectionist.library.derived_caches import (
     get_knowledge_coverage as get_cached_knowledge_coverage,
     get_library_health as get_cached_library_health,
@@ -640,12 +640,16 @@ def set_library_item_watched_endpoint(
     # Same in-process note playback uses so Continue Watching drops a finished
     # episode before the next Plex on-deck snapshot arrives.
     from projectionist.library.continue_watching_progress import note_playback_progress
+    from projectionist.library.member_progress import mark_watched
 
+    member_id = _scoped_user_id(user) or user.id
+    mark_watched(db, member_id, payload.rating_key, watched=bool(payload.watched))
     note_playback_progress(
         db,
         payload.rating_key,
         0,
         finished=bool(payload.watched),
+        user_id=member_id,
     )
     return {**item, **plex}
 
@@ -1072,20 +1076,16 @@ def library_feed_continue_watching(
     limit: int = 12,
     user=Depends(get_current_user_dep),
 ) -> Dict[str, Any]:
-    """Explore Continue Watching rail — Plex on-deck / in-progress (not live sessions)."""
+    """Explore Continue Watching rail: this member's own progress (not live sessions)."""
+    from projectionist.library.feeds import member_plex_client
     from projectionist.youth.rating_gate import youth_gate_active
 
     settings = _settings()
-    plex_client = None
-    # Plex on-deck is the server account's viewing; Youth never gets it.
-    if settings.plex_url and settings.plex_token and not youth_gate_active(user):
-        plex_client = PlexClient(
-            settings.plex_url,
-            settings.plex_token,
-            movie_section=settings.plex_movie_section or None,
-            tv_section=settings.plex_tv_section or None,
-        )
-    payload = feed_continue_watching(_db(), limit=limit, plex_client=plex_client)
+    db = _db()
+    member_id = str(getattr(user, "id", "") or "") or None
+    # The member's own Plex account only (never the server token); Youth never.
+    plex_client = None if youth_gate_active(user) else member_plex_client(db, settings, member_id)
+    payload = feed_continue_watching(db, user_id=member_id, limit=limit, plex_client=plex_client)
     _note_caption_titles(payload.get("items"), reason="continue-watching")
     return _sanitize_library_payload(payload, user)
 

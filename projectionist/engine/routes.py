@@ -292,7 +292,7 @@ def open_playback_session(
         return declined_engine_session(key)
     profile = _profile_from_body(payload.profile)
     try:
-        playable = resolve_playable_item(_db(), key)
+        playable = resolve_playable_item(_db(), key, user_id=str(getattr(user, "id", "") or "") or None)
         assert_session_allowed(user, _settings(), playable)
     except YouthBlockedError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message) from error
@@ -475,7 +475,11 @@ def playback_session_progress(
         raise HTTPException(status_code=error.status_code, detail=error.message) from error
     note_playback_progress(session, int(payload.time_ms))
     update_local_view_offset(
-        _db(), session.rating_key, int(payload.time_ms), int(payload.duration_ms)
+        _db(),
+        session.rating_key,
+        int(payload.time_ms),
+        int(payload.duration_ms),
+        user_id=str(getattr(user, "id", "") or "") or session.user_id,
     )
     return {
         "ok": True,

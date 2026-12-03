@@ -194,6 +194,13 @@ STORES: Tuple[PersonalStore, ...] = (
     ),
     # --- Private memory and chat (the "memory" purge) -------------------------
     PersonalStore(
+        table="user_title_progress",
+        label="Continue Watching and resume points",
+        match=_direct("user_id"),
+        subject_cols=("user_id",),
+        erase="memory",
+    ),
+    PersonalStore(
         table="watch_completions",
         label="Plex viewing: finished titles",
         match=_direct("user_id"),

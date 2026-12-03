@@ -309,44 +309,6 @@ def _episode_by_rating_key(db: Any, rating_key: str) -> Optional[Any]:
         ).fetchone()
 
 
-def _pick_show_episode(db: Any, show_item_id: int) -> Optional[Any]:
-    with db.connect() as conn:
-        on_deck = conn.execute(
-            """
-            SELECT * FROM library_episodes
-            WHERE show_item_id = ?
-              AND view_offset_ms IS NOT NULL
-              AND view_offset_ms > 0
-            ORDER BY COALESCE(last_viewed_at, 0) DESC, season_number ASC, episode_number ASC
-            LIMIT 1
-            """,
-            (int(show_item_id),),
-        ).fetchone()
-        if on_deck is not None:
-            return on_deck
-        unwatched = conn.execute(
-            """
-            SELECT * FROM library_episodes
-            WHERE show_item_id = ?
-              AND (view_count IS NULL OR view_count = 0)
-            ORDER BY season_number ASC, episode_number ASC
-            LIMIT 1
-            """,
-            (int(show_item_id),),
-        ).fetchone()
-        if unwatched is not None:
-            return unwatched
-        return conn.execute(
-            """
-            SELECT * FROM library_episodes
-            WHERE show_item_id = ?
-            ORDER BY season_number ASC, episode_number ASC
-            LIMIT 1
-            """,
-            (int(show_item_id),),
-        ).fetchone()
-
-
 def _next_episode(db: Any, show_item_id: int, season: Optional[int], episode: Optional[int]) -> Optional[Dict[str, Any]]:
     if show_item_id <= 0 or season is None or episode is None:
         return None
@@ -404,8 +366,20 @@ def _playable_from_episode(
     }
 
 
-def resolve_playable_item(db: Any, rating_key: str) -> Dict[str, Any]:
-    """Resolve a movie / episode / show key to a playable movie or episode."""
+def resolve_playable_item(db: Any, rating_key: str, *, user_id: Optional[str] = None) -> Dict[str, Any]:
+    """Resolve a movie / episode / show key to a playable movie or episode.
+
+    The resume offset and a show's episode are this member's own
+    (``member_progress``); with no member, nothing resumes.
+    """
+    playable = _resolve_playable_item(db, rating_key, user_id=user_id)
+    from projectionist.library.member_progress import resume_offset_ms
+
+    playable["view_offset_ms"] = resume_offset_ms(db, user_id, playable.get("rating_key"))
+    return playable
+
+
+def _resolve_playable_item(db: Any, rating_key: str, *, user_id: Optional[str]) -> Dict[str, Any]:
     key = validate_rating_key(rating_key)
     item = db.library_item_by_rating_key(key)
     if item is not None:
@@ -432,7 +406,9 @@ def resolve_playable_item(db: Any, rating_key: str) -> Dict[str, Any]:
         if media_type == "episode":
             return _playable_from_episode(item)
         if media_type == "show":
-            episode = _pick_show_episode(db, int(item["id"]))
+            from projectionist.library.member_progress import show_episode_for_member
+
+            episode = show_episode_for_member(db, user_id, int(item["id"]))
             if episode is None:
                 raise PlaybackError("This show doesn’t have a playable episode yet.")
             playable = _playable_from_episode(
@@ -1080,10 +1056,28 @@ def _put_session(session: PlaybackSession) -> None:
         _sessions[session.session_id] = session
 
 
-def update_local_view_offset(db: Any, rating_key: str, offset_ms: int, duration_ms: int = 0) -> None:
+def update_local_view_offset(
+    db: Any,
+    rating_key: str,
+    offset_ms: int,
+    duration_ms: int = 0,
+    *,
+    user_id: Optional[str] = None,
+) -> None:
+    """Record progress for this member (Continue Watching, resume, next episode).
+
+    The shared ``view_offset_ms`` columns are still written for household stats,
+    but no member-facing feature reads them.
+    """
     key = str(rating_key or "").strip()
     if not key:
         return
+    try:
+        from projectionist.library.member_progress import record_progress
+
+        record_progress(db, user_id, key, offset_ms, duration_ms)
+    except Exception:  # noqa: BLE001 — playback must keep going
+        logger.warning("Member progress write failed for %s", key, exc_info=True)
     now = time.time()
     offset = max(0, int(offset_ms or 0))
     duration = max(0, int(duration_ms or 0))
@@ -1136,6 +1130,7 @@ def update_local_view_offset(db: Any, rating_key: str, offset_ms: int, duration_
             0 if finished else offset,
             duration,
             finished=finished,
+            user_id=user_id,
         )
     except Exception:  # noqa: BLE001 — playback progress must still persist
         logger.debug("continue watching progress note failed", exc_info=True)
@@ -1292,7 +1287,7 @@ def start_playback(
     video_facts: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     fetch = fetch or fetch_plex_bytes
-    playable = resolve_playable_item(db, rating_key)
+    playable = resolve_playable_item(db, rating_key, user_id=str(getattr(user, "id", "") or "") or None)
     assert_youth_allowed(user, settings, playable)
     plex_url = str(getattr(settings, "plex_url", "") or "").strip()
     if not plex_url:
@@ -1425,11 +1420,12 @@ def seek_playback(
                 session.rating_key,
                 previous_ms,
                 int(session.duration_ms or 0),
+                user_id=session.user_id,
             )
         raise
     _put_session(session)
     if db is not None:
-        update_local_view_offset(db, session.rating_key, offset, int(session.duration_ms or 0))
+        update_local_view_offset(db, session.rating_key, offset, int(session.duration_ms or 0), user_id=session.user_id)
     return session_public_payload(session, can_resume=False)
 
 
@@ -1469,6 +1465,7 @@ def report_progress(
         session.rating_key,
         session.view_offset_ms,
         int(session.duration_ms or 0),
+        user_id=session.user_id,
     )
     _put_session(session)
     return {"ok": True, "throttled": False}
@@ -1500,6 +1497,7 @@ def stop_playback(
         session.rating_key,
         int(session.view_offset_ms or 0),
         int(session.duration_ms or 0),
+        user_id=session.user_id,
     )
     forget_session(session.session_id)
     return {"ok": True}

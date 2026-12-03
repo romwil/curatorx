@@ -113,17 +113,39 @@ class PlaybackResolveTests(unittest.TestCase):
         self._tmpdir.cleanup()
 
     def test_movie_plays_as_is(self) -> None:
-        item = resolve_playable_item(self.db, "movie-1")
+        from projectionist.library.member_progress import record_progress
+
+        record_progress(self.db, "member-a", "movie-1", 10_000, 10_200_000)
+        item = resolve_playable_item(self.db, "movie-1", user_id="member-a")
         self.assertEqual(item["media_type"], "movie")
         self.assertEqual(item["rating_key"], "movie-1")
         self.assertEqual(item["view_offset_ms"], 10_000)
+        # The household column (10_000 in the fixture) is never another member's resume.
+        other = resolve_playable_item(self.db, "movie-1", user_id="member-b")
+        self.assertEqual(other["view_offset_ms"], 0)
 
     def test_show_resolves_to_on_deck_episode(self) -> None:
-        item = resolve_playable_item(self.db, "show-1")
+        from projectionist.library.member_progress import record_progress
+
+        record_progress(self.db, "member-a", "ep-2", 180_000, 3_600_000)
+        item = resolve_playable_item(self.db, "show-1", user_id="member-a")
         self.assertEqual(item["media_type"], "episode")
         self.assertEqual(item["rating_key"], "ep-2")
         self.assertEqual(item["title"], "The Detail")
         self.assertEqual(item["season"], 1)
+        self.assertEqual(item["view_offset_ms"], 180_000)
+        # Another member starts at their own first unfinished episode.
+        other = resolve_playable_item(self.db, "show-1", user_id="member-b")
+        self.assertEqual(other["rating_key"], "ep-1")
+        self.assertEqual(other["view_offset_ms"], 0)
+
+    def test_show_next_episode_follows_the_members_last_finished(self) -> None:
+        from projectionist.library.member_progress import record_progress
+
+        record_progress(self.db, "member-a", "ep-1", 3_500_000, 3_600_000)
+        item = resolve_playable_item(self.db, "show-1", user_id="member-a")
+        self.assertEqual(item["rating_key"], "ep-2")
+        self.assertEqual(item["view_offset_ms"], 0)
 
     def test_episode_key_plays_and_next_exists(self) -> None:
         item = resolve_playable_item(self.db, "ep-2")
@@ -659,6 +681,9 @@ class PlaybackStartMockTests(unittest.TestCase):
                 "duration_ms": 10_200_000,
             }
         )
+        from projectionist.library.member_progress import record_progress
+
+        record_progress(self.db, "owner", "movie-1", 180_000, 10_200_000)
         calls: list[str] = []
 
         def fake_fetch(url, **_kwargs):

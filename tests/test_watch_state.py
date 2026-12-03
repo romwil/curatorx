@@ -320,6 +320,10 @@ class WatchStateApiTests(unittest.TestCase):
         self.assertEqual(body["view_count"], 1)
         self.assertTrue(body["plex_synced"])
         mock_scrobble.assert_called_once_with("ep-s1e2")
+        me = self.client.get("/api/auth/me").json()["user"]["id"]
+        from projectionist.library.member_progress import get_progress
+
+        self.assertEqual(int((get_progress(self.db, me, "ep-s1e2") or {}).get("completed") or 0), 1)
         rail = apply_known_continue_watching(
             self.db,
             {
@@ -334,6 +338,7 @@ class WatchStateApiTests(unittest.TestCase):
                 ],
                 "total": 1,
             },
+            user_id=me,
         )
         self.assertEqual(rail["items"], [])
         clear_continue_watching_progress_notes()
