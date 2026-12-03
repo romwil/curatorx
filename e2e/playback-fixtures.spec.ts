@@ -370,6 +370,9 @@ async function seekAndSample(page: Page, targetS: number): Promise<SyncSample> {
 test("subtitle sync on the engine path: within 150 ms from the start, after seeks and after a resume", async ({
   page,
 }) => {
+  // Multiple seek/resume steps can each wait up to REMUX_CATCH_UP_MS on slower
+  // runners, exceeding the 180 s project default.
+  test.setTimeout(420_000);
   const title = catalog().titles.find((item) => item.kind === "timecode");
   expect(title, "catalog includes the timecode clip").toBeTruthy();
   const rows: Record<string, number> = {};
@@ -379,7 +382,9 @@ test("subtitle sync on the engine path: within 150 ms from the start, after seek
       response.url().endsWith("/api/playback/sessions"),
   );
   await page.goto(`/watch/${title?.rating_key}`, { waitUntil: "commit" });
-  const session = await (await sessionResponse).json();
+  const firstSessionResponse = await sessionResponse;
+  const firstSessionBody = firstSessionResponse.request().postDataJSON();
+  const session = await firstSessionResponse.json();
   await page.waitForFunction(
     () =>
       [...document.querySelectorAll("video")].some(
@@ -403,17 +408,28 @@ test("subtitle sync on the engine path: within 150 ms from the start, after seek
     last = await seekAndSample(page, target);
   rows["after five seeks"] = (last as unknown as SyncSample).diffMs;
 
-  // Resume at 40 minutes: leave the page (it reports its own position as it goes),
-  // save this member's position, then Resume on a fresh page.
+  // Resume at 40 minutes: stop the first session on the server first so the
+  // leaving page's pagehide teardown cannot race or overwrite the saved offset,
+  // then record 40:00 through a fresh session and stop it before reopening.
+  await page.request
+    .post(`/api/playback/sessions/${session.session_id}/stop`)
+    .catch(() => {});
   await page.goto("about:blank");
-  await page.waitForTimeout(1000);
+  const saveSessionResp = await page.request.post("/api/playback/sessions", {
+    data: { ...(firstSessionBody || {}), start_over: false },
+  });
+  expect(saveSessionResp.ok(), await saveSessionResp.text()).toBe(true);
+  const saveSession = await saveSessionResp.json();
   const progress = await page.request.post(
-    `/api/playback/sessions/${session.session_id}/progress`,
+    `/api/playback/sessions/${saveSession.session_id}/progress`,
     {
       data: { time_ms: 2_400_000, duration_ms: 3_960_000 },
     },
   );
   expect(progress.ok(), await progress.text()).toBe(true);
+  await page.request
+    .post(`/api/playback/sessions/${saveSession.session_id}/stop`)
+    .catch(() => {});
   const resumeSession = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
@@ -427,10 +443,12 @@ test("subtitle sync on the engine path: within 150 ms from the start, after seek
   const gate = page.getByTestId("library-resume-gate");
   await expect(gate).toBeVisible({ timeout: 20_000 });
   await gate.getByRole("button", { name: "Resume" }).click();
+  // Wait until the resume hold releases and seeks near 40 minutes rather than
+  // sampling the opening frames at 0 s while the remux is still catching up.
   await page.waitForFunction(
     () =>
       [...document.querySelectorAll("video")].some(
-        (v) => v.videoWidth > 0 && v.readyState >= 2,
+        (v) => v.videoWidth > 0 && v.readyState >= 2 && v.currentTime >= 2390,
       ),
     null,
     { timeout: REMUX_CATCH_UP_MS },

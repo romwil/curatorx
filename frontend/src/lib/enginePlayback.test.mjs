@@ -11,6 +11,7 @@ import {
   playThroughProjectionist,
   safariReportsHdr,
   enginePlaybackClock,
+  evaluateEngineResumeHold,
   settleEngineFirstFrame,
 } from "./enginePlayback.ts";
 
@@ -571,5 +572,98 @@ test("chrome 157 accepts these HEVC strings and rejects bare hvc1, hev1, and L99
   assert.equal(
     bare.video.some((row) => row.codec === "hevc"),
     false,
+  );
+});
+
+test("engine resume hold waits while growing, seeks once covered, and releases on end, stall, or timeout", () => {
+  // Still growing toward 2400 s and making progress: keep holding.
+  assert.deepEqual(
+    evaluateEngineResumeHold({
+      targetSec: 2400,
+      seekableEndSec: 1200,
+      playlistEnded: false,
+      durationSec: 3960,
+      stalledMs: 2000,
+      elapsedMs: 12000,
+    }),
+    { action: "hold" },
+  );
+
+  // Seekable covers the target: seek straight to 2400 s.
+  assert.deepEqual(
+    evaluateEngineResumeHold({
+      targetSec: 2400,
+      seekableEndSec: 2404,
+      playlistEnded: false,
+      durationSec: 3960,
+      stalledMs: 0,
+      elapsedMs: 18000,
+    }),
+    { action: "seek", seekToSec: 2400, reason: "covered" },
+  );
+
+  // Target at or past the title's duration is clamped so it remains reachable.
+  assert.deepEqual(
+    evaluateEngineResumeHold({
+      targetSec: 3965,
+      seekableEndSec: 3959.2,
+      playlistEnded: false,
+      durationSec: 3960,
+      stalledMs: 0,
+      elapsedMs: 1000,
+    }),
+    { action: "seek", seekToSec: 3959, reason: "covered" },
+  );
+
+  // Remux finished short of the saved offset: release immediately and clamp to seekable end.
+  assert.deepEqual(
+    evaluateEngineResumeHold({
+      targetSec: 2400,
+      seekableEndSec: 1800,
+      playlistEnded: true,
+      durationSec: 3960,
+      stalledMs: 0,
+      elapsedMs: 5000,
+    }),
+    { action: "seek", seekToSec: 1799.5, reason: "ended" },
+  );
+
+  // Remux stalled without growing seekable: release after stall limit to best available position.
+  assert.deepEqual(
+    evaluateEngineResumeHold({
+      targetSec: 2400,
+      seekableEndSec: 900,
+      playlistEnded: false,
+      durationSec: 3960,
+      stalledMs: 15_000,
+      elapsedMs: 25_000,
+    }),
+    { action: "seek", seekToSec: 899.5, reason: "stalled" },
+  );
+
+  // Stall before any seekable range arrives still releases at 0 rather than hanging.
+  assert.deepEqual(
+    evaluateEngineResumeHold({
+      targetSec: 2400,
+      seekableEndSec: null,
+      playlistEnded: false,
+      durationSec: 3960,
+      stalledMs: 15_000,
+      elapsedMs: 15_000,
+    }),
+    { action: "seek", seekToSec: 0, reason: "stalled" },
+  );
+
+  // Overall ceiling releases even if seekable keeps trickling slowly.
+  assert.deepEqual(
+    evaluateEngineResumeHold({
+      targetSec: 2400,
+      seekableEndSec: 1500,
+      playlistEnded: false,
+      durationSec: 3960,
+      stalledMs: 500,
+      elapsedMs: 120_000,
+    }),
+    { action: "seek", seekToSec: 1499.5, reason: "timeout" },
   );
 });

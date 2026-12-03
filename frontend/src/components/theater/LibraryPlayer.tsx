@@ -24,6 +24,7 @@ import {
   chooseWebPlayback,
   detectBrowserPlaybackProfile,
   enginePlaybackClock,
+  evaluateEngineResumeHold,
   settleEngineFirstFrame,
 } from "../../lib/enginePlayback";
 import { isCompactPlayViewport, isPhonePlayViewport } from "../../lib/chatLayout.js";
@@ -186,6 +187,9 @@ export default function LibraryPlayer({
   const seekRestartPendingMsRef = useRef<any>(null);
   const seekPaintTimerRef = useRef<any>(null);
   const pictureHoldRef = useRef(false);
+  const resumeHoldRef = useRef<{ sessionId: string; targetMs: number } | null>(null);
+  const cancelResumeHoldRef = useRef<(() => void) | null>(null);
+  const resumeOpenRef = useRef(false);
   const engineFallbackRef = useRef(false);
   const plexRecoverRef = useRef(0);
   const engineCreatedAtRef = useRef(0);
@@ -210,6 +214,7 @@ export default function LibraryPlayer({
     floatedRef.current = floated;
     onPlayheadRef.current = onPlayhead;
     continueAtMsRef.current = continueAtMs;
+    resumeOpenRef.current = resumeOpen;
   });
   /** Latest skip/toggle so the window key listener does not close over a stale render. */
   const playKeyRef = useRef<any>({ skipBy: () => {}, togglePlayback: () => {} });
@@ -469,93 +474,198 @@ export default function LibraryPlayer({
     };
   }, []);
 
-  const stopSession = useCallback(async (extra = {}) => {
-    const current = sessionRef.current;
-    if (!current?.session_id) return;
-    const video = videoRef.current;
-    try {
-      const timeMs =
-        (extra as any).time_ms ??
-        playheadMsFromMedia({
-          currentTimeSec: video?.currentTime || 0,
-          originMs: seekTimelineOriginRef.current,
-        });
-      const durationMs = (extra as any).duration_ms ?? Math.round((video?.duration || 0) * 1000);
-      if (current.engine) {
-        await progressEnginePlayback(current.session_id, {
-          time_ms: timeMs,
-          duration_ms: durationMs,
-        });
-        await stopEnginePlayback(current.session_id);
-      } else {
-        await stopLibraryPlayback(current.session_id, {
-          time_ms: timeMs,
-          duration_ms: durationMs,
-        });
-      }
-      rememberPlayedProgress(current, timeMs, durationMs);
-    } catch {
-      // Best-effort — unmount / hide still tears down local state.
-    }
-    if (sessionRef.current === current) sessionRef.current = null;
+  const isHoldingResume = useCallback((sessionId?: string | null) => {
+    const hold = resumeHoldRef.current;
+    if (!hold) return false;
+    return !sessionId || hold.sessionId === String(sessionId);
   }, []);
 
+  const releaseResumeHold = useCallback(() => {
+    const cancel = cancelResumeHoldRef.current;
+    cancelResumeHoldRef.current = null;
+    resumeHoldRef.current = null;
+    cancel?.();
+  }, []);
+
+  const stopSession = useCallback(
+    async (extra = {}) => {
+      const current = sessionRef.current;
+      if (!current?.session_id) return;
+      const video = videoRef.current;
+      const explicitTimeMs = (extra as any).time_ms;
+      const holding = explicitTimeMs == null && (isHoldingResume(current.session_id) || resumeOpenRef.current);
+      releaseResumeHold();
+      try {
+        const timeMs =
+          explicitTimeMs ??
+          playheadMsFromMedia({
+            currentTimeSec: video?.currentTime || 0,
+            originMs: seekTimelineOriginRef.current,
+          });
+        const durationMs = (extra as any).duration_ms ?? Math.round((video?.duration || 0) * 1000);
+        if (current.engine) {
+          // While waiting for a growing remux to reach the saved resume point (or
+          // before the user chooses Resume vs Start over), video.currentTime is 0.
+          // Do not overwrite the saved view_offset_ms on teardown.
+          if (!holding) {
+            await progressEnginePlayback(current.session_id, {
+              time_ms: timeMs,
+              duration_ms: durationMs,
+            });
+          }
+          await stopEnginePlayback(current.session_id);
+        } else {
+          await stopLibraryPlayback(current.session_id, {
+            time_ms: holding ? Number(current.view_offset_ms) || timeMs : timeMs,
+            duration_ms: durationMs,
+          });
+        }
+        if (!holding) {
+          rememberPlayedProgress(current, timeMs, durationMs);
+        }
+      } catch {
+        // Best-effort — unmount / hide still tears down local state.
+      }
+      if (sessionRef.current === current) sessionRef.current = null;
+    },
+    [isHoldingResume, releaseResumeHold],
+  );
+
   useEffect(() => {
-    if (!session?.engine || resumeOpen) return undefined;
+    if (!session?.engine || resumeOpen) {
+      cancelResumeHoldRef.current?.();
+      cancelResumeHoldRef.current = null;
+      if (!session?.engine) resumeHoldRef.current = null;
+      return undefined;
+    }
     const target = Number(session.view_offset_ms) || 0;
-    if (target < 1500) return undefined;
+    const sessionId = String(session.session_id || "");
+    if (target < 1500 || !sessionId) {
+      releaseResumeHold();
+      return undefined;
+    }
     const video = videoRef.current;
-    if (!video) return undefined;
+    if (!video) {
+      resumeHoldRef.current = { sessionId, targetMs: target };
+      return undefined;
+    }
     const targetSec = target / 1000;
+    const knownDurationSec = Number(session.duration_ms) > 0 ? Number(session.duration_ms) / 1000 : null;
     // The engine's remux writes a growing (event) playlist. A seek past what it
     // has written so far is clamped to its end, so a resume at 40 minutes could
     // land minutes early. Hold the picture until the playlist reaches the
-    // resume point, then seek (e2e/playback-fixtures.spec.ts, subtitle sync).
+    // resume point (or finishes / stalls / times out), then seek
+    // (e2e/playback-fixtures.spec.ts, subtitle sync).
+    resumeHoldRef.current = { sessionId, targetMs: target };
     let done = false;
+    const startedAt = Date.now();
+    let lastGrowthAt = startedAt;
+    let bestSeekableEnd = -1;
     const events = ["loadedmetadata", "durationchange", "progress", "timeupdate"];
-    const covered = () => {
+    const readSeekableEnd = (): number | null => {
       const ranges = video.seekable;
-      return Boolean(ranges && ranges.length && ranges.end(ranges.length - 1) >= targetSec);
+      if (!ranges || !ranges.length) return null;
+      const end = ranges.end(ranges.length - 1);
+      return Number.isFinite(end) ? end : null;
     };
-    const stop = () => {
+    const isPlaylistEnded = (seekableEndSec: number | null): boolean => {
+      if (video.ended) return true;
+      const hls = hlsRef.current;
+      const idx =
+        hls && typeof hls.currentLevel === "number" && hls.currentLevel >= 0 ? hls.currentLevel : 0;
+      const details = hls?.levels?.[idx]?.details;
+      if (details && details.live === false) return true;
+      const isHls = String(session?.stream_url || "").includes(".m3u8");
+      if (!isHls && !hls && seekableEndSec != null && seekableEndSec > 0) return true;
+      return false;
+    };
+    let timerId: number | null = null;
+    const stopListeners = () => {
+      done = true;
       for (const name of events) video.removeEventListener(name, apply);
+      if (timerId != null) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+      if (cancelResumeHoldRef.current === stopListeners) {
+        cancelResumeHoldRef.current = null;
+      }
     };
+    cancelResumeHoldRef.current = stopListeners;
     function apply() {
-      if (done || video.readyState < 1) return;
-      if (!covered()) {
-        if (!video.paused) video.pause();
+      if (done) return;
+      const now = Date.now();
+      const seekableEndSec = readSeekableEnd();
+      if (seekableEndSec != null && seekableEndSec > bestSeekableEnd + 0.05) {
+        bestSeekableEnd = seekableEndSec;
+        lastGrowthAt = now;
+      }
+      const decision = evaluateEngineResumeHold({
+        targetSec,
+        seekableEndSec,
+        playlistEnded: isPlaylistEnded(seekableEndSec),
+        durationSec: knownDurationSec,
+        stalledMs: now - lastGrowthAt,
+        elapsedMs: now - startedAt,
+      });
+      if (decision.action === "hold") {
+        if (video.readyState >= 1 && !video.paused) video.pause();
         return;
       }
-      done = true;
-      stop();
-      try {
-        video.currentTime = targetSec;
-      } catch {
-        // Rare: the seek is retried by the browser once the range is buffered.
+      if (decision.reason === "covered" && video.readyState < 1) {
+        return;
+      }
+      stopListeners();
+      resumeHoldRef.current = null;
+      if (decision.seekToSec > 0 || decision.reason === "covered") {
+        try {
+          video.currentTime = decision.seekToSec;
+        } catch {
+          // Rare: browser rejects seek before metadata; let playback continue.
+        }
+        setNowMs(
+          playheadMsFromMedia({
+            currentTimeSec: decision.seekToSec,
+            originMs: seekTimelineOriginRef.current,
+          }),
+        );
       }
       void video.play().catch(() => {});
     }
     for (const name of events) video.addEventListener(name, apply);
+    timerId = window.setInterval(apply, 500);
     apply();
-    return stop;
-  }, [session?.engine, session?.session_id, session?.view_offset_ms, resumeOpen]);
+    return stopListeners;
+  }, [
+    releaseResumeHold,
+    resumeOpen,
+    session?.duration_ms,
+    session?.engine,
+    session?.session_id,
+    session?.stream_url,
+    session?.view_offset_ms,
+  ]);
 
-  const applyEngineFallback = useCallback((next: any) => {
-    if (!next?.stream_url) {
-      setError("This title couldn’t start in Projectionist.");
-      setStatus("error");
-      return;
-    }
-    sessionRef.current = next;
-    seekTimelineOriginRef.current = 0;
-    seekCommittedMsRef.current = null;
-    setSeekEpoch(0);
-    setSession(next);
-    setDurationMs(Number(next.duration_ms) || 0);
-    setNowMs(Number(next.view_offset_ms) || 0);
-    setError("");
-    setStatus("ready");
-  }, []);
+  const applyEngineFallback = useCallback(
+    (next: any) => {
+      releaseResumeHold();
+      if (!next?.stream_url) {
+        setError("This title couldn’t start in Projectionist.");
+        setStatus("error");
+        return;
+      }
+      sessionRef.current = next;
+      seekTimelineOriginRef.current = 0;
+      seekCommittedMsRef.current = null;
+      setSeekEpoch(0);
+      setSession(next);
+      setDurationMs(Number(next.duration_ms) || 0);
+      setNowMs(Number(next.view_offset_ms) || 0);
+      setError("");
+      setStatus("ready");
+    },
+    [releaseResumeHold],
+  );
 
   const tryFrameNotedRef = useRef("");
   const noteTryFrame = useCallback(async (arrived: boolean) => {
@@ -570,10 +680,14 @@ export default function LibraryPlayer({
     }
   }, []);
 
-  const engineClock = useCallback((fatalError = "") => {
-    const current = sessionRef.current;
-    const video = videoRef.current;
-    const sessionId = String(current?.session_id || "");
+  const engineClock = useCallback(
+    (fatalError = "") => {
+      const current = sessionRef.current;
+      const video = videoRef.current;
+      const sessionId = String(current?.session_id || "");
+      if (!fatalError && isHoldingResume(sessionId)) {
+        return { fallback: false, reason: "" };
+      }
     if (sessionId && engineClockSessionRef.current !== sessionId) {
       engineClockSessionRef.current = sessionId;
       engineCreatedAtRef.current = Date.now();
@@ -605,7 +719,7 @@ export default function LibraryPlayer({
       playheadSeconds,
       quietMs: Date.now() - progress.changedAt,
     });
-  }, []);
+  }, [isHoldingResume]);
 
   const runEngineFirstFrameFallback = useCallback(
     async (decision: { fallback?: boolean; reason?: string }) => {
@@ -866,6 +980,7 @@ export default function LibraryPlayer({
       if (!key || startingRef.current) return;
       const open = sessionRef.current;
       if (startOver && open?.engine && open.session_id && open.stream_url) {
+        releaseResumeHold();
         const restarted = { ...open, view_offset_ms: 0, can_resume: false };
         sessionRef.current = restarted;
         setSession(restarted);
@@ -899,6 +1014,11 @@ export default function LibraryPlayer({
         return;
       }
       if (!startOver && sessionRef.current?.stream_url) {
+        const openSession = sessionRef.current;
+        const target = Number(openSession?.view_offset_ms) || 0;
+        if (openSession?.engine && openSession?.session_id && target >= 1500) {
+          resumeHoldRef.current = { sessionId: String(openSession.session_id), targetMs: target };
+        }
         setResumeOpen(false);
         setEnded(false);
         setStatus("ready");
@@ -971,7 +1091,7 @@ export default function LibraryPlayer({
         setStartBusy(false);
       }
     },
-    [key],
+    [key, releaseResumeHold],
   );
 
   useEffect(() => {
@@ -1148,9 +1268,13 @@ export default function LibraryPlayer({
       // Flush shrunk playhead whenever we leave the foreground.
       if (floatedRef.current) {
         const video = videoRef.current;
+        const current = sessionRef.current;
+        const holding = isHoldingResume(current?.session_id) || resumeOpenRef.current;
         onPlayheadRef.current?.({
-          offsetMs: Math.round((video?.currentTime || 0) * 1000),
-          title: displayTitle(sessionRef.current),
+          offsetMs: holding
+            ? resumeHoldRef.current?.targetMs ?? (Number(current?.view_offset_ms) || 0)
+            : Math.round((video?.currentTime || 0) * 1000),
+          title: displayTitle(current),
           flush: true,
         });
       }
@@ -1258,6 +1382,7 @@ export default function LibraryPlayer({
   async function sendProgress(state: any, video: any) {
     const current = sessionRef.current;
     if (!current?.session_id) return;
+    if (isHoldingResume(current.session_id) || resumeOpenRef.current) return;
     const now = Date.now();
     if (
       state !== "stopped" &&
@@ -1285,6 +1410,7 @@ export default function LibraryPlayer({
   }
 
   function applyLocalSkip(deltaSeconds: any) {
+    releaseResumeHold();
     const video = videoRef.current;
     if (!video) return;
     const next = clampTime(
@@ -1512,6 +1638,7 @@ export default function LibraryPlayer({
     const target = clampTime(offsetMs / 1000, durationS);
     const targetMs = Math.round(target * 1000);
     if (sessionRef.current?.engine && video) {
+      releaseResumeHold();
       try {
         video.currentTime = target;
       } catch {
@@ -1628,6 +1755,9 @@ export default function LibraryPlayer({
       return;
     }
     if (video.paused) {
+      if (isHoldingResume(sessionRef.current?.session_id)) {
+        releaseResumeHold();
+      }
       try {
         await video.play();
         setStatus("playing");
@@ -1902,7 +2032,8 @@ export default function LibraryPlayer({
         }}
         onTimeUpdate={(video) => {
           if ((video.videoWidth || 0) > 0) setPictureOn(true);
-          if (!scrubbingRef.current && !pictureHoldRef.current) {
+          const holding = isHoldingResume(sessionRef.current?.session_id) || resumeOpenRef.current;
+          if (!scrubbingRef.current && !pictureHoldRef.current && !holding) {
             setNowMs(
               playheadMsFromMedia({
                 currentTimeSec: video.currentTime || 0,
@@ -1913,8 +2044,8 @@ export default function LibraryPlayer({
           if (video.duration) setDurationMs(Math.round(video.duration * 1000));
           const ranges = bufferedRanges(video);
           setBufferedEndS(ranges[ranges.length - 1]?.end || 0);
-          if (!scrubbingRef.current) sendProgress("playing", video);
-          if (floatedRef.current) {
+          if (!scrubbingRef.current && !holding) sendProgress("playing", video);
+          if (floatedRef.current && !holding) {
             onPlayheadRef.current?.({
               offsetMs: Math.round((video.currentTime || 0) * 1000),
               title: displayTitle(sessionRef.current),

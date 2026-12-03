@@ -503,3 +503,73 @@ export async function chooseWebPlayback({
   }
   return startPlex();
 }
+
+export const ENGINE_RESUME_HOLD_STALL_MS = 15_000;
+export const ENGINE_RESUME_HOLD_MAX_MS = 120_000;
+
+export type EngineResumeHoldDecision =
+  | { action: "hold" }
+  | {
+      action: "seek";
+      seekToSec: number;
+      reason: "covered" | "ended" | "stalled" | "timeout";
+    };
+
+/**
+ * Decide whether an engine resume hold should keep waiting for a growing
+ * remux playlist to reach `targetSec`, or release and seek now.
+ *
+ * Releases immediately once `seekableEndSec` reaches the target, once the
+ * playlist has finished (`playlistEnded`) short of the target, or once the
+ * seekable end stops growing (`stalledMs`) / hits `maxWaitMs`.
+ */
+export function evaluateEngineResumeHold({
+  targetSec,
+  seekableEndSec,
+  playlistEnded = false,
+  durationSec = null,
+  stalledMs = 0,
+  elapsedMs = 0,
+  stallLimitMs = ENGINE_RESUME_HOLD_STALL_MS,
+  maxWaitMs = ENGINE_RESUME_HOLD_MAX_MS,
+}: {
+  targetSec: number;
+  seekableEndSec: number | null;
+  playlistEnded?: boolean;
+  durationSec?: number | null;
+  stalledMs?: number;
+  elapsedMs?: number;
+  stallLimitMs?: number;
+  maxWaitMs?: number;
+}): EngineResumeHoldDecision {
+  const safeTarget = Number.isFinite(targetSec) && targetSec > 0 ? targetSec : 0;
+  const clampedTarget =
+    durationSec != null && Number.isFinite(durationSec) && durationSec > 1
+      ? Math.min(safeTarget, Math.max(0, durationSec - 1))
+      : safeTarget;
+  const end =
+    seekableEndSec != null && Number.isFinite(seekableEndSec) && seekableEndSec >= 0
+      ? seekableEndSec
+      : null;
+
+  if (end != null && end >= clampedTarget) {
+    return { action: "seek", seekToSec: clampedTarget, reason: "covered" };
+  }
+
+  const bestAvailable =
+    end != null && end > 0 ? Math.min(clampedTarget, Math.max(0, end - 0.5)) : 0;
+
+  if (playlistEnded && end != null && end > 0) {
+    return { action: "seek", seekToSec: bestAvailable, reason: "ended" };
+  }
+
+  if (elapsedMs >= maxWaitMs) {
+    return { action: "seek", seekToSec: bestAvailable, reason: "timeout" };
+  }
+
+  if (stalledMs >= stallLimitMs) {
+    return { action: "seek", seekToSec: bestAvailable, reason: "stalled" };
+  }
+
+  return { action: "hold" };
+}
