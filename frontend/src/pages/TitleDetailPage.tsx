@@ -9,19 +9,26 @@ import TitleDetailContent from "../components/TitleDetailContent";
 import TitleNeighborsRails from "../components/TitleNeighborsRails";
 import TitleReviewModal from "../components/TitleReviewModal";
 import AppShell from "../layouts/AppShell";
+import { useNewLook } from "../hooks/useNewLook";
 import { usePageName } from "../hooks/useRouteAnnounce";
 import { useTitleDetail } from "../hooks/useTitleDetail.js";
 import { useTitleDetailInteractions } from "../hooks/useTitleDetailInteractions.js";
 import { resolveBackTarget, ROUTES } from "../lib/backNav.js";
 import { titlePageName } from "../lib/routeTitles";
 import { focusTrailerFrame, trailerEmbedUrl } from "../lib/trailerEmbed";
-import {
-  canOwnerDeleteLibraryTitle,
-  LIBRARY_DELETE_NOTICE_KEY,
-} from "../lib/bulkLibraryDelete.js";
+import { canOwnerDeleteLibraryTitle, LIBRARY_DELETE_NOTICE_KEY } from "../lib/bulkLibraryDelete.js";
 import Button from "../components/Button";
+import TitleDetailPageNew from "./TitleDetailPageNew";
 
 export default function TitleDetailPage() {
+  const isNewLook = useNewLook();
+  if (isNewLook) {
+    return <TitleDetailPageNew />;
+  }
+  return <TitleDetailPageClassic />;
+}
+
+function TitleDetailPageClassic() {
   const { mediaType, itemId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -191,11 +198,7 @@ export default function TitleDetailPage() {
         </div>
       ) : null}
 
-      <RecommendModal
-        item={detail}
-        open={recommendOpen}
-        onClose={() => setRecommendOpen(false)}
-      />
+      <RecommendModal item={detail} open={recommendOpen} onClose={() => setRecommendOpen(false)} />
 
       <TitleReviewModal
         detail={detail}

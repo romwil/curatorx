@@ -91,6 +91,12 @@ class TitleDetail(TitleCard):
     countries: List[str] = Field(default_factory=list)
     status: str = ""
     plot_knowledge: Optional[PlotKnowledge] = None
+    curator: Optional[Dict[str, Any]] = None
+    reason: Optional[Dict[str, Any]] = None
+    resume: Optional[Dict[str, Any]] = None
+    on_list: bool = False
+    watchlist_pin_id: Optional[str] = None
+    playability: Optional[Dict[str, Any]] = None
 
 
 class ChatMessageBlock(BaseModel):

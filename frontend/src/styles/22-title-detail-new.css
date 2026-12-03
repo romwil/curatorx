@@ -1,0 +1,1165 @@
+/* Title detail redesign (`td-*`) — active only under `data-look="new"`. */
+
+:where(:root[data-look="new"]) .td-page .app-shell-main {
+  padding: 0;
+  max-width: none;
+}
+
+:where(:root[data-look="new"]) .td-root {
+  color: var(--text);
+  padding-bottom: 72px;
+}
+
+:where(:root[data-look="new"]) .td-shell-state {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 40px;
+}
+
+:where(:root[data-look="new"]) .td-muted {
+  color: var(--muted);
+  font-size: var(--text-sm, 0.92rem);
+}
+
+/* --------------------------------------------------------------------------
+ * 1. Hero (560px desktop, 480px iPad, 300px phone backdrop + overlap)
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .td-hero {
+  position: relative;
+  min-height: 560px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: visible;
+  isolation: isolate;
+}
+
+:where(:root[data-look="new"]) .td-hero-media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+:where(:root[data-look="new"]) .td-hero-backdrop {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+
+:where(:root[data-look="new"]) .td-hero-fallback {
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(
+      ellipse 80% 70% at 75% 20%,
+      color-mix(in srgb, var(--accent) 16%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(180deg, var(--surface-2) 0%, var(--bg) 100%);
+}
+
+/* Left-to-right + bottom-up veil to --bg so text stays >= 4.5:1 on any backdrop */
+:where(:root[data-look="new"]) .td-hero-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--bg) 92%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 72%, transparent) 46%,
+      color-mix(in srgb, var(--bg) 28%, transparent) 100%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 35%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 18%, transparent) 32%,
+      color-mix(in srgb, var(--bg) 82%, transparent) 74%,
+      var(--bg) 100%
+    );
+}
+
+/* Lights Up: keep a strong parchment wash so dark ink hits >= 4.5:1 over bright/dark art */
+:where(:root[data-look="new"][data-theme="lights-up"]) .td-hero-veil {
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--bg) 96%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 84%, transparent) 52%,
+      color-mix(in srgb, var(--bg) 42%, transparent) 100%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 52%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 36%, transparent) 30%,
+      color-mix(in srgb, var(--bg) 92%, transparent) 72%,
+      var(--bg) 100%
+    );
+}
+
+:where(:root[data-look="new"]) .td-hero-topbar {
+  position: absolute;
+  top: 20px;
+  left: 0;
+  right: 0;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 40px;
+  z-index: 2;
+}
+
+:where(:root[data-look="new"]) .td-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 76%, transparent);
+  border: 1px solid var(--border);
+  color: var(--text);
+  backdrop-filter: blur(10px);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+:where(:root[data-look="new"]) .td-back-link:hover {
+  border-color: var(--border-strong, var(--border-field));
+  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
+}
+
+:where(:root[data-look="new"]) .td-hero-inner {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 96px 40px 36px;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 36px;
+  align-items: end;
+}
+
+:where(:root[data-look="new"]) .td-hero-poster {
+  width: 220px;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-md, 10px);
+  overflow: hidden;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45);
+  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  background: var(--surface-2);
+}
+
+:where(:root[data-look="new"]) .td-hero-poster > * {
+  width: 100%;
+  height: 100%;
+}
+
+:where(:root[data-look="new"]) .td-hero-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+:where(:root[data-look="new"]) .td-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .td-fact {
+  display: inline-flex;
+  align-items: center;
+}
+
+:where(:root[data-look="new"]) .td-fact + .td-fact::before {
+  content: "·";
+  margin-right: 12px;
+  opacity: 0.65;
+}
+
+:where(:root[data-look="new"]) .td-fact-progress {
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
+:where(:root[data-look="new"]) .td-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs, 4px);
+  border: 1px solid var(--border-field);
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
+:where(:root[data-look="new"]) .td-badge-quality {
+  border-color: color-mix(in srgb, var(--accent-ink) 45%, var(--border-field));
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .td-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 56px;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .td-credits {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .td-hero-credit-link {
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+:where(:root[data-look="new"]) .td-hero-credit-link:hover {
+  border-bottom-color: var(--accent-ink);
+  color: var(--accent-ink);
+}
+
+/* --------------------------------------------------------------------------
+ * Actions bar
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .td-actions-block {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:where(:root[data-look="new"]) .td-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+:where(:root[data-look="new"]) .td-actions-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+:where(:root[data-look="new"]) .td-btn-primary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  font-size: 0.98rem;
+  text-decoration: none;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    filter 120ms ease,
+    transform 120ms ease;
+}
+
+:where(:root[data-look="new"]) .td-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+:where(:root[data-look="new"]) .td-btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+:where(:root[data-look="new"]) .td-resume-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(22, 18, 12, 0.25);
+}
+
+:where(:root[data-look="new"]) .td-resume-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent-text);
+}
+
+:where(:root[data-look="new"]) .td-btn-unavailable {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-field);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.94rem;
+  font-weight: 500;
+}
+
+:where(:root[data-look="new"]) .td-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-field);
+  background: color-mix(in srgb, var(--surface-2) 86%, transparent);
+  color: var(--text);
+  font-weight: 500;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .td-btn-ghost:hover {
+  background: var(--surface-2);
+  border-color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .td-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  border: 1px solid var(--border-field);
+  background: color-mix(in srgb, var(--surface-2) 86%, transparent);
+  color: var(--text);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+:where(:root[data-look="new"]) .td-icon-btn:hover {
+  background: var(--surface-2);
+  border-color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .td-icon-btn.is-active {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+:where(:root[data-look="new"]) .td-btn-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+:where(:root[data-look="new"]) .td-icon-sm {
+  font-size: 18px;
+  line-height: 1;
+}
+
+:where(:root[data-look="new"]) .td-more-wrap {
+  position: relative;
+}
+
+:where(:root[data-look="new"]) .td-more-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 220px;
+  padding: 6px;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-field);
+  background: var(--surface-2);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.36);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:where(:root[data-look="new"]) .td-more-heading {
+  margin: 4px 10px 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .td-more-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.9rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .td-more-item:hover,
+:where(:root[data-look="new"]) .td-more-item:focus-visible {
+  background: var(--accent-soft);
+  color: var(--text);
+  outline: none;
+}
+
+:where(:root[data-look="new"]) .td-more-item.is-danger {
+  color: var(--danger, #e5534b);
+}
+
+:where(:root[data-look="new"]) .td-more-sep {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 4px 0;
+}
+
+:where(:root[data-look="new"]) .td-phone-only-item {
+  display: none;
+}
+
+:where(:root[data-look="new"]) .td-action-feedback {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--accent-ink);
+}
+
+/* --------------------------------------------------------------------------
+ * Content wrapper
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .td-content {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 20px 40px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+/* --------------------------------------------------------------------------
+ * 2. Curator card (reusable across Title detail and Explore)
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .td-curator-card {
+  padding: 22px 26px;
+  border-radius: var(--radius-lg, 14px);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+:where(:root[data-look="new"]) .td-curator-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+:where(:root[data-look="new"]) .td-curator-monogram {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--td-curator-accent, var(--accent));
+  color: var(--accent-text);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+:where(:root[data-look="new"]) .td-curator-byline {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .td-curator-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+:where(:root[data-look="new"]) .td-curator-sentence {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: var(--text-lg, 1.2rem);
+  line-height: 1.42;
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .td-curator-seed {
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .td-curator-footer {
+  display: flex;
+  align-items: center;
+}
+
+:where(:root[data-look="new"]) .td-curator-ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+:where(:root[data-look="new"]) .td-curator-ask:hover {
+  text-decoration: underline;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. Two-column body (minmax(0,1fr) 340px desktop, 300px iPad, 1 col phone)
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .td-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 48px;
+  align-items: start;
+}
+
+:where(:root[data-look="new"]) .td-col-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+:where(:root[data-look="new"]) .td-col-aside {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+:where(:root[data-look="new"]) .td-section-heading {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+  color: var(--text);
+}
+
+/* Story */
+:where(:root[data-look="new"]) .td-story-text {
+  margin: 0;
+  font-size: var(--text-lg, 1.125rem);
+  line-height: 1.62;
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .td-story-more {
+  display: none;
+  margin-top: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 0.9rem;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+/* What it's about chips */
+:where(:root[data-look="new"]) .td-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:where(:root[data-look="new"]) .td-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  text-decoration: none;
+  border: 1px solid var(--border);
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+:where(:root[data-look="new"]) .td-chip-concept {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 500;
+}
+
+:where(:root[data-look="new"]) .td-chip-keyword {
+  background: transparent;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .td-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Cast faces */
+:where(:root[data-look="new"]) .td-cast-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 16px 12px;
+}
+
+:where(:root[data-look="new"]) .td-cast-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  text-decoration: none;
+  color: inherit;
+}
+
+:where(:root[data-look="new"]) .td-cast-avatar {
+  width: 68px;
+  height: 68px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:where(:root[data-look="new"]) .td-cast-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(:root[data-look="new"]) .td-cast-initials {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .td-cast-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+:where(:root[data-look="new"]) .td-cast-link:hover .td-cast-name {
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .td-cast-role {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.25;
+}
+
+/* Details compact list */
+:where(:root[data-look="new"]) .td-details-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+:where(:root[data-look="new"]) .td-detail-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+:where(:root[data-look="new"]) .td-detail-row dt {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+:where(:root[data-look="new"]) .td-detail-row dd {
+  margin: 0;
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .td-detail-link {
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
+}
+
+:where(:root[data-look="new"]) .td-detail-link:hover {
+  color: var(--accent-ink);
+  border-bottom-color: var(--accent-ink);
+}
+
+/* Rating squares (5 small amber-fill squares) */
+:where(:root[data-look="new"]) .td-rating-squares {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(:root[data-look="new"]) .td-rating-sq {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid var(--border-field);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition:
+    background 100ms ease,
+    border-color 100ms ease;
+}
+
+:where(:root[data-look="new"]) .td-rating-sq.is-filled {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+:where(:root[data-look="new"]) .td-rating-value {
+  margin-left: 6px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .td-rating-error {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--danger, #e5534b);
+}
+
+/* --------------------------------------------------------------------------
+ * TV Episodes
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .td-episodes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+:where(:root[data-look="new"]) .td-episodes-head .td-section-heading {
+  margin: 0;
+}
+
+:where(:root[data-look="new"]) .td-season-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:where(:root[data-look="new"]) .td-season-tab {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-field);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .td-season-tab.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+:where(:root[data-look="new"]) .td-episode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+:where(:root[data-look="new"]) .td-episode-row {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 12px;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+:where(:root[data-look="new"]) .td-episode-row.is-current {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+:where(:root[data-look="new"]) .td-episode-still {
+  position: relative;
+  width: 148px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm, 6px);
+  overflow: hidden;
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:where(:root[data-look="new"]) .td-episode-still img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(:root[data-look="new"]) .td-episode-still-fallback {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+:where(:root[data-look="new"]) .td-episode-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+:where(:root[data-look="new"]) .td-episode-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+:where(:root[data-look="new"]) .td-episode-copy {
+  min-width: 0;
+}
+
+:where(:root[data-look="new"]) .td-episode-code {
+  margin: 0 0 2px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+
+:where(:root[data-look="new"]) .td-episode-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .td-episode-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(:root[data-look="new"]) .td-episode-link:hover {
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .td-episode-summary {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+:where(:root[data-look="new"]) .td-episode-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+:where(:root[data-look="new"]) .td-episode-watched {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: var(--accent-ink);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+:where(:root[data-look="new"]) .td-episode-meta {
+  font-size: 0.84rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+:where(:root[data-look="new"]) .td-episode-play {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--border-field);
+  background: var(--surface-2);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+:where(:root[data-look="new"]) .td-episode-play:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* --------------------------------------------------------------------------
+ * 4. Rails (at most 3, hidden when empty)
+ * -------------------------------------------------------------------------- */
+:where(:root[data-look="new"]) .td-rails {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding-top: 8px;
+}
+
+:where(:root[data-look="new"]) .td-rail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+:where(:root[data-look="new"]) .td-rail-head .td-section-heading {
+  margin: 0;
+}
+
+:where(:root[data-look="new"]) .td-rail-sub {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .td-rail-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 16px;
+}
+
+:where(:root[data-look="new"]) .td-rail-card-link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-decoration: none;
+  color: inherit;
+}
+
+:where(:root[data-look="new"]) .td-rail-poster {
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm, 8px);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+:where(:root[data-look="new"]) .td-rail-poster > * {
+  width: 100%;
+  height: 100%;
+}
+
+:where(:root[data-look="new"]) .td-rail-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+:where(:root[data-look="new"]) .td-rail-card-link:hover .td-rail-title {
+  color: var(--accent-ink);
+}
+
+:where(:root[data-look="new"]) .td-rail-year {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------------------------
+ * Responsive: iPad (<= 1194px) and Phone (<= 700px)
+ * -------------------------------------------------------------------------- */
+@media (max-width: 1194px) {
+  :where(:root[data-look="new"]) .td-hero {
+    min-height: 480px;
+  }
+
+  :where(:root[data-look="new"]) .td-hero-topbar,
+  :where(:root[data-look="new"]) .td-hero-inner,
+  :where(:root[data-look="new"]) .td-content {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+
+  :where(:root[data-look="new"]) .td-hero-inner {
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  :where(:root[data-look="new"]) .td-hero-poster {
+    width: 180px;
+  }
+
+  :where(:root[data-look="new"]) .td-title {
+    font-size: 46px;
+  }
+
+  :where(:root[data-look="new"]) .td-body {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 32px;
+  }
+
+  :where(:root[data-look="new"]) .td-rail-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  :where(:root[data-look="new"]) .td-hero {
+    min-height: 0;
+    padding-top: 190px;
+  }
+
+  :where(:root[data-look="new"]) .td-hero-media {
+    height: 300px;
+    bottom: auto;
+  }
+
+  :where(:root[data-look="new"]) .td-hero-topbar {
+    top: 14px;
+    padding: 0 16px;
+  }
+
+  :where(:root[data-look="new"]) .td-hero-inner {
+    padding: 0 16px 20px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  :where(:root[data-look="new"]) .td-hero-poster {
+    width: 110px;
+  }
+
+  :where(:root[data-look="new"]) .td-title {
+    font-size: 30px;
+  }
+
+  /* Phone actions: Play full-width; Trailer, My list, More as round icons beside/below */
+  :where(:root[data-look="new"]) .td-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  :where(:root[data-look="new"]) .td-btn-primary,
+  :where(:root[data-look="new"]) .td-btn-unavailable {
+    width: 100%;
+  }
+
+  :where(:root[data-look="new"]) .td-actions-secondary {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+
+  :where(:root[data-look="new"]) .td-btn-trailer {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border-radius: 999px;
+  }
+
+  :where(:root[data-look="new"]) .td-btn-trailer-label {
+    display: none;
+  }
+
+  :where(:root[data-look="new"]) .td-desktop-action {
+    display: none;
+  }
+
+  :where(:root[data-look="new"]) .td-phone-only-item {
+    display: flex;
+  }
+
+  :where(:root[data-look="new"]) .td-content {
+    padding: 12px 16px 0;
+    gap: 28px;
+  }
+
+  :where(:root[data-look="new"]) .td-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  /* Phone story clamps to 4 lines with More toggle */
+  :where(:root[data-look="new"]) .td-story-text:not(.is-expanded) {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  :where(:root[data-look="new"]) .td-story-more {
+    display: inline-flex;
+  }
+
+  :where(:root[data-look="new"]) .td-episode-row {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  :where(:root[data-look="new"]) .td-episode-still {
+    width: 104px;
+  }
+
+  :where(:root[data-look="new"]) .td-episode-right {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+
+  :where(:root[data-look="new"]) .td-rail-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}

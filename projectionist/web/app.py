@@ -2028,6 +2028,15 @@ def title_detail(
     rating_key = str(dumped.get("rating_key") or "").strip()
     if rating_key:
         note_caption_titles([rating_key], data_dir=DATA_DIR, reason="title")
+    from projectionist.library.title_member_context import attach_title_member_context
+
+    attach_title_member_context(
+        db,
+        settings,
+        dumped,
+        user=user,
+        data_dir=DATA_DIR,
+    )
     return _sanitize_library_payload(dumped, user)
 
 
