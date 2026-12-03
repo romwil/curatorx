@@ -1,5 +1,5 @@
 /** `any` in this file is API/DOM bags until Wave 4 client generics. */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   downloadLiveChannelSubtitles,
   fetchNextPreroll,
@@ -30,7 +30,6 @@ import {
   liveShowsTapHint,
   liveUiStatusFromTheater,
   commitLiveUserPlaybackStatus,
-  nudgeLiveVideoPaint,
   toggleLiveVideoPlayback,
   tryPlayLiveVideo,
 } from "../../lib/liveChannels.js";
@@ -344,23 +343,10 @@ export default function LivePlayer({
   useEffect(() => {
     if (!rootEl || typeof ResizeObserver === "undefined") return undefined;
     let debounce: any = null;
-    let lastW = 0;
-    let lastH = 0;
     const ro = new ResizeObserver((entries) => {
       const width = entries[0]?.contentRect?.width || 0;
-      const height = entries[0]?.contentRect?.height || 0;
       if (debounce) clearTimeout(debounce);
-      debounce = setTimeout(() => {
-        setNarrow(width < 480);
-        if (lastW > 0 && lastH > 0) {
-          const grewOrShrunk =
-            Math.abs(width - lastW) / lastW > 0.2
-            || Math.abs(height - lastH) / lastH > 0.2;
-          if (grewOrShrunk) nudgeLiveVideoPaint(videoRef.current);
-        }
-        lastW = width;
-        lastH = height;
-      }, 100);
+      debounce = setTimeout(() => setNarrow(width < 480), 100);
     });
     ro.observe(rootEl);
     return () => {
@@ -368,11 +354,6 @@ export default function LivePlayer({
       if (debounce) clearTimeout(debounce);
     };
   }, [rootEl]);
-
-  // Preview ↔ stage is a container resize only — recover a blank video layer.
-  useLayoutEffect(() => {
-    nudgeLiveVideoPaint(videoRef.current);
-  }, [previewLayout]);
 
   // A Plex track belongs to one airing — drop it when the title behind the channel changes.
   useEffect(() => {
@@ -965,6 +946,10 @@ export default function LivePlayer({
       event.preventDefault();
       setCcOpen((open) => !open);
       bumpOsd();
+    } else if ((key === "f" || key === "F") && !previewLayout) {
+      // Fullscreen the player shell (not the page); Esc leaves it.
+      event.preventDefault();
+      toggleFullscreen();
     } else if (key === "Escape") {
       setCcOpen(false);
       bumpOsd();

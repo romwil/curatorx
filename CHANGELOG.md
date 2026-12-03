@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **Live Watch fills the screen again.** After Guide → Watch (Watch, Back to fullscreen, Esc, or a direct link), the picture could stay hidden while the sound played. The player now fills the stage every time, and `f` toggles fullscreen on the player.
 - **The weekly letter names its picks.** Each pick shows its title and year next to its reason; before, the letter said it had picked a few and listed only the reasons.
 - **Each member hears their own curator in the weekly letter.** A member who chose a voice gets that voice; everyone else gets the household curator, as before.
 
