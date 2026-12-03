@@ -155,6 +155,8 @@ def _brand_rendered(mail: MailSettings, rendered: "RenderedEmail") -> Tuple[str,
             flags=re.S,
         )
         images.append(InlineImage(cid=LOGO_CID, data=data, content_type=media, filename="logo", priority=9))
+        # The owner's logo replaces the brand header picture: don't attach a picture nothing shows.
+        images = [image for image in images if f"cid:{image.cid}" in html]
     footer_text = str(mail.footer_text or "").strip()
     if footer_text:
         escaped = html_lib.escape(footer_text).replace("\n", "<br>")

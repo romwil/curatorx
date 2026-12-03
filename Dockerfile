@@ -33,6 +33,13 @@ COPY frontend/public/favicon.svg \
      frontend/public/offline.html \
      frontend/public/icon-192.png \
      frontend/public/icon-512.png \
+     frontend/public/icon-maskable-512.png \
+     frontend/public/favicon.ico \
+     frontend/public/favicon-16.png \
+     frontend/public/favicon-32.png \
+     frontend/public/apple-touch-icon.png \
+     frontend/public/og-card.png \
+     frontend/public/og-card.jpg \
      ./public/
 # PrivacyPage / HelpPage import @docs/*.md (alias → /docs in this stage)
 COPY docs/PRIVACY.md /docs/PRIVACY.md
@@ -45,8 +52,11 @@ RUN --mount=type=cache,target=/frontend/node_modules/.vite \
     && test -s public/manifest.webmanifest \
     && test -s public/sw.js \
     && cp -f public/manifest.webmanifest public/sw.js public/installable-cache.mjs \
-        public/offline.html public/icon-192.png public/icon-512.png public/favicon.svg dist/ \
+        public/offline.html public/icon-192.png public/icon-512.png public/favicon.svg \
+        public/icon-maskable-512.png public/favicon.ico public/favicon-16.png public/favicon-32.png \
+        public/apple-touch-icon.png public/og-card.png public/og-card.jpg dist/ \
     && test -s dist/manifest.webmanifest \
+    && test -s dist/icon-maskable-512.png \
     && test -s dist/sw.js
 
 # release-notes.json is generated on the host by docker-release.sh /

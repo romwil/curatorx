@@ -87,6 +87,7 @@ include = ["projectionist*"]
 "projectionist.web" = ["static/**/*"]
 "projectionist.engine" = ["warmup_lines.json"]
 "projectionist.facets" = ["data/*.json"]
+"projectionist.mail.kit" = ["email-header.png"]
 "projectionist.theater.weather_channel" = ["data/*.json"]
 
 # ---------------------------------------------------------------------------

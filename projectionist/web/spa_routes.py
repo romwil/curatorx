@@ -250,6 +250,36 @@ def icon_512() -> FileResponse:
     return _public_file("icon-512.png", "image/png", "public, max-age=86400")
 
 
+@router.get("/favicon.ico")
+def favicon_ico() -> FileResponse:
+    return _public_file("favicon.ico", "image/x-icon", "public, max-age=86400")
+
+
+@router.get("/favicon-16.png")
+def favicon_16() -> FileResponse:
+    return _public_file("favicon-16.png", "image/png", "public, max-age=86400")
+
+
+@router.get("/favicon-32.png")
+def favicon_32() -> FileResponse:
+    return _public_file("favicon-32.png", "image/png", "public, max-age=86400")
+
+
+@router.get("/apple-touch-icon.png")
+def apple_touch_icon() -> FileResponse:
+    return _public_file("apple-touch-icon.png", "image/png", "public, max-age=86400")
+
+
+@router.get("/icon-maskable-512.png")
+def icon_maskable_512() -> FileResponse:
+    return _public_file("icon-maskable-512.png", "image/png", "public, max-age=86400")
+
+
+@router.get("/og-card.jpg")
+def og_card_jpg() -> FileResponse:
+    return _public_file("og-card.jpg", "image/jpeg", "public, max-age=86400")
+
+
 @router.get("/admin", response_class=HTMLResponse)
 @router.get("/admin/{section}", response_class=HTMLResponse)
 def admin_page(section: str = "") -> HTMLResponse:

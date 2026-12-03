@@ -15,6 +15,7 @@ from projectionist.mail.kit.model import (
     ACCENT,
     ACCENT_PANEL,
     ACCENT_RGB,
+    BRAND_HEADER_CID,
     CARD,
     HAIRLINE,
     MUTED,
@@ -81,28 +82,33 @@ def button(label: str, url: str, *, large: bool = False) -> Part:
 
 
 def brand_header(*, aside: str = "", logo_cid: str = "") -> Part:
-    """The lens-and-beam mark drawn in HTML plus the wordmark. ``logo_cid`` replaces the mark."""
+    """The brand header picture (projector + wordmark). ``logo_cid`` replaces it with the owner's logo."""
     if logo_cid:
         mark = (
             f'<img src="cid:{esc(logo_cid)}" alt="Projectionist" height="28" '
             'style="height:28px;max-width:200px;border:0;vertical-align:middle">'
         )
-    else:
-        mark = (
-            "<!--pj-mark-->"
-            f'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:{ACCENT};'
-            f'vertical-align:middle;box-shadow:0 0 8px {ACCENT}"></span>'
-            '<span style="display:inline-block;width:16px;height:14px;vertical-align:middle;margin-left:-2px;'
-            f"background:linear-gradient(90deg,rgba({ACCENT_RGB},.55),rgba({ACCENT_RGB},0));"
-            'clip-path:polygon(0 40%,100% 0,100% 100%,0 60%)"></span><!--/pj-mark-->&nbsp;Projectionist'
+        markup = (
+            f'<tr><td class="pj-pad" style="padding:24px 32px;border-bottom:1px solid {HAIRLINE}">'
+            '<table width="100%" role="presentation" cellpadding="0" cellspacing="0"><tr>'
+            f'<td style="font-family:{SERIF};font-weight:600;font-size:21px;color:{TEXT}">{mark}</td>'
+            f'<td align="right" style="font-family:{SANS};font-size:12px;color:{MUTED}">{esc(aside)}</td>'
+            "</tr></table></td></tr>"
         )
-    markup = (
-        f'<tr><td class="pj-pad" style="padding:24px 32px;border-bottom:1px solid {HAIRLINE}">'
-        '<table width="100%" role="presentation" cellpadding="0" cellspacing="0"><tr>'
-        f'<td style="font-family:{SERIF};font-weight:600;font-size:21px;color:{TEXT}">{mark}</td>'
-        f'<td align="right" style="font-family:{SANS};font-size:12px;color:{MUTED}">{esc(aside)}</td>'
-        "</tr></table></td></tr>"
-    )
+    else:
+        aside_row = (
+            f'<tr><td class="pj-pad" align="right" style="padding:0 32px 16px;font-family:{SANS};font-size:12px;'
+            f'color:{MUTED}">{esc(aside)}</td></tr>'
+            if aside
+            else ""
+        )
+        markup = (
+            f'<tr><td style="padding:0;background:{PAGE};font-family:{SERIF};font-weight:600;font-size:21px;color:{TEXT}">'
+            f'<!--pj-mark--><img src="cid:{BRAND_HEADER_CID}" width="600" height="150" alt="Projectionist" '
+            'style="display:block;width:100%;max-width:600px;height:auto;border:0"><!--/pj-mark--></td></tr>'
+            f"{aside_row}"
+            f'<tr><td style="font-size:0;line-height:0;border-bottom:1px solid {HAIRLINE}">&nbsp;</td></tr>'
+        )
     return Part(markup, f"PROJECTIONIST{(' · ' + aside) if aside else ''}")
 
 

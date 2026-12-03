@@ -2613,7 +2613,7 @@ button.watchlist-chip {
 }
 
 .review-star-glyph.half {
-  background: linear-gradient(90deg, #f5c542 50%, var(--muted) 50%);
+  background: linear-gradient(90deg, var(--star) 50%, var(--muted) 50%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

@@ -3,7 +3,7 @@
 Who: the member's own voice (``users.default_persona_id``), else the
 household default, else "Your curator" (``notifications.newsletters.member_curator``).
 Accent: the voice's ``accent_color`` or its preset hue, used for the rule and
-the monogram only when it reaches 3:1 against the card; otherwise brand amber.
+the monogram only when it reaches 3:1 against the card; otherwise the brand accent.
 Voice: an opener (at most two sentences) and a sign-off (at most eight words)
 from the curator's own prompt, checked so they name only titles in this email
 or the member's week; a template per preset when there is no LLM or the check
@@ -88,7 +88,7 @@ def contrast_ratio(a: str, b: str) -> float:
 
 
 def safe_accent(raw: Optional[str], preset_id: Optional[str] = None) -> str:
-    """The curator's accent when it reaches 3:1 on the card; else brand amber."""
+    """The curator's accent when it reaches 3:1 on the card; else the brand accent."""
     candidate = _hex(raw or "")
     if candidate is None and preset_id:
         try:

@@ -11,6 +11,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from projectionist.mail.kit import components as c
 from projectionist.mail.kit.model import (
+    BRAND_HEADER_CID,
     HOUSE,
     MUTED,
     PERSONAL,
@@ -22,6 +23,7 @@ from projectionist.mail.kit.model import (
     RenderedEmail,
     Stat,
     Title,
+    brand_header_image,
 )
 
 
@@ -41,6 +43,8 @@ def _finish(
     html = c.document(subject=subject, preheader=preheader, rows=rows)
     text = "\n\n".join(block.strip() for block in text_blocks if block and block.strip()) + "\n"
     used = [image for image in images if f"cid:{image.cid}" in html]
+    if f"cid:{BRAND_HEADER_CID}" in html:
+        used.insert(0, brand_header_image())
     return RenderedEmail(
         subject=subject,
         preheader=preheader,

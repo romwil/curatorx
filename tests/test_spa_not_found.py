@@ -85,12 +85,46 @@ class SpaNotFoundTests(unittest.TestCase):
         html = shell.read_text(encoding="utf-8")
         self.assertIn('name="robots" content="noindex, nofollow"', html)
         self.assertIn('property="og:title" content="Projectionist"', html)
-        self.assertIn('property="og:image" content="/og-card.png"', html)
+        self.assertIn('property="og:image" content="/og-card.jpg"', html)
         self.assertIn('name="description"', html)
         og = self.client.get("/og-card.png")
         self.assertEqual(og.status_code, 200)
         self.assertEqual(og.headers.get("content-type"), "image/png")
         self.assertTrue(og.content.startswith(b"\x89PNG"))
+        jpg = self.client.get("/og-card.jpg")
+        self.assertEqual(jpg.status_code, 200)
+        self.assertEqual(jpg.headers.get("content-type"), "image/jpeg")
+
+    def test_brand_icons_are_served_with_their_types(self) -> None:
+        """design/specs/brand.md: favicon, apple-touch and maskable icons load (200)."""
+        expected = {
+            "/favicon.svg": ("image/svg+xml", b"<svg"),
+            "/favicon.ico": ("image/x-icon", b"\x00\x00\x01\x00"),
+            "/favicon-16.png": ("image/png", b"\x89PNG"),
+            "/favicon-32.png": ("image/png", b"\x89PNG"),
+            "/apple-touch-icon.png": ("image/png", b"\x89PNG"),
+            "/icon-192.png": ("image/png", b"\x89PNG"),
+            "/icon-512.png": ("image/png", b"\x89PNG"),
+            "/icon-maskable-512.png": ("image/png", b"\x89PNG"),
+        }
+        for path, (media, magic) in expected.items():
+            with self.subTest(path=path):
+                resp = self.client.get(path)
+                self.assertEqual(resp.status_code, 200)
+                self.assertTrue(resp.headers.get("content-type", "").startswith(media))
+                self.assertIn(magic, resp.content[:64])
+
+    def test_manifest_has_a_real_maskable_icon(self) -> None:
+        import json
+        from pathlib import Path
+
+        manifest = json.loads(
+            (Path(__file__).resolve().parents[1] / "frontend" / "public" / "manifest.webmanifest").read_text("utf-8")
+        )
+        maskable = [icon["src"] for icon in manifest["icons"] if icon.get("purpose") == "maskable"]
+        self.assertEqual(maskable, ["/icon-maskable-512.png"])
+        self.assertEqual(manifest["theme_color"], "#121010")
+        self.assertEqual(manifest["background_color"], "#121010")
 
 
 if __name__ == "__main__":

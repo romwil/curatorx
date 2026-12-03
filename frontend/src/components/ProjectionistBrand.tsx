@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import BrandLamp from "./BrandLamp";
 import { agentPulseTitle, projectionistBrandAriaLabel } from "../lib/agentPulse.js";
 
 type BrandMarkProps = {
@@ -7,9 +8,8 @@ type BrandMarkProps = {
 };
 
 /**
- * The Projectionist mark: an amber lens throwing a beam. CSS-drawn, and a
- * placeholder until a real logo exists, so it stays this one component.
- * The lens pulses while the curator works and turns red on an error.
+ * The Projectionist mark: the booth projector (design/specs/brand.md). The
+ * lamp breathes while the curator works and turns red on an error.
  */
 function BrandMark({ pulse, statusLabel }: BrandMarkProps) {
   return (
@@ -18,7 +18,9 @@ function BrandMark({ pulse, statusLabel }: BrandMarkProps) {
       title={statusLabel}
       aria-hidden="true"
       data-testid="projectionist-brand-lamp"
-    />
+    >
+      <BrandLamp pulse={pulse} />
+    </span>
   );
 }
 
