@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [1.48.1] — 2026-12-03
+
+A quick patch fix for Library filtering in the redesigned "New look" experience.
+
+### Highlights
+
+- **Rapid Library filter changes stick reliably.** Picking multiple filters in quick succession (such as Type, Watch status, and Genre) in the "New look" Library no longer drops an earlier selection.
+
+### Fixed
+
+- **Prevented rapid filter changes from clobbering each other in Library (New look) (#400).** Under React Router v7 transitions, quick consecutive filter selections read a stale `searchParams` snapshot before the previous URL update committed. `LibraryBrowseNew` now composes filter updates and Clear filters actions against the live URL query string so every selection sticks.
+
+### Verification
+
+- Backend version, OpenAPI, and client-fixture tests (`pytest`), frontend ESLint (0 errors), unit tests, production SPA build, and repeated Playwright `library-new-look` runs on #400 and this release.
+
 ## [1.48.0] — 2026-12-03
 
 A new Marquee look across Projectionist, an opt-in "New look" preview of the redesigned app, per-member Continue Watching, local Live filler clips, redesigned emails, and tighter playback sync.
