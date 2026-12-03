@@ -336,8 +336,6 @@
   display: block;
   width: 120px;
   aspect-ratio: 2 / 3;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
 }
 
 :where(:root[data-look="new"]) .sr-top-match__poster:focus-visible {
@@ -486,14 +484,6 @@
 :where(:root[data-look="new"]) .sr-card__poster-wrap {
   position: relative;
   aspect-ratio: 2 / 3;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  transition: transform 0.16s ease;
-}
-
-:where(:root[data-look="new"]) .sr-card__link:hover .sr-card__poster-wrap,
-:where(:root[data-look="new"]) .sr-card__link:focus-visible .sr-card__poster-wrap {
-  transform: translateY(-4px) scale(1.03);
 }
 
 :where(:root[data-look="new"]) .sr-card__watched {
@@ -595,8 +585,6 @@
 :where(:root[data-look="new"]) .sr-plot-row__poster {
   width: 60px;
   aspect-ratio: 2 / 3;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
 }
 
 :where(:root[data-look="new"]) .sr-plot-row__title {
@@ -700,8 +688,6 @@
 
 :where(:root[data-look="new"]) .sr-beyond-card__poster {
   aspect-ratio: 2 / 3;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
   filter: saturate(0.75);
 }
 
@@ -874,7 +860,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(:root[data-look="new"]) .sr-card__poster-wrap,
   :where(:root[data-look="new"]) .sr-field-wrap,
   :where(:root[data-look="new"]) .sr-btn {
     transition: none;

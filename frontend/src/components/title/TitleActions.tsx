@@ -86,7 +86,7 @@ export default function TitleActions({
   const trailerKey = String(detail?.trailer_youtube_key || "").trim();
   const watched = isTitleWatched(detail);
   const canToggleWatched =
-    mediaType === "movie" && inLibrary && canMarkTitleWatched(detail, { role: userRole });
+    mediaType === "movie" && inLibrary && canMarkTitleWatched(detail, { role: userRole, multiUserEnabled });
   const canShare = Boolean(multiUserEnabled);
   const plexHref = inLibrary
     ? plexWatchUrl(baseRatingKey, String(detail?.plex_machine_id || ""))
@@ -101,7 +101,7 @@ export default function TitleActions({
     multiUserEnabled,
     requestPath,
     isYouth: peekViewerIsYouth(),
-    autoConfirms: peekViewerAutoconfirmsAdds(),
+    autoconfirmAdds: peekViewerAutoconfirmsAdds(),
   });
   const canRequest =
     !inLibrary &&
@@ -205,9 +205,9 @@ export default function TitleActions({
   const watchedLabel = watched ? "Marked watched" : "Mark watched";
 
   const requestLabel =
-    addStatus === "adding"
+    addStatus === "loading"
       ? "Requesting…"
-      : addStatus === "added"
+      : addStatus === "success"
         ? "Requested"
         : requestPath === "seerr"
           ? "Request"
@@ -250,7 +250,7 @@ export default function TitleActions({
           <button
             type="button"
             className="td-btn-primary"
-            disabled={addStatus === "adding" || addStatus === "added"}
+            disabled={addStatus === "loading" || addStatus === "success"}
             onClick={onRequestAdd}
             data-testid="td-request-btn"
           >
@@ -305,7 +305,7 @@ export default function TitleActions({
               aria-pressed={watched}
               aria-label={watchedLabel}
               title={watchedLabel}
-              disabled={watchStatus === "saving"}
+              disabled={watchStatus === "loading"}
               onClick={onToggleWatched}
               data-testid="td-watched-btn"
             >

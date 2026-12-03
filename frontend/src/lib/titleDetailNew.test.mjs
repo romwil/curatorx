@@ -9,6 +9,7 @@ import {
   formatResumeButtonLabel,
   formatRuntimeMinutes,
   formatTmdbScore,
+  contrastInkForHex,
   normalizeCurator,
   normalizeTvStatus,
   selectInitialSeasonNumber,
@@ -54,7 +55,7 @@ test("splitReasonHighlight highlights the seed title case-insensitively", () => 
   ]);
 });
 
-test("normalizeCurator falls back to safe amber accent and initial", () => {
+test("normalizeCurator falls back to the accent token and initial", () => {
   assert.deepEqual(normalizeCurator({ name: "Clara", accent: "#d97706", initial: "C" }), {
     name: "Clara",
     accent: "#d97706",
@@ -62,7 +63,7 @@ test("normalizeCurator falls back to safe amber accent and initial", () => {
   });
   assert.deepEqual(normalizeCurator({ name: "Milo", accent: "javascript:bad" }), {
     name: "Milo",
-    accent: "#ffb800",
+    accent: "var(--accent)",
     initial: "M",
   });
 });
@@ -117,4 +118,10 @@ test("formatters handle runtime, file size, TMDB score, TV status", () => {
   assert.equal(normalizeTvStatus("Returning Series"), "Returning");
   assert.equal(normalizeTvStatus("Ended"), "Ended");
   assert.equal(normalizeTvStatus("Released"), "");
+});
+
+test("contrastInkForHex answers with tokens, never literals", () => {
+  assert.equal(contrastInkForHex("var(--accent)"), "var(--accent-text)");
+  assert.equal(contrastInkForHex("#f5d77a"), "var(--accent-text)");
+  assert.equal(contrastInkForHex("#1e3a5f"), "var(--ink-on-media)");
 });

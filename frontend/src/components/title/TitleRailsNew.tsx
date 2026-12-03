@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getTitleRelations } from "../../api/client";
 import { hasSpecificStoryLink } from "../../lib/relationUx.js";
 import { titleDetailPath } from "../../lib/titleLinks.js";
-import PosterArt from "../PosterArt";
+import Poster from "../Poster";
 import TitleDetailLink from "../TitleDetailLink";
 
 export interface TitleRailsNewProps {
@@ -50,8 +50,8 @@ function RailPosterStrip({
           const card = (
             <>
               <div className="td-rail-poster">
-                <PosterArt
-                  posterUrl={item.poster_url}
+                <Poster
+                  src={item.poster_url}
                   title={item.title}
                   year={item.year}
                   itemId={item.id || item.rating_key || item.tmdb_id}

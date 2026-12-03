@@ -52,7 +52,8 @@ export function normalizeCurator(raw: unknown): CuratorIdentity {
   const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const name = String(obj.name || "").trim() || "Projectionist";
   const rawAccent = String(obj.accent || "").trim();
-  const accent = HEX_COLOR_RE.test(rawAccent) ? rawAccent : "#ffb800";
+  // A curator's own colour, or the theme accent token (colour comes from tokens only).
+  const accent = HEX_COLOR_RE.test(rawAccent) ? rawAccent : CURATOR_ACCENT_FALLBACK;
   const rawInitial = String(obj.initial || "").trim();
   const initial = rawInitial
     ? rawInitial.slice(0, 1).toUpperCase()
@@ -60,15 +61,22 @@ export function normalizeCurator(raw: unknown): CuratorIdentity {
   return { name, accent, initial };
 }
 
-/** Pick dark or light ink with >= 4.5:1 contrast against a 6-digit hex background. */
+/** Monogram fill when the curator has no colour of its own. */
+export const CURATOR_ACCENT_FALLBACK = "var(--accent)";
+
+/**
+ * Ink with >= 4.5:1 contrast on a curator's monogram fill, as a token: the
+ * accent's own ink on the theme accent or a light fill, the on-media ink on a dark one.
+ */
 export function contrastInkForHex(hex: string): string {
-  const clean = HEX_COLOR_RE.test(hex) ? hex.slice(1) : "ffb800";
+  if (!HEX_COLOR_RE.test(hex)) return "var(--accent-text)";
+  const clean = hex.slice(1);
   const r = parseInt(clean.slice(0, 2), 16) / 255;
   const g = parseInt(clean.slice(2, 4), 16) / 255;
   const b = parseInt(clean.slice(4, 6), 16) / 255;
   const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  return lum > 0.34 ? "#16120c" : "#faf6ef";
+  return lum > 0.34 ? "var(--accent-text)" : "var(--ink-on-media)";
 }
 
 /** Format remaining milliseconds as "1:02:14 left" (>= 1h) or "18 min left" (< 1h). */

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import BackLink from "../BackLink";
-import PosterArt from "../PosterArt";
+import Poster from "../Poster";
 import { ROUTES } from "../../lib/backNav.js";
 import { exploreCastPath, exploreDirectorsPath, personPath } from "../../lib/browseLinks.js";
 import {
@@ -101,8 +101,8 @@ export default function TitleHero({ detail, seasonsCount, actionsProps }: TitleH
       {/* Foreground hero content */}
       <div className="td-hero-inner">
         <div className="td-hero-poster">
-          <PosterArt
-            posterUrl={detail?.poster_url}
+          <Poster
+            src={detail?.poster_url}
             title={detail?.title}
             year={detail?.year}
             itemId={detail?.library_item_id || detail?.tmdb_id || detail?.rating_key}
