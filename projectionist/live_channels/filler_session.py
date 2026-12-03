@@ -39,7 +39,11 @@ FILLER_PROFILE = DeviceProfile(
 )
 
 _LOCK = threading.Lock()
-_OPEN: Dict[tuple[str, str], tuple[str, float]] = {}
+# (user, station) -> (session id, started at, scratch directory)
+_OPEN: Dict[tuple[str, str], tuple[str, float, Optional[Path]]] = {}
+_KEY_LOCKS: Dict[tuple[str, str], threading.Lock] = {}
+# Clips this process found it cannot play, so it does not open them again.
+_UNPLAYABLE: set[str] = set()
 # A viewer who closes the tab never asks for the next clip. Their last session is
 # swept the next time anyone's pad needs a clip, once it is this old.
 _STALE_SECONDS = 20 * 60
@@ -52,20 +56,33 @@ class _NoSource:
         return {"provider": "none", "reason": reason, "source_reason": source_reason}
 
 
-def _stop_session_id(session_id: str) -> bool:
+def _key_lock(key: tuple[str, str]) -> threading.Lock:
+    with _LOCK:
+        return _KEY_LOCKS.setdefault(key, threading.Lock())
+
+
+def _stop_session_id(session_id: str, directory: Optional[Path] = None) -> bool:
+    """Stop an engine session and remove its scratch segments.
+
+    The player may already have stopped the session through the engine route, which
+    forgets it without deleting the files. The directory is removed either way.
+    """
     from projectionist.engine.session import get_engine_session, stop_engine_session
     from projectionist.library.playback import PlaybackError
 
+    stopped = False
     try:
         session = get_engine_session(session_id)
     except PlaybackError:
-        return False
-    directory = session.directory
-    stop_engine_session(session)
+        session = None
+    if session is not None:
+        directory = directory or session.directory
+        stop_engine_session(session)
+        stopped = True
     # The clip's segments are scratch space. Nothing replays a pad clip.
     if directory is not None:
         shutil.rmtree(directory, ignore_errors=True)
-    return True
+    return stopped
 
 
 def stop_filler_sessions(user_id: str, channel_id: str) -> int:
@@ -74,19 +91,21 @@ def stop_filler_sessions(user_id: str, channel_id: str) -> int:
         held = _OPEN.pop((str(user_id or ""), str(channel_id or "")), None)
     if held is None:
         return 0
-    return 1 if _stop_session_id(held[0]) else 0
+    return 1 if _stop_session_id(held[0], held[2]) else 0
 
 
 def sweep_stale_filler_sessions(now: float) -> int:
     with _LOCK:
-        stale = [k for k, (_sid, at) in _OPEN.items() if now - at > _STALE_SECONDS]
-        ids = [_OPEN.pop(k)[0] for k in stale]
-    return sum(1 for sid in ids if _stop_session_id(sid))
+        stale = [k for k, (_sid, at, _dir) in _OPEN.items() if now - at > _STALE_SECONDS]
+        held = [_OPEN.pop(k) for k in stale]
+    return sum(1 for sid, _at, directory in held if _stop_session_id(sid, directory))
 
 
 def reset_filler_sessions() -> None:
     with _LOCK:
         _OPEN.clear()
+        _KEY_LOCKS.clear()
+        _UNPLAYABLE.clear()
 
 
 def _open_clip(
@@ -159,32 +178,45 @@ def start_filler_clip(
         now=now,
         max_duration_ms=remaining_ms if remaining_ms and remaining_ms > 0 else None,
     )
-    skip = set(tried)
-    stop_filler_sessions(user_id, channel_id)
-    sweep_stale_filler_sessions(time.time())
-    for clip in order:
-        if clip.pool_id in skip:
-            continue
-        if resolve_clip(clip.pool_id, settings, data_dir) is None:
-            continue
-        try:
-            session = _open_clip(clip, user_id=user_id, data_dir=data_dir, runner=runner, ffmpeg=ffmpeg)
-        except OSError as error:
-            logger.warning("live filler clip could not start: %s", error)
-            continue
-        if session is None or not session.playable:
-            continue
-        with _LOCK:
-            _OPEN[(user_id, str(channel_id))] = (session.session_id, time.time())
-        note_played(channel_id, clip.pool_id, now=now)
-        return {
-            "stream_url": session.master_url(),
-            "session_id": session.session_id,
-            "rating_key": session.rating_key,
-            "duration_ms": clip.duration_ms,
-            "playback_kind": "hls",
-            "engine_session": True,
-        }
+    skip = set(tried) | _UNPLAYABLE
+    key = (user_id, str(channel_id))
+    # One start per viewer and station at a time: two overlapping tunes must not
+    # both pass the stop and leave an untracked session running.
+    with _key_lock(key):
+        stop_filler_sessions(user_id, channel_id)
+        sweep_stale_filler_sessions(time.time())
+        for clip in order:
+            if clip.pool_id in skip:
+                continue
+            if resolve_clip(clip.pool_id, settings, data_dir) is None:
+                continue
+            try:
+                session = _open_clip(
+                    clip, user_id=user_id, data_dir=data_dir, runner=runner, ffmpeg=ffmpeg
+                )
+            except OSError as error:
+                logger.warning("live filler clip could not start: %s", error)
+                continue
+            if session is None:
+                _UNPLAYABLE.add(clip.pool_id)
+                continue
+            if not session.playable:
+                # open_engine_session registers every session. Drop the one that
+                # cannot play so it does not stay in the table.
+                _stop_session_id(session.session_id, session.directory)
+                _UNPLAYABLE.add(clip.pool_id)
+                continue
+            with _LOCK:
+                _OPEN[key] = (session.session_id, time.time(), session.directory)
+            note_played(channel_id, clip.pool_id, now=now)
+            return {
+                "stream_url": session.master_url(),
+                "session_id": session.session_id,
+                "rating_key": session.rating_key,
+                "duration_ms": clip.duration_ms,
+                "playback_kind": "hls",
+                "engine_session": True,
+            }
     return None
 
 

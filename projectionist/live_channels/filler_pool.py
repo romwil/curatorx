@@ -42,6 +42,9 @@ POOL_CACHE_VERSION = 1
 POOL_REFRESH_SECONDS = 300.0
 _VIDEO_SUFFIXES = {".mp4", ".m4v", ".mkv", ".mov", ".avi", ".webm", ".ts", ".mpg", ".mpeg", ".wmv"}
 _PROBE_WORKERS = 6
+# A file ffprobe could not read is looked at again after this long (a file still
+# being copied in is the usual reason), not on every scan and not never.
+PROBE_RETRY_SECONDS = 3600.0
 _HISTORY_LIMIT = 400
 
 ProbeDuration = Callable[[Path], Optional[int]]
@@ -165,9 +168,11 @@ def scan_filler_pool(
     data_dir: Path,
     *,
     probe: Optional[ProbeDuration] = None,
+    now: Optional[float] = None,
 ) -> List[FillerClip]:
     """Walk ``roots`` and return every clip from 1 s to 15 min. Probes only what changed."""
     probe_fn = probe or probe_duration_ms
+    ts = time.time() if now is None else float(now)
     cache = _load_cache(data_dir)
     jobs: List[tuple[str, str, Path, int, int]] = []
     keep: Dict[str, Dict[str, Any]] = {}
@@ -191,6 +196,10 @@ def scan_filler_pool(
                 and hit.get("relative") == rel
                 and int(hit.get("size") or -1) == stat.st_size
                 and int(hit.get("mtime_ns") or -1) == stat.st_mtime_ns
+                and (
+                    int(hit.get("duration_ms") or 0) > 0
+                    or ts - float(hit.get("failed_at") or 0) < PROBE_RETRY_SECONDS
+                )
             ):
                 keep[pid] = hit
             else:
@@ -206,7 +215,11 @@ def scan_filler_pool(
         with ThreadPoolExecutor(max_workers=_PROBE_WORKERS) as pool:
             durations = list(pool.map(lambda job: probe_fn(job[2]), jobs))
         for job, duration in zip(jobs, durations):
-            keep[job[0]]["duration_ms"] = int(duration) if duration else 0
+            if duration:
+                keep[job[0]]["duration_ms"] = int(duration)
+            else:
+                keep[job[0]]["duration_ms"] = 0
+                keep[job[0]]["failed_at"] = ts
     for pid, row in keep.items():
         duration = int(row.get("duration_ms") or 0)
         if duration < _MIN_FILLER_DURATION_MS or duration > _MAX_FILLER_DURATION_MS:

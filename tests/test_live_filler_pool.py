@@ -137,6 +137,24 @@ class ScanTests(_Base):
         scan_filler_pool([self.filler], self.data, probe=probe)
         self.assertEqual(len(calls), 2)
 
+    def test_failed_probe_is_retried_after_an_hour_not_never(self) -> None:
+        self._clip("late.mp4")
+        answers = [None]
+        calls: list[int] = []
+
+        def probe(path: Path):
+            calls.append(1)
+            return answers[-1]
+
+        self.assertEqual(scan_filler_pool([self.filler], self.data, probe=probe, now=1000.0), [])
+        self.assertEqual(len(calls), 1)
+        answers.append(9000)
+        self.assertEqual(scan_filler_pool([self.filler], self.data, probe=probe, now=1060.0), [])
+        self.assertEqual(len(calls), 1, "not probed again straight away")
+        clips = scan_filler_pool([self.filler], self.data, probe=probe, now=1000.0 + 3700)
+        self.assertEqual([c.relative for c in clips], ["late.mp4"])
+        self.assertEqual(len(calls), 2)
+
     def test_missing_folder_is_an_empty_pool_and_named_in_health(self) -> None:
         missing = self.root / "not-mounted"
         settings = _settings(self.data, missing)
@@ -289,7 +307,7 @@ class PadSourceTests(_Base):
         with patch.object(filler_pool, "probe_duration_ms", return_value=20_000), patch.object(
             filler_session, "_open_clip", side_effect=self._fake_session(calls)
         ), patch.object(
-            filler_session, "_stop_session_id", side_effect=lambda sid: stopped.append(sid) or True
+            filler_session, "_stop_session_id", side_effect=lambda sid, directory=None: stopped.append(sid) or True
         ):
             self._source(settings, now=FLEX_NOW)
             self._source(settings, now=FLEX_NOW + 20)
@@ -297,6 +315,48 @@ class PadSourceTests(_Base):
             self._source(settings, now=programme_now, start_playback_fn=lambda *a, **k: {"stream_url": "x"})
         self.assertEqual(stopped, ["sess-1", "sess-2"])
         self.assertEqual(len(filler_session._OPEN), 0)
+
+    def test_two_overlapping_tunes_leave_one_open_session(self) -> None:
+        import threading
+
+        for i in range(3):
+            self._clip(f"c{i}.mp4", bytes([i]) * (i + 1))
+        settings = _settings(self.data, self.filler)
+        stopped: list[str] = []
+        opened: list[str] = []
+        counter = iter(range(1, 100))
+
+        def slow_open(clip, **kwargs):
+            time.sleep(0.2)
+            n = next(counter)
+            opened.append(f"sess-{n}")
+            return SimpleNamespace(
+                playable=True,
+                session_id=f"sess-{n}",
+                master_url=lambda: f"/api/playback/sessions/sess-{n}/t/master.m3u8",
+                rating_key=f"filler:{clip.pool_id}",
+                directory=None,
+            )
+
+        def ask(at: float) -> None:
+            filler_session.start_filler_clip(
+                settings, SimpleNamespace(id="owner"), "ch-a", pad_seed=3, remaining_ms=None,
+                now=at, data_dir=self.data,
+            )
+
+        with patch.object(filler_pool, "probe_duration_ms", return_value=20_000), patch.object(
+            filler_session, "_open_clip", side_effect=slow_open
+        ), patch.object(
+            filler_session, "_stop_session_id", side_effect=lambda sid, directory=None: stopped.append(sid) or True
+        ):
+            threads = [threading.Thread(target=ask, args=(FLEX_NOW + i,)) for i in range(2)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(len(opened), 2)
+        self.assertEqual(len(stopped), 1, "the second start stopped the first")
+        self.assertEqual(len(filler_session._OPEN), 1)
 
     def test_an_empty_pool_gets_the_slate(self) -> None:
         settings = _settings(self.data, self.filler)
@@ -376,6 +436,56 @@ class RealEngineTests(_Base):
             get_engine_session(first["session_id"])
         self.assertEqual(filler_session.stop_filler_sessions("owner", "ch-a"), 1)
         self.assertEqual(filler_session.stop_filler_sessions("owner", "ch-a"), 0)
+
+    def test_scratch_files_go_even_when_the_player_already_stopped_the_session(self) -> None:
+        self._make("one.mp4")
+        self._make("two.mp4")
+        settings = _settings(self.data, self.filler)
+        user = SimpleNamespace(id="owner")
+        first = filler_session.start_filler_clip(
+            settings, user, "ch-c", pad_seed=1, remaining_ms=None, now=NOW, data_dir=self.data
+        )
+        assert first is not None
+        from projectionist.engine.session import get_engine_session, stop_engine_session
+
+        session = get_engine_session(first["session_id"])
+        directory = session.directory
+        deadline = time.time() + 20
+        while time.time() < deadline and not (directory / "av" / "stream.m3u8").is_file():
+            time.sleep(0.2)
+        # What POST /api/playback/sessions/<id>/stop does: forget it, keep the files.
+        stop_engine_session(session)
+        self.assertTrue(directory.exists())
+        filler_session.start_filler_clip(
+            settings, user, "ch-c", pad_seed=1, remaining_ms=None, now=NOW + 3, data_dir=self.data
+        )
+        self.assertFalse(directory.exists(), "the next start removes the stopped clip's files")
+        filler_session.stop_filler_sessions("owner", "ch-c")
+
+    def test_a_clip_that_cannot_play_leaves_no_session_behind(self) -> None:
+        bad = self.filler / "bad.mp4"
+        subprocess.run(
+            [
+                "ffmpeg", "-v", "error", "-y",
+                "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10:duration=2",
+                "-c:v", "mpeg4", "-pix_fmt", "yuv420p", str(bad),
+            ],
+            check=True,
+        )
+        from projectionist.engine import session as engine_session
+
+        before = set(engine_session._SESSIONS)
+        started = filler_session.start_filler_clip(
+            _settings(self.data, self.filler),
+            SimpleNamespace(id="owner"),
+            "ch-d",
+            pad_seed=1,
+            remaining_ms=None,
+            now=NOW,
+            data_dir=self.data,
+        )
+        self.assertIsNone(started)
+        self.assertEqual(set(engine_session._SESSIONS), before)
 
     def test_a_clip_the_browser_cannot_decode_is_skipped(self) -> None:
         self._make("good.mp4")
