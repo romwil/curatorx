@@ -45,11 +45,7 @@ import {
   createActivityEvent,
   nextActivityPanelExpanded,
 } from "../lib/agentActivityLog.js";
-import {
-  addItemKey,
-  withAddInFlight,
-  withoutAddInFlight,
-} from "../lib/addConcurrency.js";
+import { addItemKey, withAddInFlight, withoutAddInFlight } from "../lib/addConcurrency.js";
 import {
   alreadyInArrMessage,
   buildProposeActionBody,
@@ -188,7 +184,10 @@ export type ChatSession = {
   handleDeletePersona: (id: string) => Promise<void>;
   handleSetDefaultPersona: (id: string) => Promise<void>;
   handleQuickPick: (moodOverride?: string) => Promise<void>;
-  handleOpenAgentResultsGrid: (opts: { heading?: string; items?: LibraryItem[] }) => Promise<JsParam>;
+  handleOpenAgentResultsGrid: (opts: {
+    heading?: string;
+    items?: LibraryItem[];
+  }) => Promise<JsParam>;
   handleContextChip: (chip: JsParam) => void;
   handleSlashPaletteSelect: (entry: JsParam) => void;
   sendMessage: (text: string) => Promise<void>;
@@ -267,6 +266,8 @@ export default function useChatSession({
   const chatFromRailSeedRef = useRef<JsParam>(null);
   const liveLlmFillStartedRef = useRef(false);
   const savedLibraryStartedRef = useRef(false);
+  const askParamStartedRef = useRef(false);
+  const prefillParamAppliedRef = useRef(false);
   const [slashPaletteIndex, setSlashPaletteIndex] = useState(0);
   const [savedShelf, setSavedShelf] = useState<JsParam[]>([]);
 
@@ -282,11 +283,14 @@ export default function useChatSession({
     [input, plexCollectionsEnabled],
   );
   const showSlashPalette =
-    shouldShowSlashCommandPalette(input) && slashPaletteItems.length > 0 && !loading && threadsReady;
+    shouldShowSlashCommandPalette(input) &&
+    slashPaletteItems.length > 0 &&
+    !loading &&
+    threadsReady;
   const refreshPersonas = useCallback(async () => {
     try {
-      const data = await getPersonas() as { items?: Persona[] } | Persona[];
-      const list: Persona[] = Array.isArray(data) ? data : (data.items || []);
+      const data = (await getPersonas()) as { items?: Persona[] } | Persona[];
+      const list: Persona[] = Array.isArray(data) ? data : data.items || [];
       setPersonas(list);
       const def = list.find((p) => p.is_default);
       let nextDefaultId = def?.id ?? null;
@@ -330,28 +334,28 @@ export default function useChatSession({
     }
   }, []);
 
-  const loadThreadMessages = useCallback(async (session: string) => {
-    try {
-      const data = await getThreadMessages(session);
-      setMessages(data.messages || []);
-      setChatError("");
-      await loadThreadFeedback(session);
-      return true;
-    } catch (error) {
-      if ((error as ApiError).message?.includes("Thread not found")) {
-        setMessages([]);
-        setMessageFeedback({});
+  const loadThreadMessages = useCallback(
+    async (session: string) => {
+      try {
+        const data = await getThreadMessages(session);
+        setMessages(data.messages || []);
+        setChatError("");
+        await loadThreadFeedback(session);
+        return true;
+      } catch (error) {
+        if ((error as ApiError).message?.includes("Thread not found")) {
+          setMessages([]);
+          setMessageFeedback({});
+          return false;
+        }
+        console.error(error);
         return false;
       }
-      console.error(error);
-      return false;
-    }
-  }, [loadThreadFeedback]);
-
-  const personaConsultPending = useMemo(
-    () => hasPendingPersonaConsult(messages),
-    [messages],
+    },
+    [loadThreadFeedback],
   );
+
+  const personaConsultPending = useMemo(() => hasPendingPersonaConsult(messages), [messages]);
 
   useEffect(() => {
     if (!personaConsultPending || loading || !activeSessionId) return undefined;
@@ -364,8 +368,8 @@ export default function useChatSession({
       try {
         const data = await getThreadMessages(activeSessionId);
         if (!stopped) {
-          setMessages((current) =>
-            mergeThreadMessagesById(current, data.messages || []) as ChatMessage[],
+          setMessages(
+            (current) => mergeThreadMessagesById(current, data.messages || []) as ChatMessage[],
           );
         }
       } catch (error) {
@@ -373,10 +377,7 @@ export default function useChatSession({
           console.error(error);
         }
       } finally {
-        if (
-          !stopped &&
-          shouldSchedulePersonaConsultPoll({ pollStartedAt, deadline })
-        ) {
+        if (!stopped && shouldSchedulePersonaConsultPoll({ pollStartedAt, deadline })) {
           timer = setTimeout(poll, PERSONA_CONSULT_POLL_MS);
         }
       }
@@ -407,15 +408,20 @@ export default function useChatSession({
       const thread = threads.find((t) => t.id === session);
       setActivePersonaId(thread?.persona_id || defaultPersonaId);
       if (thread?.context_label) {
-        setActiveContext({ context_hash: thread.context_hash || "general", inferred_label: thread.context_label });
+        setActiveContext({
+          context_hash: thread.context_hash || "general",
+          inferred_label: thread.context_label,
+        });
       } else {
         getActiveContext()
           .then(setActiveContext)
-          .catch(() => setActiveContext({ context_hash: "general", inferred_label: "General Exploration" }));
+          .catch(() =>
+            setActiveContext({ context_hash: "general", inferred_label: "General Exploration" }),
+          );
       }
       await loadThreadMessages(session);
     },
-    [activeSessionId, defaultPersonaId, loadThreadMessages, threads]
+    [activeSessionId, defaultPersonaId, loadThreadMessages, threads],
   );
 
   const handleCreateThread = useCallback(async () => {
@@ -507,13 +513,7 @@ export default function useChatSession({
       pendingDeleteRef.current = { session, thread, timer };
       setUndoToast({ message: "Conversation deleted" });
     },
-    [
-      activeSessionId,
-      commitPendingDelete,
-      loadThreadMessages,
-      refreshThreads,
-      threads,
-    ],
+    [activeSessionId, commitPendingDelete, loadThreadMessages, refreshThreads, threads],
   );
 
   const handleMessageFeedbackChange = useCallback(
@@ -560,7 +560,7 @@ export default function useChatSession({
         console.error(error);
       }
     },
-    [activeSessionId, messageFeedback]
+    [activeSessionId, messageFeedback],
   );
 
   const refreshSavedShelf = useCallback(() => {
@@ -660,10 +660,9 @@ export default function useChatSession({
   }, [loading, persona, personas, activePersonaId]);
 
   const personaUi = persona?.persona_ui;
-  const composerPlaceholders =
-    personaUi?.composer_placeholders?.length
-      ? personaUi.composer_placeholders
-      : ["Describe what you're hunting for…"];
+  const composerPlaceholders = personaUi?.composer_placeholders?.length
+    ? personaUi.composer_placeholders
+    : ["Describe what you're hunting for…"];
 
   useEffect(() => {
     if (!composerPlaceholders.length) return undefined;
@@ -747,7 +746,13 @@ export default function useChatSession({
       setQuickPickLoading(false);
     }
   }
-  async function handleOpenAgentResultsGrid({ heading, items }: { heading?: string; items?: LibraryItem[] }) {
+  async function handleOpenAgentResultsGrid({
+    heading,
+    items,
+  }: {
+    heading?: string;
+    items?: LibraryItem[];
+  }) {
     const result = await materializeAgentResultList({
       heading,
       items,
@@ -849,7 +854,12 @@ export default function useChatSession({
     try {
       setMessages((prev) => [
         ...prev,
-        { id: streamPlaceholderId, role: "assistant", blocks: [{ type: "text", content: "" }], _streaming: true },
+        {
+          id: streamPlaceholderId,
+          role: "assistant",
+          blocks: [{ type: "text", content: "" }],
+          _streaming: true,
+        },
       ]);
 
       await sendChatStream(text, {
@@ -861,7 +871,10 @@ export default function useChatSession({
           if (!tokenNoteLoggedRef.current && snapshot.trim()) {
             tokenNoteLoggedRef.current = true;
             setAgentActivityLog((prev) =>
-              appendActivityLog(prev, createActivityEvent({ kind: "token_note", label: "Writing response…" })),
+              appendActivityLog(
+                prev,
+                createActivityEvent({ kind: "token_note", label: "Writing response…" }),
+              ),
             );
           }
           setMessages((prev) =>
@@ -903,9 +916,14 @@ export default function useChatSession({
             setPendingAdd(null);
           }
           setAgentActivityLog((prev) =>
-            appendActivityLog(prev, createActivityEvent({ kind: "status", label: "Response ready" })),
+            appendActivityLog(
+              prev,
+              createActivityEvent({ kind: "status", label: "Response ready" }),
+            ),
           );
-          setActivityPanelOpen((open) => nextActivityPanelExpanded({ streamDone: true, expanded: open }));
+          setActivityPanelOpen((open) =>
+            nextActivityPanelExpanded({ streamDone: true, expanded: open }),
+          );
           refreshJobs();
           if (data?.context_label) {
             setActiveContext((prev) => ({
@@ -933,7 +951,9 @@ export default function useChatSession({
           streamFailed = true;
           setMessages((prev) => prev.filter((msg) => msg.id !== streamPlaceholderId));
           appendChatError(error || "Chat stream failed");
-          setActivityPanelOpen((open) => nextActivityPanelExpanded({ streamDone: true, expanded: open }));
+          setActivityPanelOpen((open) =>
+            nextActivityPanelExpanded({ streamDone: true, expanded: open }),
+          );
         },
       });
     } catch (error) {
@@ -941,7 +961,9 @@ export default function useChatSession({
         setMessages((prev) => prev.filter((msg) => msg.id !== streamPlaceholderId));
         appendChatError(formatApiError(error));
       }
-      setActivityPanelOpen((open) => nextActivityPanelExpanded({ streamDone: true, expanded: open }));
+      setActivityPanelOpen((open) =>
+        nextActivityPanelExpanded({ streamDone: true, expanded: open }),
+      );
     } finally {
       setLoading(false);
     }
@@ -1001,8 +1023,11 @@ export default function useChatSession({
     chatFromRailStartedRef.current = true;
     const packedItems = chatFromRailItems(searchParams);
     const stashed = takeRailSeed();
-    chatFromRailSeedRef.current =
-      stashed?.items?.length ? stashed.items : packedItems.length ? packedItems : null;
+    chatFromRailSeedRef.current = stashed?.items?.length
+      ? stashed.items
+      : packedItems.length
+        ? packedItems
+        : null;
     setSearchParams(stripChatFromRailParam(searchParams), { replace: true });
     sendMessage(prompt);
   }, [authReady, threadsReady, loading, searchParams, setSearchParams]);
@@ -1027,13 +1052,46 @@ export default function useChatSession({
   }, [authReady, threadsReady, loading, searchParams, setSearchParams]);
 
   useEffect(() => {
+    if (!authReady || !threadsReady || loading || askParamStartedRef.current) return;
+    const ask = String(searchParams.get("ask") || "").trim();
+    if (!ask) {
+      askParamStartedRef.current = false;
+      return;
+    }
+    askParamStartedRef.current = true;
+    const next = new URLSearchParams(searchParams);
+    next.delete("ask");
+    setSearchParams(next, { replace: true });
+    sendMessage(ask);
+  }, [authReady, threadsReady, loading, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (!authReady || !threadsReady || prefillParamAppliedRef.current) return;
+    const prefill = String(searchParams.get("prefill") || "").trim();
+    if (!prefill) {
+      prefillParamAppliedRef.current = false;
+      return;
+    }
+    prefillParamAppliedRef.current = true;
+    const next = new URLSearchParams(searchParams);
+    next.delete("prefill");
+    setSearchParams(next, { replace: true });
+    setInput(prefill);
+    composerRef.current?.focus();
+  }, [authReady, threadsReady, searchParams, setSearchParams]);
+
+  useEffect(() => {
     return () => {
       if (pendingDeleteRef.current?.timer) {
         clearTimeout(pendingDeleteRef.current.timer);
       }
     };
   }, []);
-  async function executeSingleAdd(item: LibraryItem, target: string, { trackGlobal = false }: JsParam = {}) {
+  async function executeSingleAdd(
+    item: LibraryItem,
+    target: string,
+    { trackGlobal = false }: JsParam = {},
+  ) {
     const label = item.title || "this title";
     const service = serviceLabelForTarget(target);
     const body = buildProposeActionBody(item, target);
@@ -1122,7 +1180,8 @@ export default function useChatSession({
 
   async function executeBulkAdd(items: LibraryItem[], target: string) {
     const service = serviceLabelForTarget(target);
-    const action = target === "sonarr" ? "add_sonarr" : target === "seerr" ? "request_seerr" : "add_radarr";
+    const action =
+      target === "sonarr" ? "add_sonarr" : target === "seerr" ? "request_seerr" : "add_radarr";
     let successCount = 0;
     const failures = [];
 
@@ -1162,9 +1221,10 @@ export default function useChatSession({
     setPendingBulk(null);
 
     if (successCount === items.length) {
-      const summary = target === "seerr"
-        ? `Requested ${successCount} title${successCount === 1 ? "" : "s"} in Seerr.`
-        : `Added ${successCount} title${successCount === 1 ? "" : "s"} to ${service}.`;
+      const summary =
+        target === "seerr"
+          ? `Requested ${successCount} title${successCount === 1 ? "" : "s"} in Seerr.`
+          : `Added ${successCount} title${successCount === 1 ? "" : "s"} to ${service}.`;
       finishBulkProgress(progressId, { label: summary });
       setAddFeedback({
         type: "success",
