@@ -5,7 +5,7 @@
 
 :where(:root[data-look="new"]) .library-watch {
   --pl-accent-on-media: var(--accent);
-  --pl-sub-px: 30px;
+  --pl-sub-px: 30;
 }
 
 /* The OSD host becomes the whole picture; only the chrome takes pointer events. */
@@ -617,15 +617,15 @@
 
 /* ---- Subtitles: Size and Position (per profile) ------------------------ */
 :where(:root[data-look="new"]) .library-watch[data-sub-size="s"] {
-  --pl-sub-px: 22px;
+  --pl-sub-px: 22;
 }
 
 :where(:root[data-look="new"]) .library-watch[data-sub-size="l"] {
-  --pl-sub-px: 40px;
+  --pl-sub-px: 40;
 }
 
 :where(:root[data-look="new"]) .library-watch .subtitle-overlay-text {
-  font-size: max(14px, calc(var(--pl-sub-px) * 100vw / 1440px));
+  font-size: max(14px, calc(var(--pl-sub-px) * 100vw / 1440));
 }
 
 /* Cues lift above the controls while they show, and never sit under the title. */
@@ -767,7 +767,26 @@
 }
 
 :where(:root[data-look="new"]) .pl-osd--phone .pl-controls {
+  gap: 8px;
   margin-top: 8px;
+}
+
+:where(:root[data-look="new"]) .pl-osd--phone :is(.pl-controls-left, .pl-controls-right) {
+  gap: 2px;
+}
+
+:where(:root[data-look="new"]) .pl-osd--phone .pl-play {
+  margin-right: 6px;
+}
+
+:where(:root[data-look="new"]) .pl-osd--phone .pl-icon-btn {
+  width: 40px;
+  height: 40px;
+}
+
+:where(:root[data-look="new"]) .pl-osd--phone .pl-next-pill {
+  height: 40px;
+  padding: 0 12px 0 10px;
 }
 
 @media (max-width: 720px) {
@@ -781,4 +800,14 @@
   :where(:root[data-look="new"]) .pl-upnext-still {
     height: 96px;
   }
+}
+
+/* `?` sheet: the Player section. */
+:where(:root[data-look="new"]) .keyboard-help-section {
+  margin: 20px 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }

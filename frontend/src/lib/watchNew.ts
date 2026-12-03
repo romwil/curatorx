@@ -304,3 +304,19 @@ export function watchTitleBlock(
   const year = session?.year ? String(session.year) : "";
   return { kicker: "", title: title || "Play", year, meta: runtime };
 }
+
+/** The Player section of the `?` shortcut sheet (same table as {@link watchKeyAction}). */
+export const WATCH_SHORTCUTS: { keys: string; description: string }[] = [
+  { keys: "Space, K, S", description: "Play or pause" },
+  { keys: "←, J, A / →, L, D", description: "Back or forward 10 seconds" },
+  { keys: "Shift + ← / →", description: "Back or forward 30 seconds" },
+  { keys: "↑ / ↓", description: "Volume up or down" },
+  { keys: "M", description: "Mute or unmute" },
+  { keys: "C", description: "Subtitles on or off" },
+  { keys: "F", description: "Fullscreen" },
+  { keys: "Hold Shift", description: "Play at 2× while held" },
+  { keys: "2", description: "2× speed on or off" },
+  { keys: "> / <", description: "Faster or slower" },
+  { keys: "N", description: "Next episode" },
+  { keys: "Esc", description: "Close a panel, then leave fullscreen" },
+];
