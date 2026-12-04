@@ -3,8 +3,14 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import {
   addWatchlistPin,
   deleteLibraryItems,
+  getExploreFeedAfterglow,
+  getExploreFeedContinueWatching,
+  getExploreFeedForYou,
+  getExploreFeedOnThisDay,
   getExploreFeedRecentReleases,
   getExploreFeedRecentlyAdded,
+  getExploreFeedRevisitThese,
+  getExploreFeedUnfinished,
 } from "../api/client";
 import BackLink from "../components/BackLink";
 import ManageToggle from "../components/ManageToggle";
@@ -34,6 +40,7 @@ import {
   feedPaginationSummary,
   getExploreSectionConfig,
   normalizeFeed,
+  pagedFromUnpaged,
   parseExploreSectionQuery,
   sortExploreSectionItems,
 } from "../lib/exploreFeeds.js";
@@ -43,6 +50,12 @@ import { allowWatchlistPin } from "../lib/watchlistPin.js";
 const FEED_LOADERS = {
   "recently-added": getExploreFeedRecentlyAdded,
   "recent-releases": getExploreFeedRecentReleases,
+  "continue-watching": pagedFromUnpaged(getExploreFeedContinueWatching),
+  "for-you": pagedFromUnpaged(getExploreFeedForYou),
+  unfinished: pagedFromUnpaged(getExploreFeedUnfinished),
+  "revisit-these": pagedFromUnpaged(getExploreFeedRevisitThese),
+  "on-this-day": pagedFromUnpaged(getExploreFeedOnThisDay),
+  afterglow: pagedFromUnpaged(getExploreFeedAfterglow),
 };
 
 const MEDIA_TABS = [

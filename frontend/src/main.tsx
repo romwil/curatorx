@@ -17,6 +17,18 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   });
 }
 
+// After a new version rolls, an open tab still points at the old build's code
+// chunks, which are gone, so the next lazy page fails to load. Reload once to
+// pick up the new build (guarded so a real outage can't loop).
+const CHUNK_RELOAD_KEY = "projectionist:chunk-reload-at";
+window.addEventListener("vite:preloadError", (event) => {
+  const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
+  if (Date.now() - last < 30_000) return;
+  sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
+});
+
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Missing #root");
 createRoot(rootEl).render(

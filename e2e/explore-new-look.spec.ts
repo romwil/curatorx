@@ -139,6 +139,8 @@ function buildFullHubPayload() {
             year: 1998,
             poster_url: SAMPLE_POSTER,
             in_library: true,
+            shelf_role: "Classic",
+            curator_note: "A harbour town snowed in for a week, told with real warmth.",
           },
         ],
         meta: {
@@ -544,5 +546,99 @@ test.describe("Explore redesign behind New look switch", () => {
       (v) => v.impact === "serious" || v.impact === "critical",
     );
     expect(serious, JSON.stringify(serious, null, 2)).toEqual([]);
+  });
+
+  test("every Browse and See all link opens a real page", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setupExploreMocks(page, { newLook: true, llmConfigured: true, liveEnabled: true });
+    // The "See all" pages load the rail's own feed.
+    await page.route(
+      /\/api\/library\/feeds\/(recently-added|recent-releases|continue-watching|for-you|unfinished|revisit-these|on-this-day|afterglow)/,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ items: [], total: 0 }),
+        });
+      },
+    );
+    await page.goto("/explore");
+    await expect(page.getByTestId("ex-new-root")).toBeVisible();
+
+    const hrefs = await page
+      .locator(".ex-browse-link, .ex-see-all, .ex-rediscover-all")
+      .evaluateAll((links) => links.map((link) => link.getAttribute("href") || ""));
+    expect(hrefs.length).toBeGreaterThanOrEqual(6);
+
+    for (const href of [...new Set(hrefs)]) {
+      await page.goto(href);
+      await expect(page.getByTestId("not-found-page"), href).toHaveCount(0);
+      if (href.startsWith("/explore/section/")) {
+        await expect(page.getByTestId("explore-section-title"), href).toBeVisible();
+      }
+    }
+  });
+
+  test("each seasonal pick explains why it's on the shelf", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setupExploreMocks(page, { newLook: true, llmConfigured: true, liveEnabled: true });
+    await page.goto("/explore");
+    const band = page.getByTestId("ex-section-seasonal");
+    await expect(band).toBeVisible();
+    const why = band.getByTestId("ex-seasonal-why");
+    await expect(why).toBeHidden();
+
+    await band.getByTestId("ex-seasonal-why-btn").hover();
+    await expect(why).toBeVisible();
+    await expect(why).toContainText("Classic");
+    await expect(why).toContainText("snowed in for a week");
+
+    await page.mouse.move(0, 0);
+    await expect(why).toBeHidden();
+    const btn = band.getByTestId("ex-seasonal-why-btn");
+    await btn.click();
+    await page.mouse.move(0, 0);
+    await expect(btn).toHaveAttribute("aria-expanded", "true");
+    await expect(why).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(why).toBeHidden();
+  });
+
+  test("TV in New in the collection loads its own titles, more as it scrolls", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setupExploreMocks(page, { newLook: true, llmConfigured: true, liveEnabled: true });
+    const shows = Array.from({ length: 30 }, (_, i) => ({
+      id: 900 + i,
+      rating_key: `rk-show-${i}`,
+      media_type: "show",
+      title: `Placeholder Show ${i + 1}`,
+      year: 2000 + (i % 20),
+      poster_url: SAMPLE_POSTER,
+      in_library: true,
+    }));
+    const requested: string[] = [];
+    await page.route(/\/api\/library\/feeds\/recently-added\?/, async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("media_type") !== "show") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [], total: 0 }) });
+        return;
+      }
+      const offset = Number(url.searchParams.get("offset") || 0);
+      const limit = Number(url.searchParams.get("limit") || 12);
+      requested.push(`${offset}`);
+      const items = shows.slice(offset, offset + limit);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items, total: shows.length, offset, limit, has_more: offset + items.length < shows.length }),
+      });
+    });
+    await page.goto("/explore");
+    await page.getByTestId("ex-new-tab-show").click();
+    const track = page.getByTestId("ex-new-track");
+    await expect(track.getByText("Placeholder Show 20", { exact: true })).toHaveCount(1);
+    await track.evaluate((node) => node.scrollTo({ left: node.scrollWidth }));
+    await expect(track.getByText("Placeholder Show 30", { exact: true })).toHaveCount(1);
+    expect(requested.slice(0, 2)).toEqual(["0", "20"]);
   });
 });

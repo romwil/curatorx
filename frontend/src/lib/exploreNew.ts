@@ -266,6 +266,49 @@ export function filterNewCollectionItems(
   return recentlyAdded;
 }
 
+/** One page of "New in the collection" for a tab, loaded from that tab's own feed. */
+export const NEW_COLLECTION_PAGE = 20;
+
+export function collectionTabFeedRequest(tab: NewCollectionTab, offset: number) {
+  const base = { offset: Math.max(0, offset || 0), limit: NEW_COLLECTION_PAGE };
+  if (tab === "recent_releases") return { feed: "recent-releases" as const, days: 90, ...base };
+  return {
+    feed: "recently-added" as const,
+    days: 30,
+    ...(tab === "movie" || tab === "show" ? { mediaType: tab } : {}),
+    ...base,
+  };
+}
+
+function railItemKey(item: Record<string, any>): string {
+  return String(item?.rating_key || item?.id || item?.tmdb_id || `${item?.title}|${item?.year}`);
+}
+
+/** Append items not already shown, keeping order. */
+export function mergeRailItems(
+  first: Array<Record<string, any>> = [],
+  more: Array<Record<string, any>> = [],
+): Array<Record<string, any>> {
+  const seen = new Set(first.map(railItemKey));
+  const out = [...first];
+  for (const item of more) {
+    const key = railItemKey(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
+/** Whether a feed page says there is more after it. */
+export function feedPageHasMore(payload: Record<string, any> | null | undefined, offset: number): boolean {
+  if (typeof payload?.has_more === "boolean") return payload.has_more;
+  const count = Array.isArray(payload?.items) ? payload!.items.length : 0;
+  const total = Number(payload?.total);
+  if (Number.isFinite(total) && total >= 0) return offset + count < total;
+  return count >= NEW_COLLECTION_PAGE;
+}
+
 const COLLECTION_TAB_STORAGE_PREFIX = "projectionist:explore:new_tab:";
 const VALID_TABS = new Set<NewCollectionTab>(["all", "movie", "show", "recent_releases"]);
 
@@ -308,7 +351,7 @@ export function buildRediscoverCards({
       sentence:
         String(item.why || item.recommendation_reason || "").trim() ||
         "Worth another evening from your favorites.",
-      seeAllTo: "/explore/revisit-these",
+      seeAllTo: "/explore/section/revisit-these",
     });
   }
   if (onThisDay.length > 0) {
@@ -320,7 +363,7 @@ export function buildRediscoverCards({
       sentence:
         String(item.anniversary_text || item.anniversary_context || item.why || "").trim() ||
         "Released on this day in cinema history.",
-      seeAllTo: "/explore/on-this-day",
+      seeAllTo: "/explore/section/on-this-day",
     });
   }
   if (afterglow.length > 0) {
@@ -332,7 +375,7 @@ export function buildRediscoverCards({
       sentence:
         String(item.why || item.recommendation_reason || "").trim() ||
         "A companion piece to what you watched recently.",
-      seeAllTo: "/explore/afterglow",
+      seeAllTo: "/explore/section/afterglow",
     });
   }
   return cards;
