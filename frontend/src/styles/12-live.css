@@ -709,7 +709,11 @@
   align-content: start;
   overflow: auto;
   touch-action: pan-x pan-y;
-  overscroll-behavior: contain;
+  /* Sideways stays inside the grid (no swipe-Back); up/down hands off to the
+     page at the grid's edge, so a trackpad can scroll back out of a guide
+     that fills the window. */
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
 }
 
 .live-guide-rail {

@@ -29,6 +29,7 @@ import {
   shouldTuneOnCellActivate,
   GUIDE_COMPACT_MAX_PX,
   GUIDE_HORIZON_INITIAL_HOURS,
+  guideWheelPageDelta,
 } from "../../lib/liveGuideUx.js";
 import {
   formatProgramEpisodeLabel,
@@ -215,6 +216,27 @@ export default function LiveGuide({
     return () => cancelAnimationFrame(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on mount / window change
   }, [guide?.windowStart]);
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return undefined;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return; // pinch-zoom
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+      const dy = guideWheelPageDelta({
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        scrollTop: scroller.scrollTop,
+        scrollHeight: scroller.scrollHeight,
+        clientHeight: scroller.clientHeight,
+      });
+      if (!dy) return;
+      event.preventDefault();
+      window.scrollBy({ top: dy * unit, left: 0, behavior: "instant" as ScrollBehavior });
+    };
+    scroller.addEventListener("wheel", onWheel, { passive: false });
+    return () => scroller.removeEventListener("wheel", onWheel);
+  }, []);
 
   function onScrollExtend() {
     const scroller = scrollRef.current;

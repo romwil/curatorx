@@ -199,3 +199,30 @@ export function guideFocusKey(channelId: unknown, program: JsParam, col = 0): st
   const title = String(program?.title || "").trim();
   return `${id}:${start}:${title}`;
 }
+
+/**
+ * How much of a wheel/trackpad step over the guide the page should take.
+ * A mostly-vertical swipe the grid can't scroll any further (it only scrolls
+ * sideways, or it's at its top/bottom) goes to the page; otherwise 0 and the
+ * grid scrolls natively. Without this, a Mac trackpad swipe latched onto the
+ * sideways-scrolling grid and the page above could only be reached by keys.
+ */
+export function guideWheelPageDelta({
+  deltaX,
+  deltaY,
+  scrollTop,
+  scrollHeight,
+  clientHeight,
+}: {
+  deltaX: number;
+  deltaY: number;
+  scrollTop: number;
+  scrollHeight: number;
+  clientHeight: number;
+}): number {
+  if (!deltaY || Math.abs(deltaY) <= Math.abs(deltaX)) return 0;
+  const maxTop = Math.max(0, scrollHeight - clientHeight);
+  if (deltaY < 0 && scrollTop > 0) return 0;
+  if (deltaY > 0 && scrollTop < maxTop - 1) return 0;
+  return deltaY;
+}
