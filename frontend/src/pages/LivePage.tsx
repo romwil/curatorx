@@ -497,6 +497,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
         </div>
       ) : weatherMode ? (
         <WeatherChannelPlayer
+          channelNumber={channels.find((channel: any) => channel?.kind === "weather")?.number ?? null}
           onClose={() => {
             setSearchParams((prev) => {
               const next = new URLSearchParams(prev);

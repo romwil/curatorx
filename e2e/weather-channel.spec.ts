@@ -197,10 +197,10 @@ test.describe("Weather Channel (mocked)", () => {
       page.getByTestId("weather-warning-announcement"),
     ).toContainText("Severe Thunderstorm Warning");
 
-    const chyron = page.getByTestId("weather-chyron");
-    await expect(chyron).toContainText("NOW 41° Thunderstorm");
-    await expect(chyron).toContainText("THU 52°/38°");
-    await expect(chyron).not.toContainText("Unique headline title");
+    // design/specs/weather.md: the bulletin bar replaces the chyron while a warning is active.
+    await expect(page.getByTestId("weather-chyron")).toHaveCount(0);
+    const summary = page.getByTestId("weather-chyron-summary");
+    await expect(summary).not.toContainText("Unique headline title");
 
     await expect(page.getByTestId("weather-caption")).toContainText(
       "weather bulletin",
@@ -237,13 +237,19 @@ test.describe("Weather Channel (mocked)", () => {
   test("channel, tablet, and scrolling page keep their layouts", async ({
     page,
   }) => {
+    // No warning: the chyron and its segment dots only show when no bulletin is active.
+    await page.route("**/api/live/weather", async (route: Route) => {
+      const quiet = payload();
+      quiet.boards.alerts.items = [];
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(quiet) });
+    });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/live?mode=weather");
     const channel = page.getByTestId("weather-channel");
     await expect(channel).toHaveAttribute("data-layout", "channel", {
       timeout: 15_000,
     });
-    await expect(page.getByTestId("weather-bug")).toHaveText("Weather");
+    await expect(page.getByTestId("weather-bug")).toHaveText("Projectionist Weather");
     await expect(page.getByTestId("weather-segment-dots")).toBeVisible();
     await expect(page.getByTestId("weather-chyron")).toContainText("Up next");
     const wide = await channel.evaluate(
