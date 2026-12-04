@@ -87,6 +87,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
   const [plexUrl, setPlexUrl] = useState(plexLiveTvUrl());
   /** Guide preview defaults muted (autoplay); user can unmute without leaving Guide. */
   const [previewMuted, setPreviewMuted] = useState(true);
+  const [jumpSignal, setJumpSignal] = useState(0);
 
   const loadGuide = useCallback(
     async ({ silent = false, hours = horizonHours }: { silent?: boolean; hours?: number } = {}) => {
@@ -438,6 +439,16 @@ export default function LivePage({ popout = false }: LivePageProps) {
           )}
 
           <div className="live-chrome-secondary" role="group" aria-label="Also watch">
+            {mode === "guide" && !popout ? (
+              <button
+                type="button"
+                className="live-chrome-text-btn"
+                data-testid="live-header-jump-now"
+                onClick={() => setJumpSignal((n) => n + 1)}
+              >
+                Jump to now
+              </button>
+            ) : null}
             {!popout ? (
               <LiveTuneShare
                 channelId={activeChannel?.id || activeChannelId}
@@ -445,7 +456,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
                 iconOnly
               />
             ) : null}
-            {!popout ? (
+            {!popout && mode === "watch" ? (
               <button
                 type="button"
                 className="live-chrome-icon-btn"
@@ -462,6 +473,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
               </button>
             ) : null}
 
+            {mode === "watch" ? (
             <a
               className="live-chrome-icon-btn"
               href={plexUrl}
@@ -476,6 +488,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
                 live_tv
               </span>
             </a>
+            ) : null}
           </div>
         </div>
       </header>
@@ -521,7 +534,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
             >
               {guideFromWatch ? (
                 <span className="live-guide-preview-watching-badge" data-testid="live-watching-badge">
-                  WATCHING
+                  ● WATCHING · LIVE VIDEO
                 </span>
               ) : null}
               {guideFromWatch ? (
@@ -536,6 +549,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
                   <span className="material-symbols-outlined" aria-hidden="true">
                     {previewMuted ? "volume_off" : "volume_up"}
                   </span>
+                  <span className="live-preview-mute-label">{previewMuted ? "muted in guide" : "sound on"}</span>
                 </button>
               ) : null}
               <LivePlayer
@@ -564,6 +578,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
               watching={guideFromWatch}
               watchingChannelId={sessionChannelId}
               onBackFullscreen={goFullscreenWatch}
+              jumpSignal={jumpSignal}
             />
           ) : null}
         </>

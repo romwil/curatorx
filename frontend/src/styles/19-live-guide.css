@@ -1,0 +1,899 @@
+/*
+ * Live Guide, rebuilt to design/boards/live-guide (spec design/specs/live-guide.md).
+ * Board pixels are CSS pixels. iPad and desktop share one size; the phone boards apply
+ * below 768 px. The time scale comes from LiveGuide (332 px/h wide, 280 px/h phone).
+ */
+
+/* ---- Page header ---------------------------------------------------------------- */
+.live-page--guide .live-chrome {
+  min-height: 56px;
+  height: 56px;
+  padding: 0 24px;
+  gap: 14px;
+  border-bottom: 1px solid var(--surface-2);
+  background: transparent;
+}
+.live-page--guide .live-chrome-brand {
+  gap: 14px;
+}
+.live-page--guide .live-chrome-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  letter-spacing: 0;
+}
+.live-page--guide .live-chrome-actions {
+  flex: 1;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+.live-mode-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.live-mode-toggle button {
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 14px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.live-mode-toggle button.is-active {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.live-mode-toggle button:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+.live-page--guide .live-chrome-secondary {
+  gap: 10px;
+}
+.live-chrome-text-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.live-chrome-text-btn:hover,
+.live-chrome-text-btn:focus-visible {
+  color: var(--text);
+}
+.live-page--guide .live-chrome .live-tune-share .live-chrome-icon-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+}
+
+/* Share and Details buttons, shared by the preview, the header and the sheet. */
+.live-tune-share {
+  position: relative;
+  display: inline-flex;
+}
+.live-guide .live-tune-share .live-chrome-icon-btn,
+.live-program-sheet .live-tune-share .live-chrome-icon-btn,
+.live-page--guide .live-chrome .live-tune-share .live-chrome-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+  cursor: pointer;
+}
+.live-guide .live-tune-share .live-chrome-icon-btn,
+.live-program-sheet .live-tune-share .live-chrome-icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.live-tune-share .material-symbols-outlined {
+  font-size: 20px;
+  line-height: 1;
+}
+.live-tune-share-qr {
+  width: 10rem;
+  height: 10rem;
+  margin: 0.5rem 0;
+  background: var(--qr-paper);
+  padding: 0.35rem;
+  border-radius: 6px;
+}
+.live-tune-share-qr svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.live-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.live-guide-btn--primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.live-guide-btn--primary:hover {
+  background: var(--accent-2);
+}
+.live-guide-btn--ghost,
+a.live-guide-btn--ghost {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+  text-decoration: none;
+}
+.live-guide-btn--ghost:hover {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.live-guide-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.live-guide-btn:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+.live-guide-btn--small {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+/* ---- Guide frame ---------------------------------------------------------------- */
+.live-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px 24px;
+  color: var(--text);
+  font-family: var(--font-body);
+}
+.live-guide:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+/* ---- Preview header (ipad-guide) -------------------------------------------------- */
+.live-guide-preview {
+  display: grid;
+  grid-template-columns: 533px minmax(0, 1fr);
+  gap: 28px;
+  height: 300px;
+}
+.live-guide-preview-art {
+  position: relative;
+  width: 533px;
+  height: 300px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.live-guide-preview-img,
+.live-guide-preview-art-empty {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.live-guide-preview-art-empty {
+  background:
+    radial-gradient(55% 70% at 74% 66%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 62%),
+    linear-gradient(180deg, var(--surface) 0%, var(--surface-raised) 100%);
+}
+.live-guide-preview-poster {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.live-guide-preview-poster-blur {
+  position: absolute;
+  inset: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  object-fit: cover;
+  filter: blur(24px) brightness(0.6);
+}
+.live-guide-preview-poster-sharp {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+}
+.live-guide-preview-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--bg) 80%, transparent));
+  pointer-events: none;
+}
+.live-guide-preview-channel-chip {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 15%, transparent);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.live-guide-preview-live-badge {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.live-guide-preview-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+}
+.live-guide-preview-channel-foot {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 6;
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+  font-size: 12px;
+}
+.live-guide-preview-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 6px;
+}
+.live-guide-preview-details > p,
+.live-guide-preview-details > h2 {
+  margin: 0;
+}
+.live-guide-preview-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  font-weight: 600;
+  color: var(--accent-ink);
+  text-transform: uppercase;
+}
+.live-guide-preview-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 34px;
+  line-height: 1.05;
+  color: var(--text);
+}
+.live-guide-preview-year {
+  color: var(--muted);
+  font-weight: 400;
+}
+.live-guide-preview-episode,
+.live-guide-preview-meta {
+  font-size: 14px;
+  color: var(--muted);
+}
+.live-guide-preview-synopsis {
+  max-width: 72ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.live-guide-preview-theme {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
+}
+.live-guide-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* ---- Grid --------------------------------------------------------------------------- */
+.live-guide-scroll {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent);
+  scrollbar-width: thin;
+}
+.live-guide-rail {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  flex: 0 0 var(--guide-rail-px, 170px);
+  width: var(--guide-rail-px, 170px);
+  background: var(--surface);
+}
+.live-guide-rail-corner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+  padding: 0 0 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--surface-raised);
+  background: var(--surface);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.live-guide-station {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: var(--guide-row-px, 52px);
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--surface-2);
+  border-right: 1px solid var(--surface-raised);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.live-guide-station-num {
+  flex: 0 0 24px;
+  width: 24px;
+  font-size: 15px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+}
+.live-guide-station-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--muted);
+  overflow: hidden;
+}
+.live-guide-station-playing {
+  color: var(--live-watching);
+  font-size: 12px;
+}
+.live-guide-station-notice {
+  display: none;
+}
+.live-guide-station.is-focused-row {
+  background: color-mix(in srgb, var(--live-row-current) 45%, var(--surface));
+}
+.live-guide-station.is-focused-row .live-guide-station-num {
+  color: var(--accent-ink);
+}
+.live-guide-station:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: -2px;
+}
+
+.live-guide-grid-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+.live-guide-timeline {
+  position: relative;
+  height: 36px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--surface-raised);
+}
+.live-guide-tick {
+  position: absolute;
+  top: 0;
+  height: 36px;
+  padding: 10px;
+  box-sizing: border-box;
+  border-left: 1px solid var(--surface-raised);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.live-guide-now-pill {
+  position: absolute;
+  top: 6px;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.live-guide-rows {
+  position: relative;
+}
+.live-guide-now-line {
+  position: absolute;
+  top: -36px;
+  bottom: 0;
+  z-index: 2;
+  width: 2px;
+  margin-left: -1px;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
+  pointer-events: none;
+}
+.live-guide-row {
+  position: relative;
+  height: var(--guide-row-px, 52px);
+  border-bottom: 1px solid var(--surface-2);
+}
+.live-guide-row-empty {
+  margin: 0;
+  padding: 0 12px;
+  line-height: var(--guide-row-px, 52px);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.live-guide-cell {
+  position: absolute;
+  top: 2px;
+  height: calc(var(--guide-row-px, 52px) - 4px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  box-shadow: inset 0 0 0 1px var(--surface-2);
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+}
+.live-guide-cell.is-ongoing {
+  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
+}
+.live-guide-cell:hover {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.live-guide-cell.is-focused,
+.live-guide-cell.is-selected {
+  background: var(--live-row-current);
+  box-shadow: inset 0 0 0 2px var(--accent-line);
+}
+.live-guide-cell:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+.live-guide-cell-title {
+  display: block;
+  padding-right: 0;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-guide-cell.is-focused .live-guide-cell-title {
+  padding-right: 24px;
+  font-weight: 600;
+  color: var(--text);
+}
+.live-guide-cell-time {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-guide-cell-info {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--accent-ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+.live-guide-cell.is-sliver {
+  padding: 0;
+}
+/* Pads between programmes: a 4 px line joining the neighbours, not a block. */
+.live-guide-cell.is-hairline {
+  justify-content: center;
+  padding: 0 6px;
+  background: transparent;
+  box-shadow: none;
+}
+.live-guide-cell.is-hairline:hover,
+.live-guide-cell.is-hairline.is-focused {
+  background: transparent;
+  box-shadow: none;
+}
+.live-guide-cell-hairline {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.live-guide-cell-pad-label {
+  position: relative;
+  align-self: center;
+  padding: 0 6px;
+  background: var(--surface);
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
+  font-size: 12px;
+  font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* ---- Guide from Watch: the live video sits over the preview art -------------------- */
+.live-page--guide-watching {
+  position: relative;
+}
+.live-page--guide-watching .live-player-slot--preview {
+  position: absolute;
+  top: calc(56px + 20px);
+  left: 24px;
+  width: 533px;
+  height: 300px;
+  z-index: 5;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--bg);
+  pointer-events: none;
+}
+.live-page--guide-watching .live-player-slot--preview .live-guide-preview-watching-badge {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 6;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--live-watching) 90%, transparent);
+  color: var(--live-watching-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.live-page--guide-watching .live-preview-mute {
+  pointer-events: auto;
+  position: absolute;
+  z-index: 6;
+  right: 12px;
+  top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 50%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.live-page--guide-watching .live-preview-mute .material-symbols-outlined {
+  font-size: 14px;
+  line-height: 1;
+}
+.live-page--guide-watching .live-preview-mute:focus-visible {
+  outline: 2px solid var(--accent-line);
+}
+.live-page--guide-watching .live-osd,
+.live-page--guide-watching .live-flex-l3 {
+  display: none;
+}
+.live-player-slot--stage .theater-player.live-player--shell,
+.live-page--guide-watching .live-player-slot--preview .theater-player.live-player--shell,
+.live-page--guide-watching .theater-player.live-player--guide-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- Programme sheet (phone-program-sheet) ------------------------------------------ */
+.live-program-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+.live-program-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  cursor: default;
+}
+.live-program-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: min(520px, 90vh);
+  padding: 12px 20px 28px;
+  box-sizing: border-box;
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -10px 40px color-mix(in srgb, var(--bg) 60%, transparent);
+  color: var(--text);
+  overflow-y: auto;
+}
+.live-program-sheet-handle {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+}
+.live-program-sheet-art {
+  position: relative;
+  flex: 0 0 190px;
+  height: 190px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.live-program-sheet-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.live-program-sheet-chip {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.live-program-sheet-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 24px;
+  line-height: 1.1;
+}
+.live-program-sheet-meta,
+.live-program-sheet-synopsis,
+.live-program-sheet-theme {
+  margin: 0;
+}
+.live-program-sheet-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+.live-program-sheet-synopsis {
+  font-size: 14px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+}
+.live-program-sheet-theme {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
+}
+.live-program-sheet-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: auto;
+}
+@media (min-width: 768px) {
+  .live-program-sheet {
+    left: 50%;
+    right: auto;
+    bottom: 24px;
+    width: min(560px, calc(100% - 48px));
+    height: auto;
+    max-height: calc(100vh - 48px);
+    transform: translateX(-50%);
+    border-radius: 20px;
+  }
+}
+
+/* ---- 768–1193 px: the iPad board, art at 45 % of the width --------------------------- */
+@media (min-width: 768px) and (max-width: 1193px) {
+  .live-guide-preview {
+    grid-template-columns: 45% minmax(0, 1fr);
+    height: auto;
+  }
+  .live-guide-preview-art {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+  .live-page--guide-watching .live-player-slot--preview {
+    width: calc((100% - 48px) * 0.45);
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+/* ---- Phone boards (< 768 px) -------------------------------------------------------- */
+@media (max-width: 767px) {
+  .live-page--guide .live-chrome {
+    min-height: 52px;
+    height: 52px;
+    padding: 0 16px;
+    border-bottom: 0;
+  }
+  .live-page--guide .live-chrome-title {
+    font-size: 20px;
+  }
+  .live-page--guide .live-chrome-actions {
+    justify-content: flex-end;
+  }
+  .live-page--guide .live-chrome-secondary {
+    display: none;
+  }
+  .live-mode-toggle button {
+    min-height: var(--tap-min);
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+  .live-guide {
+    gap: 12px;
+    padding: 12px;
+  }
+  .live-guide-preview--compact {
+    display: block;
+    height: 96px;
+  }
+  .live-guide-preview-strip {
+    display: flex;
+    gap: 12px;
+    height: 96px;
+    padding: 10px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent);
+  }
+  .live-guide-preview-thumb {
+    position: relative;
+    flex: 0 0 136px;
+    width: 136px;
+    height: 76px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .live-guide-preview-thumb .live-guide-preview-live-badge {
+    left: 6px;
+    right: auto;
+    top: 6px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  .live-guide-preview-strip-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .live-guide-preview-strip-copy p {
+    margin: 0;
+  }
+  .live-guide-preview-strip-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 17px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .live-guide-preview-strip-meta {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .live-guide-preview-strip-copy .live-guide-btn {
+    margin-top: auto;
+    align-self: flex-start;
+  }
+  .live-guide-station {
+    align-items: center;
+  }
+  .live-guide-station-name {
+    white-space: normal;
+  }
+  .live-page--guide-watching .live-player-slot--preview {
+    top: calc(52px + 12px + 10px);
+    left: 22px;
+    width: 136px;
+    height: 76px;
+    aspect-ratio: auto;
+    border-radius: 8px;
+  }
+  .live-page--guide-watching .live-player-slot--preview .live-guide-preview-watching-badge {
+    left: 6px;
+    top: 6px;
+    padding: 2px 6px;
+    font-size: 12px;
+  }
+  .live-page--guide-watching .live-preview-mute-label {
+    display: none;
+  }
+}
+
+/* Lights Up: only the current channel's number takes the accent (the board). */
+html[data-theme="lights-up"] .live-guide-station .live-guide-station-num {
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+}
+html[data-theme="lights-up"] .live-guide-station.is-focused-row .live-guide-station-num {
+  color: var(--accent-2);
+}

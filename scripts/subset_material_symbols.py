@@ -108,6 +108,9 @@ ICONS = sorted(
         "replay",
         "shuffle",
         "travel_explore",
+        # Live Guide (design/specs/live-guide.md): share rendered as a letter "S" without it
+        "info",
+        "share",
     }
 )
 

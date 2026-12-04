@@ -77,11 +77,32 @@ function runtimeLabel(program: LiveGuidePreviewProgram | null | undefined): stri
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
-function artUrl(program: LiveGuidePreviewProgram | null | undefined): string {
-  if (!program) return "";
-  return String(
-    program.art_url || program.backdrop_url || program.poster_url || "",
-  ).trim();
+/** The art for the preview: a backdrop fills the 16:9 frame; a poster alone sits blurred behind itself. */
+function artFor(program: LiveGuidePreviewProgram | null | undefined): { src: string; poster: boolean } {
+  if (!program) return { src: "", poster: false };
+  const wide = String(program.art_url || program.backdrop_url || "").trim();
+  if (wide) return { src: wide, poster: false };
+  const poster = String(program.poster_url || "").trim();
+  return { src: poster, poster: Boolean(poster) };
+}
+
+function progressPct(program: LiveGuidePreviewProgram | null | undefined, nowSec: number): number {
+  const start = Number(program?.start);
+  const stop = Number(program?.stop ?? program?.ends_at);
+  if (!Number.isFinite(start) || !Number.isFinite(stop) || stop <= start) return 0;
+  return Math.max(0, Math.min(100, ((nowSec - start) / (stop - start)) * 100));
+}
+
+function PreviewArt({ program, className = "" }: { program: LiveGuidePreviewProgram | null; className?: string }) {
+  const art = artFor(program);
+  if (!art.src) return <div className={`live-guide-preview-art-empty ${className}`.trim()} aria-hidden="true" />;
+  if (!art.poster) return <img className={`live-guide-preview-img ${className}`.trim()} src={art.src} alt="" />;
+  return (
+    <span className={`live-guide-preview-poster ${className}`.trim()} aria-hidden="true">
+      <img className="live-guide-preview-poster-blur" src={art.src} alt="" />
+      <img className="live-guide-preview-poster-sharp" src={art.src} alt="" />
+    </span>
+  );
 }
 
 /**
@@ -136,7 +157,8 @@ export default function LiveGuidePreview({
     ? `ON NOW · CHANNEL ${ch.number != null ? ch.number : "—"}`
     : "LIVE GUIDE";
   const overview = String(prog?.overview || prog?.summary || model?.overview || "").trim();
-  const art = artUrl(prog);
+  const progress = progressPct(prog, Date.now() / 1000);
+  const compactMeta = [ch?.number != null ? `Ch ${ch.number}` : ch?.name, timeRange].filter(Boolean).join(" · ");
 
   if (compact) {
     return (
@@ -149,39 +171,41 @@ export default function LiveGuidePreview({
           {isWatching && videoSlot ? (
             <div className="live-guide-preview-thumb live-guide-preview-thumb--video" data-testid="live-guide-preview-video">
               {videoSlot}
-              <span className="live-guide-preview-watching-badge">WATCHING</span>
+              <span className="live-guide-preview-watching-badge">● WATCHING</span>
             </div>
-          ) : art ? (
-            <img className="live-guide-preview-thumb" src={art} alt="" />
           ) : (
-            <div className="live-guide-preview-thumb live-guide-preview-thumb--empty" aria-hidden="true" />
+            <div className="live-guide-preview-thumb">
+              <PreviewArt program={prog} />
+              {endsLabel ? <span className="live-guide-preview-live-badge">LIVE</span> : null}
+            </div>
           )}
           <div className="live-guide-preview-strip-copy">
-            <p className="live-guide-preview-strip-title">{title}{yearLabel ? ` (${yearLabel})` : ""}</p>
-            <p className="live-guide-preview-strip-meta">
-              {[ch?.name, timeRange].filter(Boolean).join(" · ")}
+            <p className="live-guide-preview-strip-title">
+              {title}
+              {yearLabel ? <span className="live-guide-preview-year"> ({yearLabel})</span> : null}
             </p>
+            <p className="live-guide-preview-strip-meta">{compactMeta}</p>
+            {isWatching ? (
+              <button
+                type="button"
+                className="live-guide-btn live-guide-btn--primary live-guide-btn--small"
+                data-testid="live-guide-preview-back"
+                onClick={onBackFullscreen}
+              >
+                Back
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="live-guide-btn live-guide-btn--primary live-guide-btn--small"
+                data-testid="live-guide-preview-watch"
+                onClick={onWatch}
+                disabled={!ch?.id}
+              >
+                ▶ Watch
+              </button>
+            )}
           </div>
-          {isWatching ? (
-            <button
-              type="button"
-              className="primary"
-              data-testid="live-guide-preview-back"
-              onClick={onBackFullscreen}
-            >
-              Back
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="primary"
-              data-testid="live-guide-preview-watch"
-              onClick={onWatch}
-              disabled={!ch?.id}
-            >
-              Watch
-            </button>
-          )}
         </div>
       </header>
     );
@@ -198,29 +222,44 @@ export default function LiveGuidePreview({
           <div className="live-guide-preview-video" data-testid="live-guide-preview-video">
             {videoSlot}
           </div>
-        ) : art ? (
-          <img src={art} alt="" />
         ) : (
-          <div className="live-guide-preview-art-empty" aria-hidden="true" />
+          <PreviewArt program={prog} />
         )}
-        {ch?.number != null || ch?.name ? (
-          <span className="live-guide-preview-channel-chip">
-            {ch?.number != null ? `${ch.number} · ` : ""}
-            {ch?.name || "Channel"}
-          </span>
-        ) : null}
+        <span className="live-guide-preview-shade" aria-hidden="true" />
         {isWatching ? (
-          <span className="live-guide-preview-watching-badge">WATCHING</span>
-        ) : endsLabel ? (
-          <span className="live-guide-preview-live-badge">LIVE · ends {endsLabel}</span>
-        ) : null}
+          <>
+            {ch?.name ? (
+              <span className="live-guide-preview-channel-foot">
+                {ch?.number != null ? `${ch.number} · ` : ""}
+                {ch.name}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {ch?.number != null || ch?.name ? (
+              <span className="live-guide-preview-channel-chip">
+                {ch?.number != null ? `${ch.number} · ` : ""}
+                {ch?.name || "Channel"}
+              </span>
+            ) : null}
+            {endsLabel ? <span className="live-guide-preview-live-badge">LIVE · ends {endsLabel}</span> : null}
+            {progress > 0 ? (
+              <span
+                className="live-guide-preview-progress"
+                style={{ width: `${progress}%` }}
+                data-testid="live-guide-preview-progress"
+              />
+            ) : null}
+          </>
+        )}
       </div>
 
       <div className="live-guide-preview-details">
         <p className="live-guide-preview-eyebrow">{eyebrow}</p>
         <h2 className="live-guide-preview-title">
           {title}
-          {yearLabel ? <span className="live-guide-preview-year"> {yearLabel}</span> : null}
+          {yearLabel ? <span className="live-guide-preview-year"> ({yearLabel})</span> : null}
         </h2>
         {episode ? <p className="live-guide-preview-episode">{episode}</p> : null}
         {metaBits.length ? (
@@ -239,27 +278,27 @@ export default function LiveGuidePreview({
           {isWatching ? (
             <button
               type="button"
-              className="primary"
+              className="live-guide-btn live-guide-btn--primary"
               data-testid="live-guide-preview-back"
               onClick={onBackFullscreen}
             >
-              Back to fullscreen
+              ▶ Back to fullscreen
             </button>
           ) : (
             <button
               type="button"
-              className="primary"
+              className="live-guide-btn live-guide-btn--primary"
               data-testid="live-guide-preview-watch"
               onClick={onWatch}
               disabled={!ch?.id}
             >
-              Watch
+              ▶ Watch
             </button>
           )}
           {digIn ? (
             <TitleDetailLink
               item={digIn}
-              className="ghost"
+              className="live-guide-btn live-guide-btn--ghost"
               onClick={() => onDetails?.()}
             >
               Details
@@ -267,7 +306,7 @@ export default function LiveGuidePreview({
           ) : (
             <button
               type="button"
-              className="ghost"
+              className="live-guide-btn live-guide-btn--ghost"
               data-testid="live-guide-preview-details"
               onClick={onDetails}
               disabled={!prog || prog.isFlex || prog.is_flex}
