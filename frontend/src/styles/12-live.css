@@ -1171,6 +1171,29 @@
   gap: 0.55rem;
   margin: 0.25rem 0 1rem;
 }
+.weather-place-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.weather-place-search label {
+  flex: 1 1 12rem;
+}
+.weather-place-search input {
+  width: 100%;
+}
+.weather-place-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.weather-place-result {
+  width: 100%;
+  text-align: left;
+}
 .weather-place-picker--channel .field-help {
   color: var(--muted-on-media);
 }
