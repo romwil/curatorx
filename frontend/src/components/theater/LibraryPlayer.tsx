@@ -2330,25 +2330,30 @@ export default function LibraryPlayer({
     };
   }, [newLook]);
 
+  // The countdown's own timer plays the next episode at zero. Firing from a
+  // render-derived effect missed zero now and then (the ring read 0 and nothing
+  // happened), so the timer that drives the ring also decides when it ends.
+  const playNextEpisodeRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    playNextEpisodeRef.current = playNextEpisode;
+  });
   useEffect(() => {
     if (!upNextCard) return undefined;
+    let started = 0;
     const id = window.setInterval(() => {
-      setUpNextSince((since) => since || Date.now());
+      if (!started) started = Date.now();
+      setUpNextSince((since) => since || started);
       setUpNextTick((tick) => tick + 1);
+      if (!upNextFiredRef.current && Date.now() - started >= UP_NEXT_COUNTDOWN_S * 1000) {
+        upNextFiredRef.current = true;
+        playNextEpisodeRef.current();
+      }
     }, 250);
     return () => {
       window.clearInterval(id);
       setUpNextSince(0);
     };
   }, [upNextCard]);
-
-  useEffect(() => {
-    if (!upNextCard || !upNextSince || upNextLeft > 0 || upNextFiredRef.current) return;
-    upNextFiredRef.current = true;
-    playNextEpisode();
-    // playNextEpisode reads the latest next episode; firing once is what matters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [upNextCard, upNextSince, upNextLeft]);
 
   return (
     <div
