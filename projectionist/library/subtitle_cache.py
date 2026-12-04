@@ -21,7 +21,9 @@ Bitmap tracks are skipped. An empty or malformed body is never cached.
 from __future__ import annotations
 
 import logging
+import os
 import re
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -183,9 +185,27 @@ def write_cached(
     if path is None:
         return None
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".srt.tmp")
-    tmp.write_text(text.replace("\r\n", "\n").replace("\r", "\n"), encoding="utf-8")
-    tmp.replace(path)
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    tmp_name: Optional[str] = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_name = handle.name
+            handle.write(normalized)
+        os.replace(tmp_name, path)
+    except BaseException:
+        if tmp_name is not None:
+            try:
+                os.unlink(tmp_name)
+            except FileNotFoundError:
+                pass
+        raise
     return path
 
 

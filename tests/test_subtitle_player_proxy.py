@@ -522,6 +522,56 @@ class HouseholdSubtitleCacheTests(unittest.TestCase):
         self.assertFalse(payload["can_download"])
         self.assertTrue(payload["is_flex"])
 
+    def test_write_cached_is_safe_under_concurrent_threads(self) -> None:
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+
+        from projectionist.library.subtitle_cache import (
+            cache_path,
+            is_usable_subtitle_text,
+            write_cached,
+        )
+
+        threads = 8
+        iterations = 25
+        barrier = threading.Barrier(threads)
+
+        def _worker(worker_id: int) -> None:
+            barrier.wait()
+            for step in range(iterations):
+                body = (
+                    f"1\r\n00:00:01,000 --> 00:00:02,500\r\n"
+                    f"Worker {worker_id} iteration {step}\r\n"
+                )
+                written = write_cached("1001", "en", body, data_dir=self.data_dir)
+                self.assertIsNotNone(written)
+
+        with ThreadPoolExecutor(max_workers=threads) as pool:
+            futures = [pool.submit(_worker, idx) for idx in range(threads)]
+            for future in futures:
+                future.result()
+
+        target = cache_path("1001", "en", data_dir=self.data_dir)
+        self.assertIsNotNone(target)
+        self.assertTrue(target.is_file())
+        content = target.read_text(encoding="utf-8")
+        self.assertTrue(is_usable_subtitle_text(content))
+        self.assertNotIn("\r", content)
+        leftovers = list(target.parent.glob("*.tmp"))
+        self.assertEqual(leftovers, [])
+
+    def test_write_cached_cleans_up_temp_file_on_replace_error(self) -> None:
+        from projectionist.library import subtitle_cache
+
+        body = "1\n00:00:01,000 --> 00:00:02,000\nLine one\n"
+        with patch.object(subtitle_cache.os, "replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                subtitle_cache.write_cached("1002", "en", body, data_dir=self.data_dir)
+        target_dir = self.data_dir / "subtitles" / "1002"
+        self.assertTrue(target_dir.is_dir())
+        self.assertEqual(list(target_dir.glob("*.tmp")), [])
+        self.assertFalse((target_dir / "en.srt").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
