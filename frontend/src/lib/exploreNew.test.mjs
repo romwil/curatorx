@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildRediscoverCards,
+  collectionTabFeedRequest,
+  feedPageHasMore,
+  mergeRailItems,
+  NEW_COLLECTION_PAGE,
   filterNewCollectionItems,
   formatHeroFactsLine,
   formatTonightEyebrow,
@@ -118,4 +122,27 @@ test("formatHeroFactsLine formats facts without star icon", () => {
     }),
     "2022 · Mystery, Drama · 2h 8m · PG-13 · TMDB 8.1",
   );
+});
+
+test("each New in the collection tab pages its own feed", () => {
+  assert.deepEqual(collectionTabFeedRequest("show", 20), {
+    feed: "recently-added", days: 30, mediaType: "show", offset: 20, limit: NEW_COLLECTION_PAGE,
+  });
+  assert.equal(collectionTabFeedRequest("movie", 0).mediaType, "movie");
+  assert.equal(collectionTabFeedRequest("all", 0).mediaType, undefined);
+  assert.deepEqual(collectionTabFeedRequest("recent_releases", 0), {
+    feed: "recent-releases", days: 90, offset: 0, limit: NEW_COLLECTION_PAGE,
+  });
+});
+
+test("mergeRailItems appends only new titles, in order", () => {
+  const a = [{ rating_key: "1" }, { rating_key: "2" }];
+  const b = [{ rating_key: "2" }, { rating_key: "3" }];
+  assert.deepEqual(mergeRailItems(a, b).map((i) => i.rating_key), ["1", "2", "3"]);
+});
+
+test("feedPageHasMore reads has_more, then total", () => {
+  assert.equal(feedPageHasMore({ has_more: false, items: [1] }, 0), false);
+  assert.equal(feedPageHasMore({ total: 25, items: new Array(20) }, 0), true);
+  assert.equal(feedPageHasMore({ total: 25, items: new Array(5) }, 20), false);
 });

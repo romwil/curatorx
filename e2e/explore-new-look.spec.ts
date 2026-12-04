@@ -603,4 +603,42 @@ test.describe("Explore redesign behind New look switch", () => {
     await page.keyboard.press("Escape");
     await expect(why).toBeHidden();
   });
+
+  test("TV in New in the collection loads its own titles, more as it scrolls", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setupExploreMocks(page, { newLook: true, llmConfigured: true, liveEnabled: true });
+    const shows = Array.from({ length: 30 }, (_, i) => ({
+      id: 900 + i,
+      rating_key: `rk-show-${i}`,
+      media_type: "show",
+      title: `Placeholder Show ${i + 1}`,
+      year: 2000 + (i % 20),
+      poster_url: SAMPLE_POSTER,
+      in_library: true,
+    }));
+    const requested: string[] = [];
+    await page.route(/\/api\/library\/feeds\/recently-added\?/, async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("media_type") !== "show") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [], total: 0 }) });
+        return;
+      }
+      const offset = Number(url.searchParams.get("offset") || 0);
+      const limit = Number(url.searchParams.get("limit") || 12);
+      requested.push(`${offset}`);
+      const items = shows.slice(offset, offset + limit);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items, total: shows.length, offset, limit, has_more: offset + items.length < shows.length }),
+      });
+    });
+    await page.goto("/explore");
+    await page.getByTestId("ex-new-tab-show").click();
+    const track = page.getByTestId("ex-new-track");
+    await expect(track.getByText("Placeholder Show 20", { exact: true })).toHaveCount(1);
+    await track.evaluate((node) => node.scrollTo({ left: node.scrollWidth }));
+    await expect(track.getByText("Placeholder Show 30", { exact: true })).toHaveCount(1);
+    expect(requested.slice(0, 2)).toEqual(["0", "20"]);
+  });
 });

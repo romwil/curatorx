@@ -4,7 +4,7 @@
  * The visual baseline talks to the real mocked-e2e server for most routes. A few answers
  * change between runs: the app log, scheduled-task state (the idle scheduler runs tasks in
  * the background), knowledge telemetry (each page view adds a signal), request timings
- * and notifications.
+ * notifications and the holiday calendar (dated from the real today).
  * These routes get one fixed answer, recorded from a fresh server.
  */
 import type { Page, Route } from "@playwright/test";
@@ -13,6 +13,13 @@ import path from "node:path";
 
 const scheduledTasks = JSON.parse(
   readFileSync(path.join(__dirname, "fixtures", "scheduled-tasks.json"), "utf8"),
+) as unknown;
+
+// Holidays & seasons: the server dates each observance and the 60-day schedule from
+// the real today, so the page changed as holiday windows opened. Recorded on a fresh
+// database at the frozen date (2026-06-15 in New York).
+const adminHolidays = JSON.parse(
+  readFileSync(path.join(__dirname, "fixtures", "admin-holidays.json"), "utf8"),
 ) as unknown;
 
 const LOG_LINES = [
@@ -86,6 +93,9 @@ export async function pinMovingServerRoutes(page: Page): Promise<void> {
   );
   await page.route(/\/api\/admin\/scheduled-tasks\/[^/]+\/log/, (route) =>
     json(route, { events: [], latest_seq: 0, current_run: null, last_run: null, running: null, idle: false }),
+  );
+  await page.route(/\/api\/admin\/holidays(\?|$)/, (route) =>
+    route.request().method() === "GET" ? json(route, adminHolidays) : route.fallback(),
   );
   await page.route("**/api/admin/knowledge-ops/summary**", (route) => json(route, KNOWLEDGE_SUMMARY));
   await page.route("**/api/admin/knowledge-ops/telemetry/top-events**", (route) => json(route, { items: [] }));

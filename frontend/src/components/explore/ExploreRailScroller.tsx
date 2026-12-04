@@ -1,10 +1,12 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 export interface ExploreRailScrollerProps {
   ariaLabel: string;
   children: ReactNode;
   className?: string;
   testId?: string;
+  /** Called when the track is scrolled near its end (or doesn't fill its width), to load more. */
+  onNearEnd?: () => void;
 }
 
 /**
@@ -16,8 +18,20 @@ export default function ExploreRailScroller({
   children,
   className = "",
   testId,
+  onNearEnd,
 }: ExploreRailScrollerProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
+
+  function checkNearEnd() {
+    const node = trackRef.current;
+    if (!node || !onNearEnd) return;
+    if (node.scrollLeft + node.clientWidth >= node.scrollWidth - node.clientWidth) onNearEnd();
+  }
+
+  // A short track (nothing to scroll) asks for more straight away.
+  useEffect(() => {
+    checkNearEnd();
+  });
 
   function scrollByDir(dir: -1 | 1) {
     const node = trackRef.current;
@@ -54,6 +68,7 @@ export default function ExploreRailScroller({
         aria-label={ariaLabel}
         className="ex-rail-track"
         onKeyDown={onTrackKeyDown}
+        onScroll={onNearEnd ? checkNearEnd : undefined}
         data-testid={testId}
       >
         {children}
