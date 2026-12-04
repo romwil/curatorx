@@ -39,7 +39,7 @@
 
 /* Chat's night-owl hours warm the bar's edge. */
 .shell-bar.night-owl {
-  border-bottom-color: color-mix(in srgb, var(--accent) 28%, var(--border-subtle));
+  border-bottom-color: color-mix(in srgb, var(--accent-line) 28%, var(--border-subtle));
 }
 
 @media print {
@@ -125,7 +125,7 @@
 .shell-icon-button:focus-visible,
 .shell-avatar-button:focus-visible,
 .shell-brand:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -356,7 +356,7 @@
 }
 
 .account-menu-seg button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 

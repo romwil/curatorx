@@ -90,7 +90,7 @@
 :where(:root[data-look="new"]) .epd-still-progress > span {
   position: absolute;
   inset: 0 auto 0 0;
-  background: var(--accent);
+  background: var(--accent-line);
 }
 
 :where(:root[data-look="new"]) .epd-still {

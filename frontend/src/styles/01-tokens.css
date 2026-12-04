@@ -62,21 +62,21 @@
   --border-field: #7a6d64;
   --text: #f2eae3;
   --muted: #a5978c;
-  --accent: #ff6b3d;
-  --accent-2: #e5532a;
+  --accent: #ff843d;
+  --accent-2: #e56e2a;
   /* VIS-001 / A11Y-002: fill (--accent, backgrounds/borders) vs ink (--accent-text
      color, readable accent text/icons). Lights Down ink is a lighter tint of the
      fill, ≥4.5:1 on all four dark surfaces (design/specs/brand.md). */
-  --accent-ink: #ff8a63;
-  --accent-soft: rgba(255, 107, 61, 0.14);
-  --accent-text: #2b0f05;
+  --accent-ink: #ff9e66;
+  --accent-soft: rgba(255, 132, 61, 0.14);
+  --accent-text: #2e1405;
   --danger: #ff8f9c;
   --success: #7dba98;
   /* VIS-002: status and decorative hues as tokens, not literals. */
   --warning: #e0b25c;
   --on-danger: #2b0a10;
   --star: #f5c542;
-  --ambient-accent: hsl(14 22% 20%);
+  --ambient-accent: hsl(22 24% 20%);
   --workspace-wash-a: #1a1612;
   --workspace-wash-b: #12151c;
   --workspace-base: #0c0d11;
@@ -96,6 +96,9 @@
   --brand-lamp: #ffe6cc;
   --brand-cut: var(--bg);
   --brand-lamp-glow: rgba(255, 230, 204, 0.45);
+  /* Thin accent marks (tab underline, progress, focus ring, toggles, selected outline).
+     Lights Up uses the deeper orange: the bright one is under 3:1 on paper. */
+  --accent-line: var(--accent);
 }
 
 /* Cinema Dark / Lights Down — chamber */
@@ -110,18 +113,18 @@ html[data-theme="lights-down"] {
   --border-field: #7a6d64;
   --text: #f2eae3;
   --muted: #a5978c;
-  --accent: #ff6b3d;
-  --accent-2: #e5532a;
-  --accent-ink: #ff8a63;
-  --accent-soft: rgba(255, 107, 61, 0.14);
-  --accent-text: #2b0f05;
+  --accent: #ff843d;
+  --accent-2: #e56e2a;
+  --accent-ink: #ff9e66;
+  --accent-soft: rgba(255, 132, 61, 0.14);
+  --accent-text: #2e1405;
   --danger: #ff8f9c;
   --success: #7dba98;
   /* VIS-002: status and decorative hues as tokens, not literals. */
   --warning: #e0b25c;
   --on-danger: #2b0a10;
   --star: #f5c542;
-  --ambient-accent: hsl(14 22% 20%);
+  --ambient-accent: hsl(22 24% 20%);
   --workspace-wash-a: #1a1612;
   --workspace-wash-b: #12151c;
   --workspace-base: #0c0d11;
@@ -135,6 +138,9 @@ html[data-theme="lights-down"] {
   --brand-lamp: #ffe6cc;
   --brand-cut: var(--bg);
   --brand-lamp-glow: rgba(255, 230, 204, 0.45);
+  /* Thin accent marks (tab underline, progress, focus ring, toggles, selected outline).
+     Lights Up uses the deeper orange: the bright one is under 3:1 on paper. */
+  --accent-line: var(--accent);
 }
 
 /* Gallery paper / Lights Up */
@@ -149,19 +155,19 @@ html[data-theme="lights-up"] {
   --border-field: #857163;
   --text: #1f1a17;
   --muted: #5c4f46;
-  --accent: #c9441a;
-  --accent-2: #a63612;
+  --accent: #f66d1e;
+  --accent-2: #e65a0a;
   /* VIS-001 / A11Y-002: Lights Up ink is the darker accent, 4.5:1+ on
      bg/surface/surface-2/raised (design/specs/brand.md). */
-  --accent-ink: #a63612;
-  --accent-soft: rgba(201, 68, 26, 0.10);
-  --accent-text: #ffffff;
+  --accent-ink: #a7460e;
+  --accent-soft: rgba(246, 109, 30, 0.12);
+  --accent-text: #271307;
   --danger: #b4234a;
   --success: #266b4a;
   --warning: #8a5a00;
   --on-danger: #ffffff;
   --star: #f5c542;
-  --ambient-accent: hsl(20 30% 84%);
+  --ambient-accent: hsl(24 34% 84%);
   --workspace-wash-a: #f0ebe0;
   --workspace-wash-b: #e8e4d8;
   --workspace-base: #f5f2ea;
@@ -176,6 +182,9 @@ html[data-theme="lights-up"] {
   --brand-lamp: #ff8a4d;
   --brand-cut: var(--bg);
   --brand-lamp-glow: rgba(255, 138, 77, 0.35);
+  /* Thin accent marks (tab underline, progress, focus ring, toggles, selected outline).
+     Lights Up uses the deeper orange: the bright one is under 3:1 on paper. */
+  --accent-line: var(--accent-ink);
 }
 
 html {

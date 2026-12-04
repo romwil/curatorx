@@ -394,7 +394,7 @@ a.app-topbar-link:focus-visible,
 .app-topbar-link:focus-visible {
   background: transparent;
   color: var(--text);
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--accent-line);
 }
 
 /* Icon chrome — keep text links available for secondary surfaces */
@@ -442,7 +442,7 @@ a.app-topbar-icon.is-active,
 
 a.app-topbar-icon:focus-visible,
 button.app-topbar-icon:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -455,7 +455,7 @@ button.app-topbar-icon:focus-visible {
   width: 14px;
   height: 2px;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--accent-line);
   transform: translateX(-50%);
 }
 
@@ -970,7 +970,7 @@ button.app-topbar-icon:focus-visible {
 
 .new-reply-chip:hover,
 .new-reply-chip:focus-visible {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--surface-raised);
 }
 
@@ -1081,7 +1081,7 @@ button.app-topbar-icon:focus-visible {
 }
 
 .typing-indicator-wrap.is-interactive .typing-indicator:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -1296,7 +1296,7 @@ button.app-topbar-icon:focus-visible {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--accent-line);
   transition: width 0.2s ease;
 }
 
@@ -1356,7 +1356,7 @@ button.app-topbar-icon:focus-visible {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--accent-line);
   transition: width 0.2s ease;
 }
 
@@ -1406,12 +1406,12 @@ button.app-topbar-icon:focus-visible {
 
 .status-dock.drop-ready .status-dock-drop-target,
 .status-dock.drop-active {
-  outline: 1px dashed var(--accent);
+  outline: 1px dashed var(--accent-line);
   outline-offset: 2px;
 }
 
 .status-dock.drop-active .status-dock-drop-target {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
 }
 
@@ -1454,7 +1454,7 @@ button.app-topbar-icon:focus-visible {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--accent-line);
   transition: width 0.25s ease;
 }
 
@@ -1624,7 +1624,7 @@ button.ghost,
 button.ghost:hover:not(:disabled),
 .btn-link.ghost:hover {
   filter: none;
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   color: var(--accent-ink);
 }
 
@@ -1659,7 +1659,7 @@ button.watchlist-chip {
 
 .app-topbar.night-owl {
   background: color-mix(in srgb, var(--surface) 90%, #1a1410);
-  border-bottom-color: color-mix(in srgb, var(--accent) 28%, var(--border-subtle));
+  border-bottom-color: color-mix(in srgb, var(--accent-line) 28%, var(--border-subtle));
 }
 
 .sidebar-bottom-actions {
@@ -1850,7 +1850,7 @@ button.watchlist-chip {
   border-left-color: var(--accent);
   background: var(--surface-2);
   border-color: var(--border-subtle);
-  border-left: 2px solid var(--accent);
+  border-left: 2px solid var(--accent-line);
 }
 
 .thread-item-title {
@@ -1988,7 +1988,7 @@ button.watchlist-chip {
 
 .composer-chrome:focus-within {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -2476,7 +2476,7 @@ button.watchlist-chip {
 
 .suggested-reply-chip:hover:not(:disabled),
 .suggested-reply-chip:focus-visible {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
 }
 
@@ -2506,7 +2506,7 @@ button.watchlist-chip {
 
 .message-reaction-btn.is-active {
   opacity: 1;
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
 }
 
@@ -2583,7 +2583,7 @@ button.watchlist-chip {
 }
 
 .review-star-picker:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
   border-radius: 8px;
 }

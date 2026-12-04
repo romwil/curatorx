@@ -31,7 +31,7 @@
   background: color-mix(in srgb, var(--accent) 14%, var(--surface, #14181f));
 }
 .explore-hub-guide:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 .explore-hub-guide-label {
@@ -493,7 +493,7 @@
   background: rgba(10, 12, 16, 0.62);
 }
 .explore-hover-icon:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -723,7 +723,7 @@
 }
 
 .scheduled-task-icon-btn:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -830,7 +830,7 @@
 }
 
 .scheduled-tasks-sort-option.is-active {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   color: var(--accent-ink);
 }
 
@@ -878,7 +878,7 @@
 }
 
 .scheduled-task-cadence-preset.is-active {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   color: var(--accent-ink);
 }
 
@@ -1155,7 +1155,7 @@ html[data-theme="lights-up"] .scheduled-tasks-page .dash-title {
 
 .explore-motif-chip.is-typeahead-active,
 .explore-motif-chip.is-and-selected {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -1195,7 +1195,7 @@ html[data-theme="lights-up"] .scheduled-tasks-page .dash-title {
 }
 
 .explore-section-card-wrap.is-selected {
-  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--accent-line) 70%, transparent);
   outline-offset: 2px;
   border-radius: 8px;
 }
@@ -1592,7 +1592,7 @@ html[data-theme="lights-up"] .scheduled-tasks-page .dash-title {
   border-color: var(--accent, var(--border));
 }
 .section-help-trigger:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -1843,7 +1843,7 @@ html[data-theme="lights-up"] .scheduled-tasks-page .dash-title {
 }
 
 .dash-table-title-btn:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -1927,11 +1927,11 @@ html[data-theme="lights-up"] .scheduled-tasks-page .dash-title {
   transition: border-color 0.15s ease, transform 0.15s ease;
 }
 .owner-health-tile:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   transform: translateY(-1px);
 }
 .owner-health-tile:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 .owner-health-tile-value {
@@ -1949,7 +1949,7 @@ html[data-theme="lights-up"] .scheduled-tasks-page .dash-title {
   color: var(--muted);
 }
 .owner-health-tile.tone-warn {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
 }
 .owner-health-tile.tone-warn .owner-health-tile-value {
   color: var(--accent-ink);
@@ -2008,11 +2008,11 @@ html[data-theme="lights-up"] .scheduled-tasks-page .dash-title {
   transition: border-color 0.15s ease, transform 0.15s ease;
 }
 a.weekly-digest-stat:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   transform: translateY(-1px);
 }
 a.weekly-digest-stat:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 .weekly-digest-stat-value {
@@ -2552,7 +2552,7 @@ a.weekly-digest-stat:focus-visible {
   cursor: pointer;
 }
 .youth-review-user.is-active {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
 }
 .youth-review-note {
   border: 1px solid var(--border-subtle);

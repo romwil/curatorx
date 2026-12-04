@@ -53,7 +53,7 @@
 
 :where(:root[data-look="new"]) .ex-browse-link:hover {
   color: var(--accent-ink);
-  border-bottom-color: var(--accent-ink);
+  border-bottom-color: var(--accent-line);
 }
 
 :where(:root[data-look="new"]) .ex-owner-llm-notice {
@@ -477,7 +477,7 @@
 :where(:root[data-look="new"]) .ex-continue-progress-fill {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-line);
 }
 
 :where(:root[data-look="new"]) .ex-continue-title-link {
@@ -708,7 +708,7 @@
 :where(:root[data-look="new"]) .ex-live-bar-fill {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-line);
 }
 
 :where(:root[data-look="new"]) .ex-live-meta {

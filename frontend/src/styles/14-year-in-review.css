@@ -336,7 +336,7 @@
 .yir-month-bar {
   width: 100%;
   max-width: 18px;
-  background: var(--accent);
+  background: var(--accent-line);
   border-radius: 2px 2px 0 0;
   opacity: 0.85;
 }
@@ -376,7 +376,7 @@
 .yir-recap-actions .primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--workspace-base);
+  color: var(--accent-text);
 }
 
 @media (max-width: 640px) {

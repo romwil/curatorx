@@ -227,7 +227,7 @@
 }
 
 :where(:root[data-look="new"]) .td-hero-credit-link:hover {
-  border-bottom-color: var(--accent-ink);
+  border-bottom-color: var(--accent-line);
   color: var(--accent-ink);
 }
 
@@ -355,7 +355,7 @@
 
 :where(:root[data-look="new"]) .td-icon-btn.is-active {
   color: var(--accent-ink);
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
@@ -616,7 +616,7 @@
 }
 
 :where(:root[data-look="new"]) .td-chip:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   color: var(--accent-ink);
 }
 
@@ -717,7 +717,7 @@
 
 :where(:root[data-look="new"]) .td-detail-link:hover {
   color: var(--accent-ink);
-  border-bottom-color: var(--accent-ink);
+  border-bottom-color: var(--accent-line);
 }
 
 /* Rating squares (5 small amber-fill squares) */
@@ -741,8 +741,8 @@
 }
 
 :where(:root[data-look="new"]) .td-rating-sq.is-filled {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-line);
+  border-color: var(--accent-line);
 }
 
 :where(:root[data-look="new"]) .td-rating-value {
@@ -855,7 +855,7 @@
 :where(:root[data-look="new"]) .td-episode-progress-fill {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-line);
 }
 
 :where(:root[data-look="new"]) .td-episode-copy {
@@ -1172,7 +1172,7 @@
 }
 
 :where(:root[data-look="new"]) :is(.td-rail-card-link, .sr-card__link, .ex-poster-link, .ex-rediscover-card, a):focus-visible :is(.td-rail-poster, .sr-card__poster-wrap, .ex-poster-120, .ex-poster-140, .ex-poster-150, .ex-rediscover-poster) > .poster {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 3px;
 }
 

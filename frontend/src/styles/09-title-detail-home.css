@@ -1743,7 +1743,7 @@ a.explore-cinema-card-link:focus-visible h3 {
 }
 
 .explore-beyond.is-prominent .explore-beyond-cta {
-  border: 1px solid var(--accent);
+  border: 1px solid var(--accent-line);
   background: var(--accent-soft);
 }
 
@@ -1810,7 +1810,7 @@ a.explore-cinema-card-link:focus-visible h3 {
 }
 
 .explore-media-tab.is-active {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
 }
 
@@ -2046,7 +2046,7 @@ a.explore-cinema-card-link:focus-visible h3 {
   text-decoration: underline;
 }
 .show-episode-title-link:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 .show-episode-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-sm); }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -21,7 +21,11 @@ function block(selector) {
 }
 
 function hex(vars, name) {
-  const value = vars[name];
+  let value = vars[name];
+  // Follow a token alias such as --accent-line: var(--accent-ink).
+  for (let hop = 0; hop < 4 && /^var\((--[\w-]+)\)$/.test(value ?? ""); hop += 1) {
+    value = vars[value.match(/^var\((--[\w-]+)\)$/)[1]];
+  }
   assert.match(value ?? "", /^#[0-9a-f]{6}$/i, `${name} should be a hex colour, got ${value}`);
   return value;
 }
@@ -60,18 +64,46 @@ describe("Marquee token contrast (brand.md)", () => {
       assert.ok(ratio >= 4.5, `${theme} accent-text on accent is ${ratio.toFixed(2)}`);
     });
 
-    it(`${theme}: the accent and field borders are ≥ 3:1 against bg`, () => {
-      for (const name of ["--accent", "--border-field"]) {
-        const ratio = contrast(hex(vars, name), hex(vars, "--bg"));
-        assert.ok(ratio >= 3, `${theme} ${name} vs bg is ${ratio.toFixed(2)}`);
+    // Tangerine (brand.md, Update 2026-12-04): the bright Lights Up orange is a
+    // large-fill colour only; thin lines use --accent-line, which must hold 3:1.
+    it(`${theme}: thin accent lines and field borders are ≥ 3:1 against bg and surface-2`, () => {
+      for (const name of ["--accent-line", "--border-field"]) {
+        for (const ground of ["--bg", "--surface-2"]) {
+          const ratio = contrast(hex(vars, name), hex(vars, ground));
+          assert.ok(ratio >= 3, `${theme} ${name} vs ${ground} is ${ratio.toFixed(2)}`);
+        }
       }
+    });
+
+    it(`${theme}: button text on the accent is dark (Tangerine: never white on orange)`, () => {
+      assert.ok(contrast(hex(vars, "--accent-text"), "#000000") < 2, `${theme} accent-text should be a dark ink`);
     });
   }
 
   it("the default :root block matches Lights Down", () => {
     const root = block(":root");
-    for (const name of ["--bg", "--accent", "--accent-ink", "--text"]) {
+    for (const name of ["--bg", "--accent", "--accent-ink", "--accent-line", "--text"]) {
       assert.equal(root[name], THEMES["lights-down"][name], name);
     }
+  });
+});
+
+describe("Tangerine leaves no Marquee literals (brand.md, Update 2026-12-04)", () => {
+  const OLD = /#ff6b3d|#e5532a|#ff8a63|#c9441a|#a63612|rgba\(\s*255\s*,\s*107\s*,\s*61/i;
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+  function walk(dir, out = []) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === "node_modules" || entry.name === "dist") continue;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, out);
+      else if (/\.(css|tsx?|svg|html|webmanifest)$/.test(entry.name)) out.push(full);
+    }
+    return out;
+  }
+  it("no stylesheet, component, SVG or page carries an old accent value", () => {
+    const offenders = [...walk(join(root, "src")), ...walk(join(root, "public")), join(root, "index.html")]
+      .filter((file) => !file.endsWith(".test.mjs"))
+      .filter((file) => OLD.test(readFileSync(file, "utf8")));
+    assert.deepEqual(offenders, []);
   });
 });

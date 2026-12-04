@@ -244,7 +244,7 @@
 }
 
 .live-player:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -608,7 +608,7 @@
 .live-osd-progress-fill {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-line);
   border-radius: inherit;
 }
 
@@ -693,7 +693,7 @@
    Inset so the scroll box never clips it. */
 .live-guide:focus-visible,
 .live-guide-cell:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -779,7 +779,7 @@
 }
 
 .live-guide-station:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -972,7 +972,7 @@
   border-color: color-mix(in srgb, var(--accent) 70%, transparent);
 }
 .live-program-hover:focus-within {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -2066,7 +2066,7 @@ html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live
 }
 
 .live-guide-cell.is-focused {
-  outline: 2px solid color-mix(in srgb, var(--accent) 90%, #f5c06a);
+  outline: 2px solid color-mix(in srgb, var(--accent-line) 90%, #f5c06a);
   outline-offset: -2px;
   background: color-mix(in srgb, var(--accent) 14%, var(--surface-raised));
 }

@@ -198,7 +198,7 @@
 
 :where(:root[data-look="new"]) .pl-speeds button.is-selected {
   background: var(--surface-2);
-  border-color: var(--accent);
+  border-color: var(--accent-line);
 }
 
 /* ---- Speed chip and skip flash ----------------------------------------- */
@@ -289,7 +289,7 @@
 }
 
 :where(:root[data-look="new"]) .pl-scrub-played {
-  background: var(--accent);
+  background: var(--accent-line);
 }
 
 :where(:root[data-look="new"]) .pl-scrub-thumb {
@@ -299,7 +299,7 @@
   height: 16px;
   margin: -8px 0 0 -8px;
   border-radius: var(--radius-round);
-  background: var(--accent);
+  background: var(--accent-line);
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
