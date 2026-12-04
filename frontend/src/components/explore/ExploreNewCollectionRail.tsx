@@ -30,8 +30,8 @@ export default function ExploreNewCollectionRail({
   // only a few shows, so TV (or Movies) alone looked nearly empty.
   type TabPages = { items: Array<Record<string, any>>; hasMore: boolean; loading: boolean };
   const [pages, setPages] = useState<Partial<Record<NewCollectionTab, TabPages>>>({});
+  // Every update goes through loadMore, which keeps this ref and the state in step.
   const pagesRef = useRef(pages);
-  pagesRef.current = pages;
 
   const loadMore = useCallback(async (tab: NewCollectionTab) => {
     const current = pagesRef.current[tab];
