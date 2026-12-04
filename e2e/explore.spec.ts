@@ -199,4 +199,34 @@ test.describe("Explore hub", () => {
       };
     })).toEqual({ fixed: true, visible: true });
   });
+
+  test("a link inside the title overlay closes it and shows the new page", async ({ page }) => {
+    await page.route(/\/api\/title\/movie\/348(\?|$)/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: 1,
+          title: "Alien",
+          year: 1979,
+          media_type: "movie",
+          tmdb_id: 348,
+          in_library: true,
+          genres: ["Horror", "Sci-Fi"],
+        }),
+      });
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/explore");
+    const card = page.getByTestId("explore-recently-added-rail").getByTestId("explore-title-card").first();
+    await card.getByRole("button", { name: /Actions for/ }).click();
+    await page.getByRole("menu").getByText("Open details").click();
+    const drawer = page.getByTestId("title-detail-drawer");
+    await expect(drawer).toBeVisible();
+
+    await drawer.getByTestId("title-genre-link").first().click();
+    await expect(page).toHaveURL(/genre=Horror/);
+    await expect(drawer).toHaveCount(0);
+    expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+  });
 });

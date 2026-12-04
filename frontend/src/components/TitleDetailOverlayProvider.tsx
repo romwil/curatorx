@@ -47,12 +47,22 @@ export function TitleDetailOverlayProvider({ children }: TitleDetailOverlayProvi
     setDrawerOptions({});
   }, []);
 
+  // The overlay opens in place (no navigation). Any navigation after that —
+  // a genre, person or decade link inside it, Back, a Watch route — leaves the
+  // overlay's page, so close it. Left open, it covered the new page and kept the
+  // body scroll-locked until a full refresh.
+  const openedAtKey = useRef<string | null>(null);
   useEffect(() => {
-    const path = location.pathname || "";
-    if (path.startsWith("/watch/") || path === "/live/watch" || path === "/live/popout") {
-      closeTitleDetail();
+    if (!target) {
+      openedAtKey.current = null;
+      return;
     }
-  }, [location.pathname, closeTitleDetail]);
+    if (openedAtKey.current === null) {
+      openedAtKey.current = location.key;
+      return;
+    }
+    if (openedAtKey.current !== location.key) closeTitleDetail();
+  }, [location.key, target, closeTitleDetail]);
 
   const openTitleDetail = useCallback((itemOrTarget: unknown, options: OpenTitleDetailOptions = {}) => {
     const targetFromItem = titleDetailTargetFromItem(itemOrTarget);
