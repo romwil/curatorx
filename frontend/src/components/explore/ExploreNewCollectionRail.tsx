@@ -39,8 +39,10 @@ export default function ExploreNewCollectionRail({
   const visibleItems = filterNewCollectionItems(recentlyAdded, recentReleases, effectiveTab);
   const seeAllTo =
     effectiveTab === "recent_releases"
-      ? "/explore/recent-releases"
-      : "/explore/recently-added";
+      ? "/explore/section/recent-releases"
+      : `/explore/section/recently-added${
+          effectiveTab === "movie" || effectiveTab === "show" ? `?media_type=${effectiveTab}` : ""
+        }`;
 
   return (
     <section

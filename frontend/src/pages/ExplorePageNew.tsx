@@ -198,13 +198,13 @@ export default function ExplorePageNew() {
           </div>
           <nav className="ex-browse-links" aria-label="Browse shortcuts">
             <span className="ex-browse-prefix">Browse:</span>
-            <Link to="/tags" className="ex-browse-link">
+            <Link to="/explore/tags" className="ex-browse-link">
               Tags
             </Link>
             <span className="ex-browse-sep" aria-hidden="true">
               ·
             </span>
-            <Link to="/related" className="ex-browse-link">
+            <Link to="/explore/related" className="ex-browse-link">
               Related titles
             </Link>
           </nav>
@@ -271,7 +271,7 @@ export default function ExplorePageNew() {
                 </h2>
                 <span className="ex-rail-sub">· started, then set aside</span>
               </div>
-              <Link to="/explore/unfinished" className="ex-see-all">
+              <Link to="/explore/section/unfinished" className="ex-see-all">
                 See all
               </Link>
             </div>

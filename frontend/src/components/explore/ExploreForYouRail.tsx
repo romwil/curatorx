@@ -39,7 +39,7 @@ export default function ExploreForYouRail({
             <span className="ex-rail-sub">· picked by {identity.name}</span>
           ) : null}
         </div>
-        <Link to="/explore/for-you" className="ex-see-all">
+        <Link to="/explore/section/for-you" className="ex-see-all">
           See all
         </Link>
       </div>

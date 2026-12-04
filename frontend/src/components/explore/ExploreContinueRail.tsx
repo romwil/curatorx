@@ -24,7 +24,7 @@ export default function ExploreContinueRail({ items }: ExploreContinueRailProps)
             Continue watching
           </h2>
         </div>
-        <Link to="/explore/continue-watching" className="ex-see-all">
+        <Link to="/explore/section/continue-watching" className="ex-see-all">
           See all
         </Link>
       </div>

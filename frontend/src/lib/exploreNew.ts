@@ -308,7 +308,7 @@ export function buildRediscoverCards({
       sentence:
         String(item.why || item.recommendation_reason || "").trim() ||
         "Worth another evening from your favorites.",
-      seeAllTo: "/explore/revisit-these",
+      seeAllTo: "/explore/section/revisit-these",
     });
   }
   if (onThisDay.length > 0) {
@@ -320,7 +320,7 @@ export function buildRediscoverCards({
       sentence:
         String(item.anniversary_text || item.anniversary_context || item.why || "").trim() ||
         "Released on this day in cinema history.",
-      seeAllTo: "/explore/on-this-day",
+      seeAllTo: "/explore/section/on-this-day",
     });
   }
   if (afterglow.length > 0) {
@@ -332,7 +332,7 @@ export function buildRediscoverCards({
       sentence:
         String(item.why || item.recommendation_reason || "").trim() ||
         "A companion piece to what you watched recently.",
-      seeAllTo: "/explore/afterglow",
+      seeAllTo: "/explore/section/afterglow",
     });
   }
   return cards;

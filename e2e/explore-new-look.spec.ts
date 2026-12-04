@@ -545,4 +545,35 @@ test.describe("Explore redesign behind New look switch", () => {
     );
     expect(serious, JSON.stringify(serious, null, 2)).toEqual([]);
   });
+
+  test("every Browse and See all link opens a real page", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setupExploreMocks(page, { newLook: true, llmConfigured: true, liveEnabled: true });
+    // The "See all" pages load the rail's own feed.
+    await page.route(
+      /\/api\/library\/feeds\/(recently-added|recent-releases|continue-watching|for-you|unfinished|revisit-these|on-this-day|afterglow)/,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ items: [], total: 0 }),
+        });
+      },
+    );
+    await page.goto("/explore");
+    await expect(page.getByTestId("ex-new-root")).toBeVisible();
+
+    const hrefs = await page
+      .locator(".ex-browse-link, .ex-see-all, .ex-rediscover-all")
+      .evaluateAll((links) => links.map((link) => link.getAttribute("href") || ""));
+    expect(hrefs.length).toBeGreaterThanOrEqual(6);
+
+    for (const href of [...new Set(hrefs)]) {
+      await page.goto(href);
+      await expect(page.getByTestId("not-found-page"), href).toHaveCount(0);
+      if (href.startsWith("/explore/section/")) {
+        await expect(page.getByTestId("explore-section-title"), href).toBeVisible();
+      }
+    }
+  });
 });
