@@ -6,11 +6,11 @@
   border-radius: 8px;
 }
 .dash-metric-link:hover {
-  outline: 1px solid var(--accent);
+  outline: 1px solid var(--accent-line);
   outline-offset: 4px;
 }
 .dash-metric-link:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 4px;
 }
 
@@ -127,7 +127,7 @@
   height: 100%;
   width: var(--coverage-pct, 0%);
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--accent-line);
 }
 
 .knowledge-coverage-strip {
@@ -191,11 +191,11 @@
 }
 
 a.kinship-miss-link:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
 }
 
 a.kinship-miss-link:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -675,7 +675,7 @@ a.on-this-day-item:focus-visible .on-this-day-title {
 }
 
 a.on-this-day-item:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--accent-line) 55%, transparent);
   outline-offset: 2px;
 }
 
@@ -1258,7 +1258,7 @@ a.on-this-day-item:focus-visible {
 }
 
 .recommend-peer.selected {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
 }
 
@@ -1333,7 +1333,7 @@ a.on-this-day-item:focus-visible {
 }
 
 .recommend-intent.is-active {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
   color: var(--text);
 }
@@ -1513,7 +1513,7 @@ a.on-this-day-item:focus-visible {
 
 .settings-font-option.selected,
 .settings-theme-option.selected {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
 }
 
@@ -1681,9 +1681,9 @@ a.on-this-day-item:focus-visible {
 }
 
 .knowledge-ops-tabs button.is-active {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   color: var(--accent-ink);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent-line);
 }
 
 .knowledge-ops-meta-list,
@@ -1722,7 +1722,7 @@ a.on-this-day-item:focus-visible {
 }
 
 .knowledge-ops-row.is-selected {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 

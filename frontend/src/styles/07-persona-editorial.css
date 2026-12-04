@@ -456,7 +456,7 @@
   color: var(--muted);
   background: var(--surface-raised, var(--surface));
 }
-.library-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.library-search:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .library-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--text); background: transparent; font: inherit; font-size: var(--text-base); }
 .library-row { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); }
 .library-row-main { display: grid; flex: 1; min-width: 0; gap: var(--space-1); padding: 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }

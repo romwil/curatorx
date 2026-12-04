@@ -124,7 +124,7 @@ class LayoutRuleTests(unittest.TestCase):
                 continue
             found = re.findall(r"#[0-9a-fA-F]{6}\b", path.read_text(encoding="utf-8"))
             self.assertEqual(found, [], f"{path.name} writes a colour literal; use projectionist.mail.kit.model")
-        self.assertNotIn("rgba(255,107,61", (kit / "components.py").read_text(encoding="utf-8"))
+        self.assertNotIn("rgba(255,132,61", (kit / "components.py").read_text(encoding="utf-8"))
 
     def test_escaping(self) -> None:
         nasty = 'A <b>&"quote"</b> \'x\''

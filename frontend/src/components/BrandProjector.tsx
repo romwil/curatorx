@@ -3,11 +3,12 @@ import { useId } from "react";
 /**
  * The full booth-projector mark (design/brand/mark.svg) for 40 px and up:
  * sign-in, join and first-run setup. Inline so it follows the theme through
- * --brand-* and its lamp shares the small mark's sputter (.fx-lamp / .fx-beam).
+ * --brand-* and its lamp and the wedge of light at the lens share the small mark's sputter (.fx-lamp / .fx-beam).
  */
 export default function BrandProjector({ size = 56 }: { size?: number }) {
   const id = useId().replace(/:/g, "");
   const halo = `bp-halo-${id}`;
+  const wedge = `bp-wedge-${id}`;
   const drum = { fill: "var(--brand-drum)" };
   const body = { fill: "var(--brand-body)" };
   const cut = { fill: "var(--brand-cut)" };
@@ -27,6 +28,10 @@ export default function BrandProjector({ size = 56 }: { size?: number }) {
           <stop offset="0" style={{ stopColor: "var(--brand-lamp)", stopOpacity: 0.6 }} />
           <stop offset="1" style={{ stopColor: "var(--brand-drum)", stopOpacity: 0 }} />
         </radialGradient>
+        <linearGradient id={wedge} x1="0" x2="1">
+          <stop offset="0" style={{ stopColor: "var(--brand-lamp)", stopOpacity: 0.95 }} />
+          <stop offset="1" style={{ stopColor: "var(--brand-lamp)", stopOpacity: 0.15 }} />
+        </linearGradient>
       </defs>
       <circle cx="31" cy="15" r="13" style={drum} />
       <circle cx="31" cy="15" r="2.4" style={cut} />
@@ -45,13 +50,13 @@ export default function BrandProjector({ size = 56 }: { size?: number }) {
       <path d="M8 27 H20 M8 30 H20" strokeOpacity=".3" strokeWidth="1.1" style={{ stroke: "var(--brand-cut)" }} />
       <rect x="27" y="30.5" width="11" height="1.8" rx=".9" opacity=".35" style={cut} />
       <g className="fx-beam">
-        <circle cx="58.5" cy="33.5" r="7" fill={`url(#${halo})`} />
         <circle cx="14" cy="34" r="8" fill={`url(#${halo})`} />
+        <polygon points="57.5,30.5 64,26.5 64,40.5 57.5,36.5" fill={`url(#${wedge})`} />
       </g>
       <g className="fx-lamp">
         <circle cx="14" cy="34" r="4" style={lamp} />
         <circle cx="14" cy="34" r="4" fill="none" strokeWidth="1.1" style={{ stroke: "var(--brand-drum)" }} />
-        <circle cx="58.5" cy="33.5" r="2.4" style={lamp} />
+        <rect x="56.3" y="29.5" width="1.6" height="8" rx=".6" style={lamp} />
       </g>
     </svg>
   );

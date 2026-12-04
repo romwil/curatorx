@@ -1145,7 +1145,7 @@
 }
 
 .apprise-scheme-card:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -1256,8 +1256,8 @@
 }
 
 .settings-switch input:checked + .settings-switch-track {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-line);
+  border-color: var(--accent-line);
 }
 
 .settings-switch input:checked + .settings-switch-track::after {
@@ -1265,7 +1265,7 @@
 }
 
 .settings-switch input:focus-visible + .settings-switch-track {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -1369,7 +1369,7 @@
 }
 
 .lists-index-item-active {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: rgba(243, 239, 230, 0.04);
 }
 
@@ -1956,7 +1956,7 @@
 }
 
 .investigate-show-input-row input[type="search"]:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--accent-line) 70%, transparent);
   outline-offset: 2px;
 }
 
@@ -2325,7 +2325,7 @@
 }
 
 .email-preview-widths .is-active {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
 }
 
 .email-preview-frame {

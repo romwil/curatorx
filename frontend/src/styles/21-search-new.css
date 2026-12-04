@@ -26,7 +26,7 @@
 }
 
 :where(:root[data-look="new"]) .sr-field-wrap:focus-within {
-  border-color: var(--accent-ink);
+  border-color: var(--accent-line);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
@@ -77,7 +77,7 @@
 }
 
 :where(:root[data-look="new"]) .sr-field__clear:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -138,7 +138,7 @@
 }
 
 :where(:root[data-look="new"]) .sr-text-btn:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -172,7 +172,7 @@
 
 :where(:root[data-look="new"]) .sr-recent-chip__go:focus-visible,
 :where(:root[data-look="new"]) .sr-recent-chip__remove:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -225,12 +225,12 @@
 }
 
 :where(:root[data-look="new"]) .sr-starter-chip:hover {
-  border-color: var(--accent-ink);
+  border-color: var(--accent-line);
   background: var(--surface-2);
 }
 
 :where(:root[data-look="new"]) .sr-starter-chip:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -258,12 +258,12 @@
 }
 
 :where(:root[data-look="new"]) .sr-genre-chip:hover {
-  border-color: var(--accent-ink);
+  border-color: var(--accent-line);
   background: var(--surface-2);
 }
 
 :where(:root[data-look="new"]) .sr-genre-chip:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -307,12 +307,12 @@
 
 :where(:root[data-look="new"]) .sr-scope-chip.is-active {
   background: var(--accent-soft);
-  border-color: var(--accent-ink);
+  border-color: var(--accent-line);
   color: var(--accent-ink);
 }
 
 :where(:root[data-look="new"]) .sr-scope-chip:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -339,7 +339,7 @@
 }
 
 :where(:root[data-look="new"]) .sr-top-match__poster:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 3px;
 }
 
@@ -370,7 +370,7 @@
 }
 
 :where(:root[data-look="new"]) .sr-top-match__title-link:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -416,7 +416,7 @@
 }
 
 :where(:root[data-look="new"]) .sr-btn:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -436,7 +436,7 @@
 }
 
 :where(:root[data-look="new"]) .sr-btn--outline:hover {
-  border-color: var(--accent-ink);
+  border-color: var(--accent-line);
   background: var(--surface-2);
 }
 
@@ -477,7 +477,7 @@
 }
 
 :where(:root[data-look="new"]) .sr-card__link:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 4px;
 }
 
@@ -516,7 +516,7 @@
 :where(:root[data-look="new"]) .sr-card__progress-fill {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-line);
 }
 
 :where(:root[data-look="new"]) .sr-card__meta {
@@ -573,12 +573,12 @@
 }
 
 :where(:root[data-look="new"]) .sr-plot-row:hover {
-  border-color: var(--accent-ink);
+  border-color: var(--accent-line);
   background: var(--surface-2);
 }
 
 :where(:root[data-look="new"]) .sr-plot-row:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -630,7 +630,7 @@
 }
 
 :where(:root[data-look="new"]) .sr-beyond--prominent {
-  border-color: var(--accent-ink);
+  border-color: var(--accent-line);
   background: var(--surface-2);
 }
 
@@ -714,12 +714,12 @@
 }
 
 :where(:root[data-look="new"]) .sr-beyond-card__btn:hover:not(:disabled) {
-  border-color: var(--accent-ink);
+  border-color: var(--accent-line);
   color: var(--accent-ink);
 }
 
 :where(:root[data-look="new"]) .sr-beyond-card__btn:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 

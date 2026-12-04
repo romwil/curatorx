@@ -9,7 +9,7 @@
 }
 
 .projectionist-brand:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -360,11 +360,11 @@
 }
 
 .preset-card:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
 }
 
 .preset-card-active {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: rgba(124, 92, 255, 0.12);
 }
 
@@ -1101,7 +1101,7 @@
 }
 
 .wizard-step-active {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   color: var(--text);
   background: var(--accent-soft);
 }
@@ -1864,7 +1864,7 @@ button.ghost.inline-link {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--accent-line);
   transition: width 0.35s ease;
 }
 

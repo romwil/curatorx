@@ -92,7 +92,7 @@
 
 .glass-door-choice[aria-pressed="true"],
 .glass-door-choice.is-selected {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 

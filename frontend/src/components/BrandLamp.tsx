@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 /**
- * The small booth-projector mark (design/brand/mark-small.svg), inline so CSS
+ * The small booth-projector mark (design/brand/mark-small.svg: drum, body and a wedge of light at the lens), inline so CSS
  * can theme its parts (--brand-*) and animate the lamp (.fx-lamp / .fx-beam).
  * Used under 40 px: the top bar in both looks.
  *
@@ -31,6 +31,7 @@ export default function BrandLamp({ pulse }: BrandLampProps) {
     return true;
   });
   const [shimmer, setShimmer] = useState(false);
+  const wedge = `bl-wedge-${useId().replace(/:/g, "")}`;
   const timers = useRef<number[]>([]);
 
   useEffect(() => {
@@ -67,15 +68,22 @@ export default function BrandLamp({ pulse }: BrandLampProps) {
       focusable="false"
       aria-hidden="true"
     >
-      <circle className="bm-drum" cx="6.5" cy="6" r="4.5" />
-      <circle className="bm-cut" cx="6.5" cy="6" r="1.1" />
-      <rect className="bm-body" x="3" y="10" width="8.5" height="3.5" rx="1" />
-      <rect className="bm-body" x="11.5" y="10.75" width="2.5" height="2" rx=".5" />
+      <defs>
+        <linearGradient id={wedge} x1="0" x2="1">
+          <stop offset="0" style={{ stopColor: "var(--brand-lamp)" }} />
+          <stop offset="1" style={{ stopColor: "var(--brand-lamp)", stopOpacity: 0.3 }} />
+        </linearGradient>
+      </defs>
+      <circle className="bm-drum" cx="5.5" cy="6" r="4.5" />
+      <circle className="bm-cut" cx="5.5" cy="6" r="1.1" />
+      <rect className="bm-body" x="2" y="10" width="8.5" height="3.5" rx="1" />
+      <rect className="bm-body" x="10.5" y="10.75" width="2.5" height="2" rx=".5" />
+      {/* The wedge of light leaving the lens (fx-beam) and the lit lens face (fx-lamp). */}
       <g className="fx-beam">
-        <circle className="bm-lamp" cx="14.4" cy="11.75" r="2.6" opacity=".35" />
+        <polygon points="13,10.75 15.5,9.6 15.5,13.9 13,12.75" fill={`url(#${wedge})`} />
       </g>
       <g className="fx-lamp">
-        <circle className="bm-lamp" cx="14.4" cy="11.75" r="1.35" />
+        <rect className="bm-lamp" x="12.6" y="10.6" width=".7" height="2.3" rx=".3" />
       </g>
     </svg>
   );
