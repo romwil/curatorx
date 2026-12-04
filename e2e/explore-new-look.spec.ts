@@ -139,6 +139,8 @@ function buildFullHubPayload() {
             year: 1998,
             poster_url: SAMPLE_POSTER,
             in_library: true,
+            shelf_role: "Classic",
+            curator_note: "A harbour town snowed in for a week, told with real warmth.",
           },
         ],
         meta: {
@@ -575,5 +577,30 @@ test.describe("Explore redesign behind New look switch", () => {
         await expect(page.getByTestId("explore-section-title"), href).toBeVisible();
       }
     }
+  });
+
+  test("each seasonal pick explains why it's on the shelf", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setupExploreMocks(page, { newLook: true, llmConfigured: true, liveEnabled: true });
+    await page.goto("/explore");
+    const band = page.getByTestId("ex-section-seasonal");
+    await expect(band).toBeVisible();
+    const why = band.getByTestId("ex-seasonal-why");
+    await expect(why).toBeHidden();
+
+    await band.getByTestId("ex-seasonal-why-btn").hover();
+    await expect(why).toBeVisible();
+    await expect(why).toContainText("Classic");
+    await expect(why).toContainText("snowed in for a week");
+
+    await page.mouse.move(0, 0);
+    await expect(why).toBeHidden();
+    const btn = band.getByTestId("ex-seasonal-why-btn");
+    await btn.click();
+    await page.mouse.move(0, 0);
+    await expect(btn).toHaveAttribute("aria-expanded", "true");
+    await expect(why).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(why).toBeHidden();
   });
 });
