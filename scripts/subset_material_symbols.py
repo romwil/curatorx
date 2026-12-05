@@ -132,6 +132,12 @@ ICONS = sorted(
         "send",
         "drag_indicator",
         "logout",
+        # Auth sign-in (design/boards/auth/auth-sign-in)
+        "badge",
+        "devices",
+        "mail",
+        "passkey",
+        "password",
     }
 )
 

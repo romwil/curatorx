@@ -2,6 +2,7 @@ import type {JsonObject, JsParam} from "../api/types";
 /** Pure helpers for the multi-user login screen layout and copy. */
 
 export const AUTH_METHOD_ORDER = ["plex", "oidc", "local"];
+export const SIGN_IN_METHOD_ORDER = ["passkey", ...AUTH_METHOD_ORDER];
 
 /**
  * Stable display order for enabled auth methods.
@@ -17,6 +18,84 @@ export function resolveAuthMethods(authMethods: JsParam) {
       .filter(Boolean),
   );
   return AUTH_METHOD_ORDER.filter((method) => enabled.has(method));
+}
+
+/**
+ * Ordered sign-in methods for the Sign in screen.
+ * Passkey comes first when the server advertises it, followed by Plex, SSO, and local.
+ */
+export function resolveSignInMethods(authMethods: JsParam): string[] {
+  const enabled = new Set(
+    Array.from(authMethods || [])
+      .map((method) => String(method || "").trim().toLowerCase())
+      .filter(Boolean),
+  );
+  return SIGN_IN_METHOD_ORDER.filter((method) => enabled.has(method));
+}
+
+/**
+ * Subtitle under the Sign in heading (design/boards/auth/auth-sign-in).
+ */
+export function signInSubtitle(authMethods: JsParam): string {
+  const methods = resolveSignInMethods(authMethods);
+  if (methods.includes("passkey")) {
+    return "Welcome back. A passkey is the quickest: your phone or computer confirms it's you.";
+  }
+  if (methods.includes("plex")) {
+    return "Welcome back. Sign in with your Plex account to open your conversations and watchlist.";
+  }
+  return "Welcome back. Sign in to open your conversations and watchlist.";
+}
+
+/**
+ * Whether the server advertises device-code browser sign-in (/sign-in/code).
+ */
+export function hasDeviceCodeSignIn(features?: JsonObject | null): boolean {
+  if (!features) return false;
+  if (features.capabilities?.device_code) return true;
+  if (features.sign_in?.device_code_enabled) return true;
+  const methods = Array.isArray(features.auth_methods) ? features.auth_methods : [];
+  return methods.some((m) => String(m || "").trim().toLowerCase() === "device_code");
+}
+
+/**
+ * Show the username/password inputs immediately only when local password is the
+ * sole enabled sign-in method; otherwise keep them behind the "Username and password"
+ * button to match the sign-in board.
+ */
+export function shouldExpandLocalForm(authMethods: JsParam): boolean {
+  const methods = resolveSignInMethods(authMethods);
+  return methods.length === 1 && methods[0] === "local";
+}
+
+/**
+ * Extract an invite token from a pasted join URL, query string, or raw token.
+ * Always returns only the token string so callers navigate strictly to `/join?token=...`.
+ */
+export function parseInviteInput(raw: string): string {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "";
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      return (parsed.searchParams.get("token") || "").trim();
+    } catch {
+      return "";
+    }
+  }
+
+  if (trimmed.includes("token=")) {
+    const queryStart = trimmed.indexOf("?");
+    const query = queryStart >= 0 ? trimmed.slice(queryStart + 1) : trimmed;
+    const params = new URLSearchParams(query);
+    return (params.get("token") || "").trim();
+  }
+
+  if (/\s/.test(trimmed) || trimmed.includes("/")) {
+    return "";
+  }
+  return trimmed;
 }
 
 /**

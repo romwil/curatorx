@@ -1062,6 +1062,8 @@ type MockFeaturesOptions = FeatureFlags & {
   local_login_enabled?: boolean;
   oidc_provider_name?: string;
   auth_mode?: string;
+  /** Top-level `/api/features` capabilities map (e.g. `{ device_code: 1 }`). */
+  capabilities?: Record<string, number>;
   /** The signed-in profile as /api/features reports it (e.g. `{ ui_new_look: true }`). */
   user?: Record<string, unknown>;
 };
@@ -1074,6 +1076,7 @@ export async function mockFeatures(page: Page, features: MockFeaturesOptions = {
     local_login_enabled: localLoginOverride,
     oidc_provider_name: oidcProviderName,
     auth_mode: authModeOverride,
+    capabilities: capabilitiesOverride,
     user: featuresUser,
     ...featureFlags
   } = features;
@@ -1113,6 +1116,7 @@ export async function mockFeatures(page: Page, features: MockFeaturesOptions = {
           oidc_provider_name: oidcProviderName || "SSO",
         },
         seerr: { link_on_login: true, require_linked_user_for_requests: false },
+        ...(capabilitiesOverride ? { capabilities: capabilitiesOverride } : {}),
         ...(featuresUser ? { user: featuresUser } : {}),
       }),
     });
