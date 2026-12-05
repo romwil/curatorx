@@ -9,6 +9,7 @@ import {
   proposeAction,
 } from "../api/client";
 import BackLink from "../components/BackLink";
+import { useCuratorPageContext } from "../components/CuratorPanelProvider";
 import PosterArt from "../components/PosterArt";
 import TitleDetailLink from "../components/TitleDetailLink";
 import CuratorWhyCard from "../components/title/CuratorWhyCard";
@@ -98,6 +99,16 @@ export default function PersonPageNew() {
   const [cardActions, setCardActions] = useState<Record<string, CardAction>>({});
   const [notice, setNotice] = useState("");
   const beyondReq = useRef(0);
+
+  useCuratorPageContext(
+    person?.name && tmdbPersonId
+      ? {
+          type: "person",
+          id: String(tmdbPersonId),
+          title: String(person.name),
+        }
+      : null,
+  );
 
   // The parent keys this page by person, so state starts fresh for each one.
   useEffect(() => {

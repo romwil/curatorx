@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import BackLink from "../components/BackLink";
+import { useCuratorPageContext } from "../components/CuratorPanelProvider";
 import BulkLibraryDeleteDialog from "../components/BulkLibraryDeleteDialog";
 import MarkBadMediaDialog from "../components/MarkBadMediaDialog";
 import RemovalSummaryDialog from "../components/RemovalSummaryDialog";
@@ -46,6 +47,23 @@ function TitleDetailPageClassic() {
   });
 
   usePageName(loading ? "" : titlePageName(detail));
+
+  useCuratorPageContext(
+    detail && detail.title
+      ? {
+          type: "title",
+          id: String(
+            detail.rating_key ||
+              detail.plex_rating_key ||
+              detail.tmdb_id ||
+              itemId ||
+              "",
+          ),
+          title: String(detail.title),
+          year: detail.year ?? null,
+        }
+      : null,
+  );
 
   const interactions = useTitleDetailInteractions({
     detail,

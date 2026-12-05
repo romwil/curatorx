@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useCuratorPanel } from "./CuratorPanelProvider";
 import { useAuthGate } from "./UserMenu";
 import {
   buildPrimaryBottomNavItems,
@@ -19,6 +20,7 @@ const COMPOSER_SELECTOR = "[data-testid='composer-input']";
  */
 export default function PrimaryBottomNav() {
   const location = useLocation();
+  const { open: panelOpen, toggleCuratorPanel } = useCuratorPanel();
   const { role, isOwner, isYouth, multiUserEnabled, authReady, liveChannelsReady, authenticated } =
     useAuthGate({ redirect: false });
   const [composerFocused, setComposerFocused] = useState(false);
@@ -67,9 +69,28 @@ export default function PrimaryBottomNav() {
           <Link
             key={item.id}
             to={item.to}
-            className={`primary-bottom-nav-item${active ? " is-active" : ""}${ask ? " is-ask" : ""}`}
+            className={`primary-bottom-nav-item${active || (ask && panelOpen) ? " is-active" : ""}${ask ? " is-ask" : ""}`}
             data-testid={`bottom-nav-${item.id}`}
             aria-current={active ? "page" : undefined}
+            aria-expanded={ask && !active ? panelOpen : undefined}
+            onClick={
+              ask
+                ? (event) => {
+                    if (
+                      !active &&
+                      !event.defaultPrevented &&
+                      event.button === 0 &&
+                      !event.metaKey &&
+                      !event.ctrlKey &&
+                      !event.shiftKey &&
+                      !event.altKey
+                    ) {
+                      event.preventDefault();
+                      toggleCuratorPanel();
+                    }
+                  }
+                : undefined
+            }
           >
             <span className="material-symbols-outlined primary-bottom-nav-icon" aria-hidden="true">
               {item.icon}

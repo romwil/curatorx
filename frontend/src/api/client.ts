@@ -5,6 +5,7 @@ import type {
   ApiError,
   AuthMe,
   ChatMessage,
+  ChatPageContext,
   ChatThread,
   ExploreHubPayload,
   Features,
@@ -21,6 +22,8 @@ export type {
   ChatBlock,
   ChatContext,
   ChatMessage,
+  ChatPageContext,
+  ChatPageContextType,
   ChatThread,
   Persona,
   ExploreHubPayload,
@@ -1535,17 +1538,24 @@ export async function listJobs() {
 }
 
 export async function sendChat(
-  message: JsonObject,
+  message: string | JsonObject,
   lensId?: string,
   {
     timeoutMs = CHAT_TIMEOUT_MS,
     sessionId: explicitSessionId,
     personaId,
-  }: { timeoutMs?: number; sessionId?: string; personaId?: string } = {},
+    context,
+  }: {
+    timeoutMs?: number;
+    sessionId?: string;
+    personaId?: string;
+    context?: ChatPageContext | null;
+  } = {},
 ) {
   const body: JsonObject = { message, session_id: explicitSessionId || sessionId() };
   if (lensId) body.lens_id = lensId;
   if (personaId) body.persona_id = personaId;
+  if (context && context.type && context.id) body.context = context;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -1578,6 +1588,7 @@ export async function sendChatStream(
   {
     sessionId: sid,
     personaId,
+    context,
     onToken,
     onToolCall,
     onDone,
@@ -1586,6 +1597,7 @@ export async function sendChatStream(
   }: {
     sessionId?: string;
     personaId?: string;
+    context?: ChatPageContext | null;
     onToken?: (payload: JsonObject) => void;
     onToolCall?: (payload: JsonObject) => void;
     onDone?: (payload: JsonObject) => void;
@@ -1595,6 +1607,7 @@ export async function sendChatStream(
 ) {
   const body: JsonObject = { message, session_id: sid || sessionId() };
   if (personaId) body.persona_id = personaId;
+  if (context && context.type && context.id) body.context = context;
 
   const response = await fetch(`${API}/chat/stream`, {
     method: "POST",
