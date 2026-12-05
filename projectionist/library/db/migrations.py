@@ -349,6 +349,46 @@ def _user_title_progress(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) 
     sync_with_connection(conn)
 
 
+def _household_messages(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
+    """Owner notes to the household (design/specs/system.md §3): the message, who
+    closed its banner, and the ``household-message`` inbox kind."""
+    del db
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS household_messages (
+            id TEXT PRIMARY KEY,
+            body TEXT NOT NULL,
+            from_user_id TEXT,
+            audience TEXT NOT NULL DEFAULT 'everyone',
+            member_ids_json TEXT NOT NULL DEFAULT '[]',
+            banner INTEGER NOT NULL DEFAULT 1,
+            via_mail INTEGER NOT NULL DEFAULT 0,
+            via_push INTEGER NOT NULL DEFAULT 0,
+            created_at REAL NOT NULL,
+            expires_at REAL NOT NULL,
+            withdrawn_at REAL,
+            FOREIGN KEY (from_user_id) REFERENCES users(id) ON DELETE SET NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_household_messages_created ON household_messages(created_at DESC)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS household_message_dismissals (
+            message_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            dismissed_at REAL NOT NULL,
+            PRIMARY KEY (message_id, user_id),
+            FOREIGN KEY (message_id) REFERENCES household_messages(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+        """
+    )
+    _widen_notification_kind(conn, "household-message")
+
+
 def _ui_new_look(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
     """Per-profile "New look" switch for the redesigned UI. Off by default."""
     del db
@@ -641,6 +681,7 @@ def _build_migrations() -> List[Migration]:
         (74, "play_through_just_for_me", _play_through_just_for_me),
         (75, "ui_new_look", _ui_new_look),
         (76, "user_title_progress", _user_title_progress),
+        (77, "household_messages", _household_messages),
     ]
 
 
