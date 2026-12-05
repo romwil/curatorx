@@ -77,6 +77,18 @@
             ],
             "title": "Clear Weather Location"
           },
+          "curator_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curator Id"
+          },
           "default_page": {
             "anyOf": [
               {
@@ -88,6 +100,18 @@
               }
             ],
             "title": "Default Page"
+          },
+          "default_persona_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Persona Id"
           },
           "email_muted_kinds": {
             "anyOf": [

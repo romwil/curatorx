@@ -139,6 +139,8 @@ ICONS = sorted(
         "mail",
         "passkey",
         "password",
+        # Explore tag pages (design/boards/more/explore-tag)
+        "sort",
     }
 )
 

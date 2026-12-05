@@ -40,6 +40,13 @@ const ROUTE_TITLES: RouteTitleEntry[] = [
   { pattern: "/explore/browse", title: () => "Browse" },
   { pattern: "/explore/engagement", title: () => "My Journey" },
   {
+    pattern: "/explore/tag/:kind/:slug",
+    title: ({ slug }) => {
+      const label = titleCaseSlug(slug);
+      return label ? `${label} — Explore` : "Explore";
+    },
+  },
+  {
     pattern: "/explore/section/:sectionId",
     title: ({ sectionId }) => {
       const label = titleCaseSlug(sectionId);
@@ -97,6 +104,7 @@ const ROUTE_TITLES: RouteTitleEntry[] = [
   { pattern: "/settings/profile", title: () => "Profile" },
   { pattern: "/settings/playback", title: () => "Playback" },
   { pattern: "/settings/voice", title: () => "Voice" },
+  { pattern: "/settings/curator", title: () => "Your curator" },
   { pattern: "/settings/taste", title: () => "Taste" },
   { pattern: "/settings/notifications", title: () => "Notifications" },
   { pattern: "/settings/watchlist", title: () => "Watchlist Settings" },
