@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import AppNav, { AppNavToggle } from "../AppNav";
 import ProjectionistBrand from "./ProjectionistBrand";
 import BellMenu from "../BellMenu";
+import { useCuratorPanel } from "../CuratorPanelProvider";
 import UserMenu from "../UserMenu";
 import OfflineBar from "../OfflineBar";
 import { ROUTES } from "../../lib/backNav.js";
@@ -69,6 +70,8 @@ export default function PrimaryTopbar({
   adminBadges = null,
 }: PrimaryTopbarProps) {
   const location = useLocation();
+  const { open: panelOpen, toggleCuratorPanel } = useCuratorPanel();
+  const isOnChat = location.pathname === "/chat" || location.pathname.startsWith("/chat/");
   const items = buildPrimaryNavItems({
     role,
     isOwner,
@@ -158,6 +161,21 @@ export default function PrimaryTopbar({
             })}
           </div>
           <div className="app-topbar-cluster" data-testid="app-topbar-cluster">
+            {!isOnChat ? (
+              <button
+                type="button"
+                className={`app-topbar-icon${panelOpen ? " is-active" : ""}`}
+                data-testid="topbar-ask-panel-btn"
+                aria-label="Ask the curator"
+                aria-expanded={panelOpen}
+                data-tooltip="Ask the curator"
+                onClick={() => toggleCuratorPanel()}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  auto_awesome
+                </span>
+              </button>
+            ) : null}
             {showThemeToggle && uiTheme != null ? (
               <button
                 type="button"

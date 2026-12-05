@@ -99,6 +99,15 @@ export type ChatContext = JsonObject & {
   inferred_label?: string;
 };
 
+export type ChatPageContextType = "title" | "person" | "channel" | "episode" | "page";
+
+export type ChatPageContext = {
+  type: ChatPageContextType;
+  id: string;
+  title?: string;
+  position_s?: number;
+};
+
 export type AuthUser = JsonObject & {
   id?: string;
   username?: string;

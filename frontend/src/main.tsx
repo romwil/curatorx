@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import AppRoutes from "./AppRoutes";
 import { BulkActionProgressProvider } from "./components/BulkActionProgress";
+import { CuratorPanelProvider } from "./components/CuratorPanelProvider";
 import { TitleDetailOverlayProvider } from "./components/TitleDetailOverlayProvider";
 import ToastStack from "./components/ToastStack";
 import BackSoonScreen from "./components/BackSoonScreen";
@@ -38,12 +39,14 @@ createRoot(rootEl).render(
     <BrowserRouter>
       <BulkActionProgressProvider>
         <TitleDetailOverlayProvider>
-          <WhatsNewGate />
-          <LiveStickyOsd />
-          <AppRoutes />
-          <InAppPlaybackHost />
-          <ToastStack />
-          <BackSoonScreen />
+          <CuratorPanelProvider>
+            <WhatsNewGate />
+            <LiveStickyOsd />
+            <AppRoutes />
+            <InAppPlaybackHost />
+            <ToastStack />
+            <BackSoonScreen />
+          </CuratorPanelProvider>
         </TitleDetailOverlayProvider>
       </BulkActionProgressProvider>
     </BrowserRouter>

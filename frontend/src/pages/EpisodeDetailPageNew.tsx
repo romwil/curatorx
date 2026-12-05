@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getLibraryEpisode, setLibraryItemWatched } from "../api/client";
+import { useCuratorPageContext } from "../components/CuratorPanelProvider";
 import PosterArt from "../components/PosterArt";
 import AppShell from "../layouts/AppShell";
 import { usePageName } from "../hooks/useRouteAnnounce";
@@ -159,6 +160,16 @@ export default function EpisodeDetailPageNew() {
           code: formatEpisodeCode(season, number),
         })
       : "",
+  );
+
+  useCuratorPageContext(
+    episode && ratingKey
+      ? {
+          type: "episode",
+          id: ratingKey,
+          title: show?.title && episode?.title ? `${show.title}: ${episode.title}` : String(episode.title || show?.title || ""),
+        }
+      : null,
   );
 
   const shell = (children: React.ReactNode) => (

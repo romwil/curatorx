@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useCuratorPanel } from "../CuratorPanelProvider";
 import {
   contrastInkForHex,
   normalizeCurator,
@@ -33,6 +34,7 @@ export default function CuratorWhyCard({
   className = "",
   testId = "td-curator-card",
 }: CuratorWhyCardProps) {
+  const { openCuratorPanel } = useCuratorPanel();
   const sentence = String(reason?.sentence || "").trim();
   if (!sentence) return null;
 
@@ -83,7 +85,24 @@ export default function CuratorWhyCard({
       </p>
 
       <div className="td-curator-footer">
-        <Link className="td-curator-ask" to={chatTo} data-testid={`${testId}-ask`}>
+        <Link
+          className="td-curator-ask"
+          to={chatTo}
+          data-testid={`${testId}-ask`}
+          onClick={(event) => {
+            if (
+              !event.defaultPrevented &&
+              event.button === 0 &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              !event.shiftKey &&
+              !event.altKey
+            ) {
+              event.preventDefault();
+              openCuratorPanel({ prefill: prompt });
+            }
+          }}
+        >
           <span>Ask {identity.name} more</span>
           <span className="material-symbols-outlined td-icon-sm" aria-hidden="true">
             chevron_right

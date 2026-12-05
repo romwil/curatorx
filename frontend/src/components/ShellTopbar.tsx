@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import AccountMenu from "./AccountMenu";
 import ProjectionistBrand from "./ProjectionistBrand";
 import BellMenu from "./BellMenu";
+import { useCuratorPanel } from "./CuratorPanelProvider";
 import OfflineBar from "./OfflineBar";
 import { useInboxUnreadCount } from "../hooks/useInboxUnreadCount";
 import { buildShellNav, isPrimaryNavActive } from "../lib/primaryNav.js";
@@ -58,6 +59,7 @@ export default function PrimaryTopbar({
   showUserMenu = true,
 }: PrimaryTopbarProps) {
   const location = useLocation();
+  const { open: panelOpen, toggleCuratorPanel } = useCuratorPanel();
   const fetchedUnread = useInboxUnreadCount({ enabled: authReady && inboxUnreadCount == null });
   const unread = inboxUnreadCount ?? fetchedUnread;
   const { tabs, action, inbox } = buildShellNav({
@@ -95,9 +97,24 @@ export default function PrimaryTopbar({
           {action ? (
             <Link
               to={action.to}
-              className={`shell-ask${askActive ? " is-active" : ""}`}
+              className={`shell-ask${askActive || panelOpen ? " is-active" : ""}`}
               data-testid={action.testId}
               aria-current={askActive ? "page" : undefined}
+              aria-expanded={askActive ? undefined : panelOpen}
+              onClick={(event) => {
+                if (
+                  !askActive &&
+                  !event.defaultPrevented &&
+                  event.button === 0 &&
+                  !event.metaKey &&
+                  !event.ctrlKey &&
+                  !event.shiftKey &&
+                  !event.altKey
+                ) {
+                  event.preventDefault();
+                  toggleCuratorPanel();
+                }
+              }}
             >
               <span className="material-symbols-outlined" aria-hidden="true">
                 {action.icon}
