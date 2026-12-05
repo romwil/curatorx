@@ -98,6 +98,7 @@ const SECTION_TITLES: Record<string, string> = {
 const SECTION_LEADS: Record<string, string> = {
   connections: "The services Projectionist talks to. Keys are stored encrypted and never shown again.",
   libraries: "Sync, Arr jobs, repair, and Plex mapping in one hub.",
+  household: "Everyone in the household, their curator, and what they can see.",
   advanced: "Integrations & keys",
 };
 
