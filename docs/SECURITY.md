@@ -64,6 +64,8 @@ There is **no** `/api/auth/` prefix leak. Ingress matches **explicit method+path
 | `POST` | `/api/devices/pair/issue` | Apple TV sign-in code. Short code, expiry, pending id. No library data, no device credential. Rate limited |
 | `POST` | `/api/devices/pair/rotate` | New code for a pending id. The previous code dies. Unknown or already claimed: tell the TV to issue again |
 | `GET` | `/api/devices/pair/pending/{id}` | Pattern match, like the Plex PIN poll. Pending, or the device credential **once** after claim. Not a library read |
+| `POST` | `/api/auth/device-code` | Browser code sign-in. Short 6-character code (5-minute TTL) plus a 192-bit poll token. No session or account data. Rate limited |
+| `GET` | `/api/auth/device-code/{poll_token}` | Pattern match. Pending, or sets the browser session cookie **once** after a signed-in member approves the code at `/link`. Unknown, expired, or spent tokens all answer 410 |
 | `GET` | `/api/playback/sessions/{id}/{token}/…` | Pattern match. The token in the path is the credential for that session's playlist and segments. Opening the session, progress, and stop still need a member credential. A missing or wrong token is **404**, not a library listing |
 
 Not public: `GET /api/auth/me`, `POST /api/auth/local/register`, `GET /api/guest/tour` (404), whole `/api/auth/` prefix, setup wizard endpoints after ACTIVE_MODE (404). `/api/webhooks/*` stays **secret-gated** (S8). `/mcp` stays **API-key-gated** — do not publish MCP on the WAN hostname.
