@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { toast, type ToastTone } from "../lib/toast";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useAnchoredPopover } from "../hooks/useAnchoredPopover";
@@ -72,8 +73,6 @@ export default function PosterActionMenu({
   const [reportOpen, setReportOpen] = useState(false);
   const [badMediaOpen, setBadMediaOpen] = useState(false);
   const [badMediaLoading, setBadMediaLoading] = useState(false);
-  const [flash, setFlash] = useState("");
-  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Optimistic overlay so the menu label + card reflect a completed scrobble
   // without waiting on a parent refresh.
   const [watchPatch, setWatchPatch] = useState<any | null>(null);
@@ -89,18 +88,11 @@ export default function PosterActionMenu({
   const effectiveItem = watchPatch ? { ...item, ...watchPatch } : item;
   const watchAction = posterWatchAction(effectiveItem, { role, multiUserEnabled });
 
-  useEffect(() => {
-    return () => {
-      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    };
-  }, []);
 
-  function flashStatus(message: any) {
+  function flashStatus(message: any, tone: ToastTone = "info") {
     setOpen(false);
     setListOpen(false);
-    setFlash(message);
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    flashTimerRef.current = setTimeout(() => setFlash(""), 2800);
+    toast({ id: "poster-action-flash", text: message, tone, testId: "poster-action-flash" });
   }
 
   async function openLists() {
@@ -109,7 +101,7 @@ export default function PosterActionMenu({
       const payload = await listCuratedLists();
       setLists(payload?.items || payload || []);
     } catch (error: unknown) {
-      flashStatus((error as { message?: string }).message || "Could not load lists.");
+      flashStatus((error as { message?: string }).message || "Could not load lists.", "error");
     }
   }
 
@@ -124,7 +116,7 @@ export default function PosterActionMenu({
       });
       flashStatus(`Added to ${list.name || "list"}.`);
     } catch (error: unknown) {
-      flashStatus((error as { message?: string }).message || "Could not add to list.");
+      flashStatus((error as { message?: string }).message || "Could not add to list.", "error");
     }
   }
 
@@ -134,7 +126,7 @@ export default function PosterActionMenu({
       else await addWatchlistPin({ tmdb_id: item?.tmdb_id, tvdb_id: item?.tvdb_id, media_type: item?.media_type, title: item?.title });
       flashStatus(pinned ? "Removed from watchlist." : "Pinned to watchlist.");
     } catch (error: unknown) {
-      flashStatus((error as { message?: string }).message || "Could not update watchlist.");
+      flashStatus((error as { message?: string }).message || "Could not update watchlist.", "error");
     }
   }
 
@@ -159,7 +151,7 @@ export default function PosterActionMenu({
           : "";
       flashStatus(nextWatched ? `Marked as watched${plexNote}.` : `Marked as unwatched${plexNote}.`);
     } catch (error: unknown) {
-      flashStatus((error as { message?: string }).message || "Could not update watched state.");
+      flashStatus((error as { message?: string }).message || "Could not update watched state.", "error");
     }
   }
 
@@ -179,7 +171,7 @@ export default function PosterActionMenu({
       await deleteLibraryItems([item.rating_key || item.plex_rating_key]);
       flashStatus("Removed from the Projectionist index.");
     } catch (error: unknown) {
-      flashStatus((error as { message?: string }).message || "Could not remove title.");
+      flashStatus((error as { message?: string }).message || "Could not remove title.", "error");
     }
   }
 
@@ -195,7 +187,7 @@ export default function PosterActionMenu({
       setBadMediaOpen(false);
       flashStatus("Asked Radarr/Sonarr to replace the bad file. No exclusion added.");
     } catch (error: unknown) {
-      flashStatus((error as { message?: string }).message || "Could not mark media for replacement.");
+      flashStatus((error as { message?: string }).message || "Could not mark media for replacement.", "error");
     } finally {
       setBadMediaLoading(false);
     }
@@ -238,19 +230,11 @@ export default function PosterActionMenu({
     document.body,
   ) : null;
 
-  const flashToast = flash && typeof document !== "undefined" ? createPortal(
-    <div className="menu-action-flash" role="status" aria-live="polite" data-testid="poster-action-flash">
-      {flash}
-    </div>,
-    document.body,
-  ) : null;
-
   return <div className="poster-action-menu" ref={rootRef}>
     <button type="button" className="poster-action-grip" aria-label={`Actions for ${item?.title || "title"}`} aria-expanded={open} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setOpen((value: any) => !value); }}>
       <span aria-hidden="true">⋮</span>
     </button>
     {popover}
-    {flashToast}
     <ReportMediaIssueModal item={item} open={reportOpen} onClose={() => setReportOpen(false)} onReported={() => flashStatus("Issue reported to the owner queue.")} />
     <MarkBadMediaDialog
       open={badMediaOpen}
