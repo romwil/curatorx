@@ -1,8 +1,8 @@
 import { Link, useLocation } from "react-router-dom";
 import AccountMenu from "./AccountMenu";
-import OfflineBar from "./OfflineBar";
 import ProjectionistBrand from "./ProjectionistBrand";
-import InboxBadgeButton from "./InboxBadgeButton";
+import BellMenu from "./BellMenu";
+import OfflineBar from "./OfflineBar";
 import { useInboxUnreadCount } from "../hooks/useInboxUnreadCount";
 import { buildShellNav, isPrimaryNavActive } from "../lib/primaryNav.js";
 
@@ -106,12 +106,7 @@ export default function PrimaryTopbar({
             </Link>
           ) : null}
           {inbox ? (
-            <InboxBadgeButton
-              unreadCount={unread}
-              to={inbox.to}
-              className="shell-icon-button"
-              active={isPrimaryNavActive(inbox, location.pathname)}
-            />
+            <BellMenu unreadCount={unread} isOwner={isOwner} className="shell-icon-button" />
           ) : null}
           {showUserMenu ? (
             <AccountMenu

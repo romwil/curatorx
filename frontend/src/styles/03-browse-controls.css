@@ -1010,13 +1010,6 @@
   background: var(--accent-soft);
 }
 
-.status-dock-chime-toggle {
-  justify-self: end;
-  padding: 4px 8px;
-  font-size: 14px;
-  line-height: 1;
-}
-
 .viewport .turnstyle-track {
   display: grid;
   grid-auto-flow: row;
