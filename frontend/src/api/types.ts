@@ -148,12 +148,32 @@ export type PlaybackQualityMetadata = {
   available: PlaybackQualityStep[];
 };
 
+export type PlaybackSubtitlePosition = "bottom" | "top";
+export type PlaybackSubtitleSize = "small" | "medium" | "large";
+export type PlaybackDefaultQuality = "auto" | "original" | "2160p" | "1080p" | "720p" | "480p";
+export type AutoplayCountdownSeconds = 5 | 8 | 15;
+
+export type PlaybackPrefs = {
+  subtitles_default: boolean;
+  subtitle_language: string;
+  subtitle_position: PlaybackSubtitlePosition;
+  subtitle_size: PlaybackSubtitleSize;
+  audio_language: string;
+  autoplay_next: boolean;
+  autoplay_countdown_s: AutoplayCountdownSeconds;
+  still_watching_after: number;
+  default_quality: PlaybackDefaultQuality;
+};
+
+export type PlaybackPrefsPatch = Partial<PlaybackPrefs>;
+
 export type AuthUser = JsonObject & {
   id?: string;
   username?: string;
   role?: string;
   is_youth?: boolean;
   disabled?: boolean;
+  playback?: Partial<PlaybackPrefs>;
 };
 
 export type FeatureFlags = JsonObject & {

@@ -110,18 +110,24 @@ import LibraryPlayerOsd from "./LibraryPlayerOsd";
 import LibraryPlayerOsdNew from "./LibraryPlayerOsdNew";
 import ReportMediaIssueModal from "../ReportMediaIssueModal";
 import { useNewLook } from "../../hooks/useNewLook";
+import { normalizePlaybackPrefs } from "../../api/playbackPrefs";
+import type { PlaybackPrefs } from "../../api/types";
 import { loadAuthSnapshot, peekAuthSnapshot } from "../../lib/authGate.js";
 import { isEditableShortcutTarget } from "../../lib/shortcutsKeymap";
 import { libraryEpisodePath, titleDetailPath } from "../../lib/titleLinks";
 import {
-  UP_NEXT_COUNTDOWN_S,
   WATCH_LONG_SKIP_SECONDS,
   WATCH_SKIP_SECONDS,
   clampVolume,
   createShiftHold,
   formatWatchDuration,
+  isStillWatchingContinueKey,
+  loadAutoplayStreak,
   loadSubtitleStyle,
+  persistAutoplayStreak,
   persistSubtitleStyle,
+  resolveAutoplayCountdownSeconds,
+  shouldPromptStillWatching,
   skipIntroVisible,
   speedLabel,
   stepPlaybackSpeed,
@@ -146,6 +152,20 @@ import {
 function watchProfileId() {
   const snap: any = peekAuthSnapshot();
   return snap?.user?.id ?? "";
+}
+
+function playbackPrefsFromSnap(snap: any): PlaybackPrefs {
+  const user = snap?.user;
+  const isYouth = Boolean(snap?.isYouth ?? user?.is_youth);
+  return normalizePlaybackPrefs(user?.playback, isYouth);
+}
+
+function watchShowKey(session: any): string {
+  return (
+    String(session?.show_rating_key || session?.show_title || "")
+      .trim()
+      .toLowerCase() || "episode"
+  );
 }
 
 function displayHeadline(session: any) {
@@ -318,6 +338,24 @@ export default function LibraryPlayer({
   const [upNextStillFailed, setUpNextStillFailed] = useState(false);
   const [upNextSince, setUpNextSince] = useState(0);
   const [upNextTick, setUpNextTick] = useState(0);
+  const [stillWatchingOpen, setStillWatchingOpen] = useState(false);
+  const stillWatchingOpenRef = useRef(stillWatchingOpen);
+  stillWatchingOpenRef.current = stillWatchingOpen;
+  const stillWatchingTriggeredRef = useRef(false);
+  const [autoplayStreak, setAutoplayStreak] = useState<number>(() =>
+    location.state?.autoplayed
+      ? Math.max(0, Math.floor(Number(location.state?.autoplayStreak) || 0))
+      : 0,
+  );
+  const autoplayStreakRef = useRef(autoplayStreak);
+  autoplayStreakRef.current = autoplayStreak;
+  const userInteractedRef = useRef(false);
+  const [playbackPrefs, setPlaybackPrefs] = useState<PlaybackPrefs>(() =>
+    playbackPrefsFromSnap(peekAuthSnapshot()),
+  );
+  const [playbackPrefsLoaded, setPlaybackPrefsLoaded] = useState<boolean>(() =>
+    Boolean(peekAuthSnapshot()),
+  );
   const [skipFlash, setSkipFlash] = useState("");
   const upNextFiredRef = useRef(false);
   const lastSubRef = useRef<any>(null);
@@ -369,6 +407,16 @@ export default function LibraryPlayer({
     setUpNextStillFailed(false);
     setUpNextSince(0);
     upNextFiredRef.current = false;
+    setStillWatchingOpen(false);
+    stillWatchingTriggeredRef.current = false;
+    userInteractedRef.current = false;
+    const incomingStreak = location.state?.autoplayed
+      ? Math.max(0, Math.floor(Number(location.state?.autoplayStreak) || 0))
+      : 0;
+    autoplayStreakRef.current = incomingStreak;
+    setAutoplayStreak(incomingStreak);
+    setNowMs(0);
+    setDurationMs(0);
     setEnded(false);
     setEndNote("");
     setError("");
@@ -410,6 +458,18 @@ export default function LibraryPlayer({
   const [subDelay, setSubDelay] = useState(() => loadSubtitleDelay(profileId, subtitleKey));
   const [burnInTracks, setBurnInTracks] = useState<any[]>([]);
 
+  const showKey = watchShowKey(session);
+  const showKeyRef = useRef(showKey);
+  showKeyRef.current = showKey;
+
+  const resetAutoplayStreak = useCallback(() => {
+    userInteractedRef.current = true;
+    autoplayStreakRef.current = 0;
+    setAutoplayStreak(0);
+    const memberId = profileIdRef.current || String(watchProfileId() || "").trim();
+    persistAutoplayStreak(memberId, showKeyRef.current, 0);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     loadAuthSnapshot()
@@ -417,12 +477,37 @@ export default function LibraryPlayer({
         if (cancelled) return;
         const nextId = String(snap?.user?.id ?? "").trim();
         setProfileId(nextId);
+        setPlaybackPrefs(playbackPrefsFromSnap(snap));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setPlaybackPrefsLoaded(true);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!session || session.media_type !== "episode") return;
+    const memberId = profileIdRef.current || String(watchProfileId() || "").trim();
+    if (userInteractedRef.current) {
+      persistAutoplayStreak(memberId, showKey, 0);
+      return;
+    }
+    if (location.state?.autoplayed) {
+      const fromState = Math.max(0, Math.floor(Number(location.state?.autoplayStreak) || 0));
+      const resolved = fromState > 0 ? fromState : loadAutoplayStreak(memberId, showKey);
+      autoplayStreakRef.current = resolved;
+      setAutoplayStreak(resolved);
+      persistAutoplayStreak(memberId, showKey, resolved);
+    } else {
+      autoplayStreakRef.current = 0;
+      setAutoplayStreak(0);
+      persistAutoplayStreak(memberId, showKey, 0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync streak when loaded episode changes
+  }, [session?.rating_key, session?.media_type, profileId, showKey]);
 
   useEffect(() => {
     setSubDelay(loadSubtitleDelay(profileId, subtitleKey));
@@ -1466,9 +1551,13 @@ export default function LibraryPlayer({
 
   useEffect(() => {
     function onWindowKey(event: any) {
+      if (stillWatchingOpenRef.current) return;
       // Focused player (and its scrubber) already receive keydown on the stage.
       const root = document.querySelector("[data-testid='library-player']");
       if (root?.contains(event.target)) return;
+      if (!isPlayShortcutBlockedTarget(event.target) && !isEditableShortcutTarget(event.target)) {
+        if (isStillWatchingContinueKey(event)) playKeyRef.current.resetAutoplayStreak?.();
+      }
       if (playKeyRef.current.handleSubtitleTimingKey?.(event)) return;
       dispatchLibraryPlayKey(event, playKeyRef.current);
     }
@@ -2016,6 +2105,7 @@ export default function LibraryPlayer({
   }
 
   function skipBy(deltaSeconds: any, { preferLocal = true } = {}) {
+    resetAutoplayStreak();
     const video = videoRef.current;
     const titleDuration = durationMs > 0 ? durationMs / 1000 : 0;
     const duration = titleDuration || video?.duration || 0;
@@ -2060,6 +2150,7 @@ export default function LibraryPlayer({
   }
 
   function beginScrub(event: any) {
+    resetAutoplayStreak();
     // Do not setPointerCapture. On iPad Safari, capturing the range input
     // steals the gesture and pointerup never arrives, so the scrub flag stays
     // set and playback stops updating.
@@ -2082,6 +2173,7 @@ export default function LibraryPlayer({
   }
 
   async function togglePlayback() {
+    resetAutoplayStreak();
     if (pictureHoldRef.current) return;
     if (status === "loading" || status === "error" || resumeOpen) return;
     const video = videoRef.current;
@@ -2131,6 +2223,7 @@ export default function LibraryPlayer({
     onFullscreen: toggleFullscreen,
     skipSeconds: newLook ? WATCH_SKIP_SECONDS : SKIP_SECONDS,
     handleSubtitleTimingKey,
+    resetAutoplayStreak,
   };
 
   async function enterPiP() {
@@ -2169,6 +2262,7 @@ export default function LibraryPlayer({
   }
 
   function leaveWatch() {
+    resetAutoplayStreak();
     setMoreOpen(false);
     stopSession();
     if (popout) {
@@ -2313,7 +2407,9 @@ export default function LibraryPlayer({
   }
 
   function handleKeyDown(event: any, { toggleFullscreen: fs, video, bumpOsd }: any) {
+    if (stillWatchingOpenRef.current) return;
     if (isPlayShortcutBlockedTarget(event.target) || isEditableShortcutTarget(event.target)) return;
+    if (isStillWatchingContinueKey(event)) resetAutoplayStreak();
     if (newLook) {
       handleNewLookKey(event, { toggleFullscreen: fs, bumpOsd });
       return;
@@ -2365,23 +2461,46 @@ export default function LibraryPlayer({
   const nextDecision = nextEpisodeEndCardAction(next, key);
   const endCardMessage = endNote || (nextDecision.action === "message" ? nextDecision.message : "");
 
-  function playNextEpisode() {
+  function playNextEpisode(options: { autoplayed?: boolean } = {}) {
+    const isAuto = Boolean(options.autoplayed);
+    const memberId = profileIdRef.current || String(watchProfileId() || "").trim();
+    const nextStreak = isAuto ? autoplayStreakRef.current + 1 : 0;
+    if (!isAuto) {
+      userInteractedRef.current = true;
+    }
+    autoplayStreakRef.current = nextStreak;
+    setAutoplayStreak(nextStreak);
+    persistAutoplayStreak(memberId, showKeyRef.current, nextStreak);
     runNextEpisodeEndCard(next, key, {
-      navigate: (path: any) => navigate(path, { state: { autoplayNext: true } }),
+      navigate: (path: any) =>
+        navigate(path, {
+          state: {
+            autoplayNext: true,
+            autoplayed: isAuto,
+            autoplayStreak: nextStreak,
+          },
+        }),
       onMessage: setEndNote,
     });
   }
 
   function backToExplore() {
+    resetAutoplayStreak();
     stopSession();
     runEndCardBackToExplore({ navigate });
   }
-  const showOsd = !resumeOpen && !ended;
+  const showOsd = !resumeOpen && !ended && !stillWatchingOpen;
   const playing = status === "playing";
   const showCenterPlay =
     showOsd && !playing && !error && status !== "loading" && Boolean(session) && centerPlayOn;
   const pausedFrameClean =
-    Boolean(session) && status === "paused" && !osdOpen && !centerPlayOn && !resumeOpen && !ended;
+    Boolean(session) &&
+    status === "paused" &&
+    !osdOpen &&
+    !centerPlayOn &&
+    !resumeOpen &&
+    !ended &&
+    !stillWatchingOpen;
   const closePlace = playerClosePlacement();
   const durationS = durationMs / 1000 || 0;
   const bufferedPct = durationS ? Math.round((bufferedEndS / durationS) * 100) : 0;
@@ -2390,6 +2509,8 @@ export default function LibraryPlayer({
   const headline = displayHeadline(session);
   const metaLine = displayMeta(session);
   const forceOsd = moreOpen || ccOpen || topMoreOpen;
+  const autoplayEnabled = playbackPrefs.autoplay_next;
+  const countdownSeconds = resolveAutoplayCountdownSeconds(playbackPrefs.autoplay_countdown_s);
   const introMarker = session?.markers?.intro ?? null;
   const creditsMs = upNextCreditsMs(session?.markers);
   const upNext = newLook
@@ -2400,17 +2521,42 @@ export default function LibraryPlayer({
         creditsMs,
       })
     : { pill: false, card: false };
-  const upNextCard = upNext.card && !upNextDismissed && !ended && !resumeOpen && !error;
+  const willPromptStillWatching =
+    playbackPrefsLoaded &&
+    autoplayEnabled &&
+    shouldPromptStillWatching({
+      streak: autoplayStreak,
+      stillWatchingAfter: playbackPrefs.still_watching_after,
+    });
+  const upNextCard =
+    upNext.card &&
+    !upNextDismissed &&
+    !ended &&
+    !resumeOpen &&
+    !error &&
+    !stillWatchingOpen &&
+    !willPromptStillWatching;
+  const shouldOpenStillWatching =
+    newLook &&
+    upNext.card &&
+    !upNextDismissed &&
+    !ended &&
+    !resumeOpen &&
+    !error &&
+    !stillWatchingOpen &&
+    !stillWatchingTriggeredRef.current &&
+    willPromptStillWatching;
   const showSkipIntro =
     newLook &&
     !ended &&
     !resumeOpen &&
     !error &&
     !upNextCard &&
+    !stillWatchingOpen &&
     skipIntroVisible({ nowMs, intro: introMarker });
   const upNextLeft = upNextSince
-    ? Math.max(0, UP_NEXT_COUNTDOWN_S - Math.floor((Date.now() - upNextSince + upNextTick * 0) / 1000))
-    : UP_NEXT_COUNTDOWN_S;
+    ? Math.max(0, countdownSeconds - Math.floor((Date.now() - upNextSince + upNextTick * 0) / 1000))
+    : countdownSeconds;
   const nextEp = next && typeof next === "object" ? next : null;
   const nextNumber = upNextEpisodeCode(nextEp);
   const nextRuntime = formatWatchDuration(nextEp?.duration_ms);
@@ -2467,7 +2613,35 @@ export default function LibraryPlayer({
   function playNextNow() {
     upNextFiredRef.current = true;
     setUpNextDismissed(true);
-    playNextEpisode();
+    playNextEpisode({ autoplayed: false });
+  }
+
+  function continueFromStillWatching() {
+    resetAutoplayStreak();
+    setStillWatchingOpen(false);
+    if (nextDecision.action === "play") {
+      playNextNow();
+      return;
+    }
+    const video = videoRef.current;
+    if (video && video.paused) {
+      video
+        .play?.()
+        .then(() => setStatus("playing"))
+        .catch(() => {});
+    }
+  }
+
+  function leaveFromStillWatching() {
+    resetAutoplayStreak();
+    setStillWatchingOpen(false);
+    if (!popout && titleHref) {
+      setMoreOpen(false);
+      stopSession();
+      navigate(titleHref);
+      return;
+    }
+    leaveWatch();
   }
 
   function skipIntro() {
@@ -2724,30 +2898,77 @@ export default function LibraryPlayer({
     };
   }, [newLook]);
 
+  // After N consecutive autoplayed episodes with no user input, pause and ask
+  // "Still watching?" instead of auto-advancing again.
+  useEffect(() => {
+    if (!shouldOpenStillWatching) return;
+    stillWatchingTriggeredRef.current = true;
+    setStillWatchingOpen(true);
+    const video = videoRef.current;
+    if (video && !video.paused) {
+      try {
+        video.pause();
+      } catch {
+        // ignore
+      }
+      sendProgress("paused", video);
+    }
+    setStatus("paused");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sendProgress reads refs
+  }, [shouldOpenStillWatching]);
+
+  const continueFromStillWatchingRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    continueFromStillWatchingRef.current = continueFromStillWatching;
+  });
+
+  useEffect(() => {
+    if (!stillWatchingOpen) return undefined;
+    const onStillWatchingKey = (event: KeyboardEvent) => {
+      if (isEditableShortcutTarget(event.target)) return;
+      if (!isStillWatchingContinueKey(event)) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest("[data-testid='pl-still-watching-back']") &&
+        (event.key === "Enter" || event.key === " ")
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      continueFromStillWatchingRef.current();
+    };
+    window.addEventListener("keydown", onStillWatchingKey, true);
+    return () => window.removeEventListener("keydown", onStillWatchingKey, true);
+  }, [stillWatchingOpen]);
+
   // The countdown's own timer plays the next episode at zero. Firing from a
   // render-derived effect missed zero now and then (the ring read 0 and nothing
   // happened), so the timer that drives the ring also decides when it ends.
-  const playNextEpisodeRef = useRef<() => void>(() => {});
+  const playNextEpisodeRef = useRef<(options?: { autoplayed?: boolean }) => void>(() => {});
   useEffect(() => {
     playNextEpisodeRef.current = playNextEpisode;
   });
   useEffect(() => {
-    if (!upNextCard) return undefined;
+    if (!upNextCard || !autoplayEnabled || !playbackPrefsLoaded) {
+      setUpNextSince(0);
+      return undefined;
+    }
     let started = 0;
     const id = window.setInterval(() => {
       if (!started) started = Date.now();
       setUpNextSince((since) => since || started);
       setUpNextTick((tick) => tick + 1);
-      if (!upNextFiredRef.current && Date.now() - started >= UP_NEXT_COUNTDOWN_S * 1000) {
+      if (!upNextFiredRef.current && Date.now() - started >= countdownSeconds * 1000) {
         upNextFiredRef.current = true;
-        playNextEpisodeRef.current();
+        playNextEpisodeRef.current({ autoplayed: true });
       }
     }, 250);
     return () => {
       window.clearInterval(id);
       setUpNextSince(0);
     };
-  }, [upNextCard]);
+  }, [upNextCard, autoplayEnabled, playbackPrefsLoaded, countdownSeconds]);
 
   return (
     <div
@@ -2757,9 +2978,12 @@ export default function LibraryPlayer({
       data-play-frame={blackFrame ? "black" : "art"}
       data-long-skip={longSkip ? "true" : "false"}
       data-center-play={showCenterPlay ? "visible" : "hidden"}
-      data-up-next={upNextCard ? "card" : undefined}
+      data-up-next={stillWatchingOpen ? "still-watching" : upNextCard ? "card" : undefined}
       data-sub-size={newLook ? subStyle.size : undefined}
       data-sub-position={newLook ? subStyle.position : undefined}
+      onPointerDown={() => {
+        if (!stillWatchingOpenRef.current) resetAutoplayStreak();
+      }}
     >
       <TheaterPlayer
         src={(() => {
@@ -2831,6 +3055,10 @@ export default function LibraryPlayer({
           }
         }}
         onEnded={() => {
+          if (stillWatchingOpenRef.current) {
+            sendProgress("stopped", videoRef.current);
+            return;
+          }
           setEnded(true);
           setMoreOpen(false);
           sendProgress("stopped", videoRef.current);
@@ -2980,14 +3208,20 @@ export default function LibraryPlayer({
                   data-testid="pl-up-next-still"
                 />
               ) : null}
-              <span
-                className="pl-ring"
-                style={{ ["--pl-ring" as any]: `${(upNextLeft / UP_NEXT_COUNTDOWN_S) * 100}%` }}
-                aria-label={`Next episode in ${upNextLeft} seconds`}
-                data-testid="pl-up-next-count"
-              >
-                <span>{upNextLeft}</span>
-              </span>
+              {autoplayEnabled && playbackPrefsLoaded ? (
+                <span
+                  className="pl-ring"
+                  style={{ ["--pl-ring" as any]: `${(upNextLeft / countdownSeconds) * 100}%` }}
+                  aria-label={`Next episode in ${upNextLeft} seconds`}
+                  data-testid="pl-up-next-count"
+                >
+                  <span>{upNextLeft}</span>
+                </span>
+              ) : (
+                <span className="pl-upnext-static-badge" aria-hidden="true">
+                  <span className="material-symbols-outlined">skip_next</span>
+                </span>
+              )}
             </div>
             <div className="pl-upnext-body">
               <div className="pl-upnext-kicker-row">
@@ -3016,10 +3250,75 @@ export default function LibraryPlayer({
                 <button
                   type="button"
                   className="td-btn-ghost"
-                  onClick={() => setUpNextDismissed(true)}
+                  onClick={() => {
+                    resetAutoplayStreak();
+                    setUpNextDismissed(true);
+                  }}
                   data-testid="pl-watch-credits"
                 >
                   Watch credits
+                </button>
+              </div>
+            </div>
+          </aside>
+        ) : null}
+
+        {stillWatchingOpen ? (
+          <aside
+            className="pl-upnext pl-still-watching"
+            role="dialog"
+            aria-modal="false"
+            aria-labelledby="pl-still-watching-title"
+            data-testid="pl-still-watching"
+            data-theater-chrome="true"
+            onClick={(event) => {
+              const target = event.target as HTMLElement | null;
+              if (target?.closest("[data-testid='pl-still-watching-back']")) return;
+              continueFromStillWatching();
+            }}
+          >
+            <div className="pl-upnext-still">
+              <span className="pl-still-watching-badge" aria-hidden="true">
+                <span className="material-symbols-outlined">pause</span>
+              </span>
+            </div>
+            <div className="pl-upnext-body">
+              <p className="pl-upnext-kicker">
+                Up next{nextNumber ? ` · ${nextNumber}` : ""}
+              </p>
+              <h2 id="pl-still-watching-title" className="pl-upnext-title">
+                Still watching?
+              </h2>
+              <p className="pl-still-watching-sub">
+                {nextEp?.title
+                  ? `Paused before ${String(nextEp.title)}. Press any key or tap to keep going.`
+                  : "Playback paused after several episodes in a row. Press any key or tap to keep going."}
+              </p>
+              <div className="pl-upnext-actions">
+                <button
+                  type="button"
+                  className="td-btn-primary"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    continueFromStillWatching();
+                  }}
+                  data-testid="pl-still-watching-continue"
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    play_arrow
+                  </span>
+                  Continue watching
+                </button>
+                <button
+                  type="button"
+                  className="td-btn-ghost"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    leaveFromStillWatching();
+                  }}
+                  data-testid="pl-still-watching-back"
+                >
+                  Back to title
                 </button>
               </div>
             </div>
@@ -3100,7 +3399,7 @@ export default function LibraryPlayer({
                 <button
                   type="button"
                   className="title-cta title-cta-primary"
-                  onClick={playNextEpisode}
+                  onClick={() => playNextEpisode({ autoplayed: false })}
                   data-testid="library-next-episode"
                 >
                   Next episode

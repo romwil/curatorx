@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AUDIO_LANGUAGE_OPTIONS,
+  AUTOPLAY_COUNTDOWN_OPTIONS,
   QUALITY_OPTIONS,
   STILL_WATCHING_OPTIONS,
   SUBTITLE_LANGUAGE_OPTIONS,
@@ -10,6 +11,7 @@ import {
   defaultPlaybackPrefs,
   getMyPlaybackPrefs,
   patchMyPlaybackPrefs,
+  type AutoplayCountdownSeconds,
   type DefaultQuality,
   type PlaybackPrefs,
   type PlaybackPrefsPatch,
@@ -215,7 +217,7 @@ export default function PlaybackSettingsPage() {
             </h2>
             <div className="kit-card kit-card--rows" data-testid="settings-playback-watching-card">
               <KitRow
-                title="Autoplay next episode"
+                title="Play the next episode automatically"
                 description={
                   isYouth
                     ? "Start the next episode automatically after the credits. Off by default for Youth accounts."
@@ -226,7 +228,7 @@ export default function PlaybackSettingsPage() {
                 <label className="kit-switch">
                   <input
                     type="checkbox"
-                    aria-label="Autoplay next episode"
+                    aria-label="Play the next episode automatically"
                     data-testid="playback-autoplay-next"
                     checked={prefs.autoplay_next}
                     onChange={(event) => void savePatch({ autoplay_next: event.target.checked })}
@@ -236,8 +238,34 @@ export default function PlaybackSettingsPage() {
               </KitRow>
 
               <KitRow
-                title="Still watching?"
-                description="Check in after this many episodes play in a row"
+                title="Autoplay countdown"
+                description="How long the Up next card counts down before starting the next episode"
+                testId="playback-autoplay-countdown-row"
+              >
+                <div className="kit-segment" role="radiogroup" aria-label="Autoplay countdown">
+                  {AUTOPLAY_COUNTDOWN_OPTIONS.map((option) => (
+                    <label key={option.value} className="kit-chip">
+                      <input
+                        type="radio"
+                        name="playback-autoplay-countdown"
+                        value={option.value}
+                        checked={prefs.autoplay_countdown_s === option.value}
+                        data-testid={`playback-autoplay-countdown-${option.value}`}
+                        onChange={() =>
+                          void savePatch({
+                            autoplay_countdown_s: option.value as AutoplayCountdownSeconds,
+                          })
+                        }
+                      />
+                      {option.label}
+                    </label>
+                  ))}
+                </div>
+              </KitRow>
+
+              <KitRow
+                title="Ask 'Still watching?' after"
+                description="Pause and check in after this many episodes autoplay in a row with no input"
                 testId="playback-still-watching-row"
               >
                 <select
