@@ -9,6 +9,10 @@ import type {
   ChatThread,
   ExploreHubPayload,
   Features,
+  FirstRunLibrarySelection,
+  FirstRunSetupState,
+  FirstRunSetupStep,
+  FirstRunSetupUpdatePayload,
   Job,
   JsonObject,
   JsParam,
@@ -18,6 +22,7 @@ import type {
   NotificationPrefsMatrix,
   NotificationPrefsResponse,
   QueryParams,
+  SetupLibraryRole,
   TestPushResponse,
   WeeklyLetterPreviewResponse,
 } from "./types";
@@ -32,7 +37,12 @@ export type {
   ChatPageContext,
   ChatPageContextType,
   ChatThread,
+  FirstRunLibrarySelection,
+  FirstRunSetupState,
+  FirstRunSetupStep,
+  FirstRunSetupUpdatePayload,
   Persona,
+  SetupLibraryRole,
   ExploreHubPayload,
   NotificationChannelRow,
   NotificationPrefChannel,
@@ -165,6 +175,32 @@ export async function getSetupHandshake() {
 
 export async function commitSetup(payload: JsonObject) {
   return api("/setup/commit", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Owner: read the first-run setup state machine (11h, design/specs/auth.md §4). */
+export async function getFirstRunSetup(): Promise<FirstRunSetupState> {
+  return api<FirstRunSetupState>("/setup");
+}
+
+/** Owner: save first-run setup choices, mark setup complete, or dismiss the reminder. */
+export async function saveFirstRunSetup(
+  payload: FirstRunSetupUpdatePayload,
+): Promise<FirstRunSetupState> {
+  return api<FirstRunSetupState>("/setup", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Owner: save or skip a single first-run setup step (plex | libraries | invite | done). */
+export async function saveFirstRunSetupStep(
+  step: FirstRunSetupStep,
+  payload: FirstRunSetupUpdatePayload = {},
+): Promise<FirstRunSetupState> {
+  return api<FirstRunSetupState>(`/setup/${encodeURIComponent(step)}`, {
     method: "POST",
     body: JSON.stringify(payload),
   });

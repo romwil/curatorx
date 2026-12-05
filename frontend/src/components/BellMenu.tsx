@@ -23,6 +23,7 @@ import { formatSyncJobStatus } from "../lib/jobProgress.js";
 import { formatUnreadBadge } from "../lib/recommendationInbox.js";
 import { isSyncChimeMuted, setSyncChimeMuted } from "../lib/syncChime";
 import { ROUTES } from "../lib/backNav.js";
+import { useSetupReminder } from "../hooks/useSetupReminder";
 
 const POLL_MS = 5000;
 const INBOX_ROUTE = ROUTES.inbox;
@@ -81,6 +82,10 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
   const [error, setError] = useState("");
   const bulk = useBulkProgressState();
   const [chimeMuted, setChimeMuted] = useState(() => isSyncChimeMuted());
+  const { reminder: setupReminder, dismiss: dismissSetupReminder } = useSetupReminder({
+    enabled: isOwner,
+    isOwner,
+  });
 
   useEffect(() => setUnread(unreadCount), [unreadCount]);
 
@@ -175,6 +180,7 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
   }
 
   const badge = formatUnreadBadge(unread);
+  const showDot = Boolean(badge || (isOwner && setupReminder));
   const forYouUnread = items.filter((item) => !item.read_at && !item.seen_at).length;
 
   return (
@@ -184,7 +190,7 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
         type="button"
         className={`${className}${open ? " is-active" : ""}`}
         data-testid="topbar-inbox-button"
-        aria-label={badge ? `Inbox, ${unread} unread` : "Inbox"}
+        aria-label={badge ? `Inbox, ${unread} unread` : setupReminder ? "Inbox, setup reminder" : "Inbox"}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
@@ -193,7 +199,7 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
         <span className="material-symbols-outlined" aria-hidden="true">
           notifications
         </span>
-        {badge ? <span className="shell-dot" data-testid="topbar-inbox-badge" aria-hidden="true" /> : null}
+        {showDot ? <span className="shell-dot" data-testid="topbar-inbox-badge" aria-hidden="true" /> : null}
       </button>
       {open ? (
         <>
@@ -241,54 +247,90 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
             <div className="bell-body">
               {error ? <p className="bell-empty">{error}</p> : null}
               {tab === "for-you" ? (
-                items.length ? (
-                  <ul className="bell-list" data-testid="bell-for-you">
-                    {items.map((item) => {
-                      const view = bellItemView(item, { isOwner });
-                      return (
-                        <li key={view.id} className={`bell-it${view.unread ? " is-unread" : ""}`} data-testid="bell-item">
-                          {view.posterUrl ? (
-                            <img className="bell-ic bell-ic--poster" src={view.posterUrl} alt="" />
-                          ) : view.initial ? (
-                            <span className="bell-ic bell-ic--av" aria-hidden="true">
-                              {view.initial}
-                            </span>
-                          ) : (
-                            <span className="bell-ic" aria-hidden="true">
-                              <span className="material-symbols-outlined">{view.icon}</span>
-                            </span>
-                          )}
-                          <div className="bell-b">
-                            <button type="button" className="bell-title" onClick={() => openItem(item, view.href)}>
-                              {view.title}
-                            </button>
-                            {view.body ? <p className="bell-text">{view.body}</p> : null}
-                            {view.createdAt ? <p className="bell-m">{relativeTime(view.createdAt)}</p> : null}
-                            {view.actions.length ? (
-                              <div className="bell-act">
-                                <button
-                                  type="button"
-                                  className="is-primary"
-                                  data-testid="bell-approve"
-                                  onClick={() => answerAccess(item, true)}
-                                >
-                                  Approve
-                                </button>
-                                <button type="button" data-testid="bell-decline" onClick={() => answerAccess(item, false)}>
-                                  Decline
-                                </button>
-                              </div>
-                            ) : null}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="bell-empty" data-testid="bell-empty">
-                    You're all caught up.
-                  </p>
-                )
+                <>
+                  {isOwner && setupReminder ? (
+                    <div className="bell-setup-card" data-testid="bell-setup-reminder">
+                      <div className="bell-setup-head">
+                        <span className="material-symbols-outlined" aria-hidden="true">
+                          checklist
+                        </span>
+                        <span>Finish setting up</span>
+                      </div>
+                      <p className="bell-setup-body">
+                        Pick your libraries or invite your household when you’re ready.
+                      </p>
+                      <div className="bell-setup-actions">
+                        <button
+                          type="button"
+                          className="bell-setup-primary"
+                          data-testid="bell-setup-continue"
+                          onClick={() => {
+                            setOpen(false);
+                            navigate("/setup");
+                          }}
+                        >
+                          Continue setup
+                        </button>
+                        <button
+                          type="button"
+                          className="bell-setup-dismiss"
+                          data-testid="bell-setup-dismiss"
+                          onClick={() => void dismissSetupReminder()}
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                  {items.length ? (
+                    <ul className="bell-list" data-testid="bell-for-you">
+                      {items.map((item) => {
+                        const view = bellItemView(item, { isOwner });
+                        return (
+                          <li key={view.id} className={`bell-it${view.unread ? " is-unread" : ""}`} data-testid="bell-item">
+                            {view.posterUrl ? (
+                              <img className="bell-ic bell-ic--poster" src={view.posterUrl} alt="" />
+                            ) : view.initial ? (
+                              <span className="bell-ic bell-ic--av" aria-hidden="true">
+                                {view.initial}
+                              </span>
+                            ) : (
+                              <span className="bell-ic" aria-hidden="true">
+                                <span className="material-symbols-outlined">{view.icon}</span>
+                              </span>
+                            )}
+                            <div className="bell-b">
+                              <button type="button" className="bell-title" onClick={() => openItem(item, view.href)}>
+                                {view.title}
+                              </button>
+                              {view.body ? <p className="bell-text">{view.body}</p> : null}
+                              {view.createdAt ? <p className="bell-m">{relativeTime(view.createdAt)}</p> : null}
+                              {view.actions.length ? (
+                                <div className="bell-act">
+                                  <button
+                                    type="button"
+                                    className="is-primary"
+                                    data-testid="bell-approve"
+                                    onClick={() => answerAccess(item, true)}
+                                  >
+                                    Approve
+                                  </button>
+                                  <button type="button" data-testid="bell-decline" onClick={() => answerAccess(item, false)}>
+                                    Decline
+                                  </button>
+                                </div>
+                              ) : null}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : !setupReminder ? (
+                    <p className="bell-empty" data-testid="bell-empty">
+                      You're all caught up.
+                    </p>
+                  ) : null}
+                </>
               ) : (
                 <div data-testid="bell-activity">
                   {(["running", "needsYou", "done"] as const).map((group) =>
