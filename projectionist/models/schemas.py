@@ -115,11 +115,40 @@ class ChatMessage(BaseModel):
     lens_id: Optional[str] = None
 
 
+ChatContextType = Literal["title", "person", "channel", "episode", "page"]
+
+
+class ChatContextPayload(BaseModel):
+    """Optional page/item context passed when asking the curator from a surface."""
+
+    type: ChatContextType
+    id: str = Field(..., min_length=1, max_length=200)
+    title: Optional[str] = Field(default=None, max_length=200)
+    position_s: Optional[int] = Field(default=None, ge=0, le=604800)
+
+    @field_validator("id")
+    @classmethod
+    def _clean_id(cls, value: str) -> str:
+        cleaned = str(value).strip()
+        if not cleaned:
+            raise ValueError("context.id must not be blank")
+        return cleaned
+
+    @field_validator("title")
+    @classmethod
+    def _clean_title(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = " ".join(str(value).split())
+        return cleaned or None
+
+
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=8000)
     session_id: Optional[str] = None
     lens_id: Optional[str] = None
     persona_id: Optional[str] = None
+    context: Optional[ChatContextPayload] = None
 
 
 class ActionConfirmRequest(BaseModel):

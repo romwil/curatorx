@@ -4,6 +4,7 @@ import { addWatchlistPin, getShowSeasons, removeWatchlistPin } from "../api/clie
 import BackLink from "../components/BackLink";
 import BulkLibraryDeleteDialog from "../components/BulkLibraryDeleteDialog";
 import Button from "../components/Button";
+import { useCuratorPageContext } from "../components/CuratorPanelProvider";
 import MarkBadMediaDialog from "../components/MarkBadMediaDialog";
 import RecommendModal from "../components/RecommendModal";
 import RemovalSummaryDialog from "../components/RemovalSummaryDialog";
@@ -101,6 +102,23 @@ export default function TitleDetailPageNew() {
   const [seasonsError, setSeasonsError] = useState("");
 
   usePageName(loading ? "" : titlePageName(detail));
+
+  useCuratorPageContext(
+    detail && detail.title
+      ? {
+          type: "title",
+          id: String(
+            detail.rating_key ||
+              detail.plex_rating_key ||
+              detail.tmdb_id ||
+              itemId ||
+              "",
+          ),
+          title: String(detail.title),
+          year: detail.year ?? null,
+        }
+      : null,
+  );
 
   // Sync watchlist state when title detail loads/changes
   useEffect(() => {

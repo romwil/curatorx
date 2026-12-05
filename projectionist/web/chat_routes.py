@@ -195,7 +195,7 @@ async def chat(request: Request, payload: ChatRequest, user=Depends(get_current_
             seerr_user_id=user.seerr_user_id,
             user_role=user.role,
             is_youth=is_youth,
-        ).run(session_id, payload.message)
+        ).run(session_id, payload.message, page_context=payload.context)
         message = result.get("message") if isinstance(result, dict) else None
         _record_chat_turn(
             **turn,
@@ -442,6 +442,7 @@ async def chat_stream(
                 user_role=user.role,
                 persona_id=payload.persona_id,
                 is_youth=bool(getattr(user, "is_youth", False)),
+                page_context=payload.context,
             ):
                 data = json.loads(chunk)
                 event_type = data.get("type", "message")

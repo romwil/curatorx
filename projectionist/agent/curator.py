@@ -565,7 +565,13 @@ class CuratorAgent:
             session_id=session_id,
         )
 
-    async def run(self, session_id: str, user_message: str) -> Dict[str, Any]:
+    async def run(
+        self,
+        session_id: str,
+        user_message: str,
+        *,
+        page_context: Optional[Any] = None,
+    ) -> Dict[str, Any]:
         self.db.ensure_chat_session(session_id, self.lens_id, user_id=self.user_id)
         thread_persona_id = self.db.get_thread_persona_id(session_id)
         registry = self._registry(persona_id=thread_persona_id, session_id=session_id)
@@ -617,6 +623,8 @@ class CuratorAgent:
                     user_role=self.user_role,
                     is_youth=self.is_youth,
                     memory_paused=curator_memory_paused(self.settings, is_youth=self.is_youth),
+                    page_context=page_context,
+                    settings=self.settings,
                 ),
             }
         ]
@@ -839,6 +847,7 @@ async def stream_agent(
     user_role: Optional[str] = None,
     persona_id: Optional[str] = None,
     is_youth: bool = False,
+    page_context: Optional[Any] = None,
 ) -> AsyncIterator[str]:
     """Stream agent responses with true token-by-token LLM streaming.
 
@@ -906,6 +915,8 @@ async def stream_agent(
                 user_role=user_role,
                 is_youth=is_youth,
                 memory_paused=curator_memory_paused(settings, is_youth=is_youth),
+                page_context=page_context,
+                settings=settings,
             ),
         },
     ]
