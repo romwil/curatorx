@@ -1236,9 +1236,9 @@ export async function mockLiveChannelsHousehold(
           alerts: { supported: true, items: [] },
         },
         segments: [
-          { id: "current", label: "Current conditions" },
+          { id: "current", label: "Right now" },
           { id: "hourly", label: "Next 12 hours" },
-          { id: "five_day", label: "5-day forecast" },
+          { id: "five_day", label: "5-day outlook" },
         ],
         local_on_the_8s: ["current", "overview", "hourly"],
         scripts: { current: [{ text: "Test forecast.", source: "template", audio_url: "" }] },

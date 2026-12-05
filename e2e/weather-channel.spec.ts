@@ -86,10 +86,10 @@ function payload() {
       },
     },
     segments: [
-      { id: "current", label: "Current conditions" },
+      { id: "current", label: "Right now" },
       { id: "hourly", label: "Next 12 hours" },
-      { id: "five_day", label: "5-day forecast" },
-      { id: "alerts", label: "Weather bulletin" },
+      { id: "five_day", label: "5-day outlook" },
+      { id: "alerts", label: "Weather alerts" },
       { id: "radar", label: "Radar" },
       { id: "headlines", label: "Headlines" },
     ],
@@ -197,8 +197,13 @@ test.describe("Weather Channel (mocked)", () => {
       page.getByTestId("weather-warning-announcement"),
     ).toContainText("Severe Thunderstorm Warning");
 
-    // design/specs/weather.md: the bulletin bar replaces the chyron while a warning is active.
-    await expect(page.getByTestId("weather-chyron")).toHaveCount(0);
+    // design/boards/weather/tv-alerts: on the alerts board the bulletin bar sits above the
+    // chyron (it replaces the chyron on the other boards while a warning is active).
+    await expect(page.getByTestId("weather-bulletin-bar")).toHaveCount(1);
+    await expect(page.getByTestId("weather-chyron")).toBeVisible();
+    await expect(page.getByTestId("weather-board-alerts")).toContainText(
+      "One warning for your area.",
+    );
     const summary = page.getByTestId("weather-chyron-summary");
     await expect(summary).not.toContainText("Unique headline title");
 
@@ -261,7 +266,7 @@ test.describe("Weather Channel (mocked)", () => {
     await expect(channel).toHaveAttribute("data-layout", "tablet");
     await page
       .getByTestId("weather-segment-dots")
-      .getByRole("button", { name: "Current conditions" })
+      .getByRole("button", { name: "Right now" })
       .click();
     await expect(page.getByTestId("weather-instruments")).toBeVisible();
 

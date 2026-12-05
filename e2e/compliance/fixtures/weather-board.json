@@ -1,8 +1,8 @@
 {
  "enabled": true,
  "place": "[Your town]",
- "latitude": 0,
- "longitude": 0,
+ "latitude": 45.0,
+ "longitude": -100.0,
  "location_source": "household",
  "household_place": "[Your town]",
  "country": "",
@@ -186,7 +186,7 @@
    }
   ],
   "overview": {
-   "text": "[The overview sentence the server writes for these days]",
+   "text": "A bright afternoon, clouds by evening, a clear cold night.",
    "days": [
     {
      "date": "2026-11-20",
@@ -211,42 +211,6 @@
      "sky": "Mostly sunny",
      "sunrise": "2026-11-21T06:52",
      "sunset": "2026-11-21T16:41"
-    },
-    {
-     "date": "2026-11-22",
-     "weekday": "SUN",
-     "weekday_name": "Sunday",
-     "high": 49,
-     "low": 38,
-     "precip": 80,
-     "code": 1,
-     "sky": "Mostly sunny",
-     "sunrise": "2026-11-22T06:52",
-     "sunset": "2026-11-22T16:41"
-    },
-    {
-     "date": "2026-11-23",
-     "weekday": "MON",
-     "weekday_name": "Monday",
-     "high": 52,
-     "low": 35,
-     "precip": 20,
-     "code": 1,
-     "sky": "Mostly sunny",
-     "sunrise": "2026-11-23T06:52",
-     "sunset": "2026-11-23T16:41"
-    },
-    {
-     "date": "2026-11-24",
-     "weekday": "TUE",
-     "weekday_name": "Tuesday",
-     "high": 63,
-     "low": 40,
-     "precip": 0,
-     "code": 1,
-     "sky": "Mostly sunny",
-     "sunrise": "2026-11-24T06:52",
-     "sunset": "2026-11-24T16:41"
     }
    ]
   },
@@ -274,7 +238,39 @@
   },
   "alerts": {
    "supported": true,
-   "items": []
+   "items": [
+    {
+     "id": "a1",
+     "event": "Winter Storm Warning",
+     "severity": "Severe",
+     "area": "[Your county]",
+     "area_short": "[Your county]",
+     "onset_label": "2:14 PM",
+     "ends_label": "6:00 AM Thursday",
+     "description": "* WHAT...Heavy snow, 6 to 10 inches, heaviest after midnight. Travel will be very difficult.\n\n* WHERE...[Your county].",
+     "instruction": "",
+     "sender": "the National Weather Service",
+     "is_warning": true
+    },
+    {
+     "id": "a2",
+     "event": "Wind Advisory",
+     "severity": "Moderate",
+     "area_short": "[Your county]",
+     "ends_label": "9 PM",
+     "description": "Gusts to 45 mph on the ridges.",
+     "is_warning": false
+    },
+    {
+     "id": "a3",
+     "event": "Special Weather Statement",
+     "severity": "Minor",
+     "area_short": "[Your county]",
+     "ends_label": "Friday",
+     "description": "Icy spots on untreated roads.",
+     "is_warning": false
+    }
+   ]
   },
   "radar": {
    "source": "[Radar source]",
@@ -313,28 +309,85 @@
    {
     "name": "[North town]",
     "region": "",
+    "latitude": 45.6,
+    "longitude": -100.6,
     "temp": 54,
     "sky": "Cloudy",
     "code": 3
    },
    {
-    "name": "[East town]",
+    "name": "[East city]",
     "region": "",
+    "latitude": 45.4,
+    "longitude": -99.0,
     "temp": 51,
     "sky": "Rain",
     "code": 61
    },
    {
-    "name": "[West town]",
+    "name": "[Coast]",
     "region": "",
-    "temp": 59,
+    "latitude": 44.6,
+    "longitude": -98.8,
+    "temp": 56,
+    "sky": "Sunny",
+    "code": 0
+   },
+   {
+    "name": "[South town]",
+    "region": "",
+    "latitude": 44.4,
+    "longitude": -100.2,
+    "temp": 60,
     "sky": "Sunny",
     "code": 0
    }
   ],
-  "satellite": null,
-  "webcams": [],
-  "seasonal": null
+  "satellite": {
+   "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==#0",
+   "time": "2026-11-20T20:30:00Z",
+   "source": "NOAA GOES-East GeoColor"
+  },
+  "webcams": [
+   {
+    "title": "[Downtown]",
+    "city": "",
+    "time": "2026-11-20T15:40:00",
+    "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==#0"
+   },
+   {
+    "title": "[The lake]",
+    "city": "",
+    "time": "2026-11-20T15:40:00",
+    "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==#0"
+   },
+   {
+    "title": "[Ridge road]",
+    "city": "",
+    "time": "2026-11-20T15:40:00",
+    "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==#0"
+   },
+   {
+    "title": "[Airport]",
+    "city": "",
+    "time": "2026-11-20T15:40:00",
+    "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==#0"
+   }
+  ],
+  "seasonal": {
+   "uv_index": 4,
+   "uv_label": "moderate",
+   "aqi": 32,
+   "aqi_label": "good",
+   "frost": {
+    "last_spring": "Apr 28",
+    "first_fall": "Oct 2"
+   },
+   "next_season": {
+    "name": "winter",
+    "days": 31
+   }
+  }
  },
  "segments": [
   {
@@ -360,6 +413,30 @@
   {
    "id": "radar",
    "label": "Radar"
+  },
+  {
+   "id": "overview",
+   "label": "The day ahead"
+  },
+  {
+   "id": "alerts",
+   "label": "Weather alerts"
+  },
+  {
+   "id": "regional",
+   "label": "Around the region"
+  },
+  {
+   "id": "satellite",
+   "label": "Satellite"
+  },
+  {
+   "id": "webcams",
+   "label": "Webcams"
+  },
+  {
+   "id": "seasonal",
+   "label": "The season"
   }
  ],
  "local_on_the_8s": [],
@@ -367,6 +444,27 @@
   "radar": [
    {
     "text": "Rain to the east, moving away.",
+    "source": "template",
+    "audio_url": null
+   }
+  ],
+  "regional": [
+   {
+    "text": "Mild everywhere, rain only out east. More text.",
+    "source": "template",
+    "audio_url": null
+   }
+  ],
+  "satellite": [
+   {
+    "text": "The storm is still well offshore.",
+    "source": "template",
+    "audio_url": null
+   }
+  ],
+  "webcams": [
+   {
+    "text": "Grey skies downtown, sun breaking over the lake.",
     "source": "template",
     "audio_url": null
    }

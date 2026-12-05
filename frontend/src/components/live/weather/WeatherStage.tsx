@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { alertTimeLabel, mapFrameIndex, mapTimeLabel } from "../../../lib/weatherChannel";
+import { mapFrameIndex, mapTimeLabel } from "../../../lib/weatherChannel";
 import {
   almanacDate,
   compassDegrees,
@@ -105,7 +105,8 @@ export function StageHeader({
   clock: string;
   channelNumber?: string | number | null;
 }) {
-  const number = channelNumber != null && channelNumber !== "" ? String(channelNumber).padStart(2, "0") : "";
+  const number =
+    channelNumber != null && channelNumber !== "" ? String(channelNumber).padStart(2, "0") : "";
   return (
     <header className="wx-head">
       <span className="wx-head-left">
@@ -261,7 +262,11 @@ export function NowBoard({
 }) {
   const today = days?.[0];
   const short = kind === "ipad";
-  const light = daylightOf(today?.sunrise || almanac?.sunrise, today?.sunset || almanac?.sunset, now);
+  const light = daylightOf(
+    today?.sunrise || almanac?.sunrise,
+    today?.sunset || almanac?.sunset,
+    now,
+  );
   const night = board.is_day === false;
   return (
     <div className="wx-board wx-board--now" data-testid="weather-board-current">
@@ -276,7 +281,11 @@ export function NowBoard({
         <span className="wx-now-sky">{board.sky}</span>
         <span className="wx-now-feels">{feelsLine(board, today)}</span>
       </section>
-      <section className="wx-instruments" aria-label="Instruments" data-testid="weather-instruments">
+      <section
+        className="wx-instruments"
+        aria-label="Instruments"
+        data-testid="weather-instruments"
+      >
         {instruments(board, short).map((row) => (
           <Instrument key={row.name} {...row} />
         ))}
@@ -337,7 +346,14 @@ export function HourlyBoard({ hours }: { hours: Row[] }) {
         <line x1="100" y1="860" x2="1820" y2="860" className="wx-chart-base" />
         {points.map((p, i) => (
           <g key={`r${i}`}>
-            <rect x={p.x - 22} y={p.barY} width="44" height={p.barHeight} rx="6" className="wx-rain-bar" />
+            <rect
+              x={p.x - 22}
+              y={p.barY}
+              width="44"
+              height={p.barHeight}
+              rx="6"
+              className="wx-rain-bar"
+            />
             <text x={p.x} y="900" className="wx-chart-hour">
               {p.label}
             </text>
@@ -412,12 +428,19 @@ export function AlmanacBoard({ board, today }: { board: Row; today?: Row }) {
   return (
     <div className="wx-board wx-board--almanac" data-testid="weather-board-almanac">
       <div className="wx-moon" aria-hidden="true" />
-      <div className="wx-moon-shadow" aria-hidden="true" style={{ left: 1260 + shadow, top: 150 }} />
+      <div
+        className="wx-moon-shadow"
+        aria-hidden="true"
+        style={{ left: 1260 + shadow, top: 150 }}
+      />
       <section className="wx-almanac" aria-label="Almanac">
         <Kicker>{date ? `The almanac · ${date}` : "The almanac"}</Kicker>
         <span className="wx-almanac-length">{dayLength(board.day_length_min)}</span>
         <span className="wx-almanac-note">
-          of daylight today{dayLengthDelta(board.day_length_change_s) ? ` · ${dayLengthDelta(board.day_length_change_s)}` : ""}
+          of daylight today
+          {dayLengthDelta(board.day_length_change_s)
+            ? ` · ${dayLengthDelta(board.day_length_change_s)}`
+            : ""}
         </span>
       </section>
       {moon.name ? (
@@ -440,7 +463,11 @@ export function AlmanacBoard({ board, today }: { board: Row; today?: Row }) {
   );
 }
 
-const SCOPE_NAMES: Record<string, string> = { local: "Local", national: "National", world: "World" };
+const SCOPE_NAMES: Record<string, string> = {
+  local: "Local",
+  national: "National",
+  world: "World",
+};
 
 export function HeadlinesBoard({ scopes }: { scopes: Row[]; kind?: StageKind }) {
   const visible = scopes.filter((s) => s.available !== false && (s.items || []).length);
@@ -536,7 +563,9 @@ export function RadarBoard({
           <div className="wx-radar-track">
             <div className="wx-radar-fill" style={{ width: `${progress}%` }} />
           </div>
-          <span className="wx-radar-time wx-radar-time--end">{mapTimeLabel(frames[frames.length - 1]?.time)}</span>
+          <span className="wx-radar-time wx-radar-time--end">
+            {mapTimeLabel(frames[frames.length - 1]?.time)}
+          </span>
         </div>
       ) : null}
       <div className="wx-radar-legend" aria-label="Radar legend">
@@ -563,64 +592,6 @@ export function RadarBoard({
           ))}
         </aside>
       ) : null}
-    </div>
-  );
-}
-
-/**
- * Segments with no board yet (overview, alerts, regional, satellite, webcams,
- * seasonal): the same frame, a kicker and a Fraunces headline, then cards in
- * --wx-panel at the board type scale (spec §4).
- */
-export function PanelBoard({
-  id,
-  kicker,
-  headline,
-  children,
-}: {
-  id: string;
-  kicker: string;
-  headline?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className={`wx-board wx-board--panel wx-board--${id}`} data-testid={`weather-board-${id}`}>
-      <section className="wx-title" aria-label={kicker}>
-        <Kicker>{kicker}</Kicker>
-        {headline ? <span className="wx-headline wx-headline--56">{headline}</span> : null}
-      </section>
-      <div className="wx-panel-body">{children}</div>
-    </div>
-  );
-}
-
-export function PanelCard({ name, value, note }: { name: string; value: ReactNode; note?: ReactNode }) {
-  return (
-    <div className="wx-card wx-card--panel">
-      <span className="wx-card-name">{name}</span>
-      <span className="wx-card-value">{value}</span>
-      {note ? <span className="wx-card-note">{note}</span> : null}
-    </div>
-  );
-}
-
-export function AlertsPanel({ items }: { items: Row[] }) {
-  return (
-    <div className="wx-alerts">
-      {items.slice(0, 2).map((alert) => (
-        <article key={alert.id || alert.event} className={`wx-alert${alert.is_warning ? " is-warning" : ""}`}>
-          <span className="wx-card-name">
-            {alert.severity} · {alert.area_short || alert.area}
-          </span>
-          <span className="wx-alert-event">{alert.event}</span>
-          <span className="wx-card-note">
-            {alert.onset ? `From ${alertTimeLabel(alert.onset)}` : ""}
-            {alert.ends ? ` until ${alertTimeLabel(alert.ends)}` : ""}
-          </span>
-          {alert.instruction ? <p className="wx-alert-do">{alert.instruction}</p> : null}
-          {alert.sender ? <span className="wx-card-note">Source: {alert.sender}</span> : null}
-        </article>
-      ))}
     </div>
   );
 }

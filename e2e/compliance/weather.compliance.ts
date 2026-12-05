@@ -92,6 +92,48 @@ const VARIANTS: Variant[] = [
     boxes: { ...STAGE_HEAD, title: "section[aria-label='Radar']" },
   },
   {
+    name: "tv-overview",
+    width: 1920,
+    height: 1080,
+    board: "overview",
+    boxes: { ...STAGE_HEAD, title: "section[aria-label='The day ahead']" },
+  },
+  {
+    name: "tv-alerts",
+    width: 1920,
+    height: 1080,
+    board: "alerts",
+    boxes: { ...STAGE_HEAD, title: "section[aria-label='Weather alerts']" },
+  },
+  {
+    name: "tv-regional",
+    width: 1920,
+    height: 1080,
+    board: "regional",
+    boxes: { ...STAGE_HEAD, title: "section[aria-label='Around the region']" },
+  },
+  {
+    name: "tv-satellite",
+    width: 1920,
+    height: 1080,
+    board: "satellite",
+    boxes: { ...STAGE_HEAD, title: "section[aria-label='From space']" },
+  },
+  {
+    name: "tv-webcams",
+    width: 1920,
+    height: 1080,
+    board: "webcams",
+    boxes: { ...STAGE_HEAD, title: "section[aria-label='Look outside']" },
+  },
+  {
+    name: "tv-seasonal",
+    width: 1920,
+    height: 1080,
+    board: "seasonal",
+    boxes: { ...STAGE_HEAD, title: "section[aria-label='The season']" },
+  },
+  {
     name: "ipad-now",
     width: 1194,
     height: 834,
@@ -137,13 +179,22 @@ const VARIANTS: Variant[] = [
   },
 ];
 
-async function mockAll(page: Page) {
+/** Alerts only on the alerts board, so the bulletin doesn't cover the other boards' chyron. */
+function payloadFor(board: string | undefined) {
+  if (board === "alerts") return FIXTURE;
+  const copy = JSON.parse(JSON.stringify(FIXTURE));
+  copy.boards.alerts.items = [];
+  copy.segments = copy.segments.filter((s: { id: string }) => s.id !== "alerts");
+  return copy;
+}
+
+async function mockAll(page: Page, board?: string) {
   resetMockCertifications();
   await mockCuratorApis(page);
   await mockFeatures(page, { live_channels_enabled: true, live_channels_ready: true });
   await mockLiveChannelsHousehold(page, { enabled: true, ready: true });
   await page.route("**/api/live/weather**", async (route: Route) => {
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(FIXTURE) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(payloadFor(board)) });
   });
 }
 
@@ -165,7 +216,7 @@ for (const v of VARIANTS) {
     await page.setViewportSize({ width: v.width, height: v.height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.clock.setFixedTime(new Date("2026-11-20T15:42:00"));
-    await mockAll(page);
+    await mockAll(page, v.board);
     await page.goto("/live?mode=weather");
     await expect(page.getByTestId("weather-channel")).toBeVisible({ timeout: 15_000 });
     if (v.board) await showBoard(page, v.board);
