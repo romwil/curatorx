@@ -175,6 +175,7 @@ from projectionist.web.webhooks import register_webhook_routes
 from projectionist.web.augmentation_routes import register_augmentation_routes
 from projectionist.web.knowledge_ops_routes import register_knowledge_ops_routes
 from projectionist.web.email_preview_routes import register_email_preview_routes
+from projectionist.web.lists_routes import register_lists_routes
 from projectionist.web.notification_prefs_routes import register_notification_prefs_routes
 from projectionist.web.household_messages_routes import register_household_message_routes
 from projectionist.web.weekly_letter_routes import register_weekly_letter_routes
@@ -1571,6 +1572,7 @@ register_holidays_routes(app, db_factory=_db, settings_factory=_settings)
 register_weekly_letter_routes(app, db_factory=_db, settings_factory=_settings)
 register_household_message_routes(app, db_factory=_db, settings_factory=_settings)
 register_email_preview_routes(app, db_factory=_db, settings_factory=_settings)
+register_lists_routes(app, db_factory=_db, settings_factory=_settings)
 register_notification_prefs_routes(app, db_factory=_db, settings_factory=_settings)
 register_mail_unsubscribe_routes(app, db_factory=_db)
 register_augmentation_routes(
@@ -3217,7 +3219,10 @@ def list_watchlist(
     enrich: bool = False,
     user=Depends(get_current_user_dep),
 ) -> WatchlistListResponse:
-    user_id = user.id if _settings().features.multi_user_enabled else None
+    from projectionist.web.lists_helpers import filter_watchlist_for_youth
+
+    settings = _settings()
+    user_id = user.id if settings.features.multi_user_enabled else None
     db = _db()
     items = db.list_watchlist_pins(user_id=user_id)
     if enrich and items:
@@ -3225,6 +3230,7 @@ def list_watchlist(
 
         items = enrich_watchlist_pins(db, items)
         attach_watchlist_posters(db, items)
+    items = filter_watchlist_for_youth(db, items, user=user, settings=settings)
     return WatchlistListResponse(
         items=[WatchlistPin(**item) for item in items],
         count=len(items),
@@ -3364,9 +3370,19 @@ def delete_watchlist_pin(
 
 
 @app.get("/api/lists", response_model=CuratedListCollectionResponse)
-def list_curated_lists(user=Depends(get_current_user_dep)) -> CuratedListCollectionResponse:
-    user_id = user.id if _settings().features.multi_user_enabled else None
-    items = _db().list_curated_lists(user_id=user_id)
+def list_curated_lists(
+    source: Optional[str] = None,
+    user=Depends(get_current_user_dep),
+) -> CuratedListCollectionResponse:
+    from projectionist.web.lists_helpers import enrich_curated_lists
+
+    settings = _settings()
+    user_id = user.id if settings.features.multi_user_enabled else None
+    db = _db()
+    raw = db.list_visible_curated_lists(user_id=user_id)
+    items = enrich_curated_lists(db, raw, user=user, settings=settings, include_items=False)
+    if source in {"mine", "shared", "curator"}:
+        items = [item for item in items if item.get("source") == source]
     return CuratedListCollectionResponse(
         items=[CuratedList(**item) for item in items],
         count=len(items),
@@ -3378,21 +3394,34 @@ def create_curated_list(
     payload: CuratedListCreate,
     user=Depends(get_current_user_dep),
 ) -> CuratedList:
-    user_id = user.id if _settings().features.multi_user_enabled else None
+    from projectionist.web.lists_helpers import enrich_curated_lists
+
+    settings = _settings()
+    user_id = user.id if settings.features.multi_user_enabled else None
+    curator_name = ""
+    if payload.curator_name:
+        if settings.features.multi_user_enabled and user.role != "owner":
+            raise HTTPException(
+                status_code=403, detail="Only the owner can create a curator list"
+            )
+        curator_name = payload.curator_name.strip()
+    db = _db()
     try:
-        created = _db().create_curated_list(
+        created = db.create_curated_list(
             list_id=str(uuid.uuid4()),
             user_id=user_id,
             name=payload.name,
             description=payload.description or "",
             list_kind=payload.list_kind,
+            curator_name=curator_name,
         )
     except ValueError as error:
         raise HTTPException(
             status_code=400,
             detail=_safe_error_detail(error, "Invalid list data"),
         ) from error
-    return CuratedList(**created)
+    enriched = enrich_curated_lists(db, [created], user=user, settings=settings, include_items=True)[0]
+    return CuratedList(**enriched)
 
 
 @app.get("/api/lists/{list_id}", response_model=CuratedList)
@@ -3400,11 +3429,20 @@ def get_curated_list(
     list_id: str,
     user=Depends(get_current_user_dep),
 ) -> CuratedList:
-    user_id = user.id if _settings().features.multi_user_enabled else None
-    found = _db().get_curated_list(list_id, user_id=user_id, include_items=True)
+    from projectionist.web.lists_helpers import enrich_curated_lists, resolve_list_access
+
+    settings = _settings()
+    db = _db()
+    found = db.get_curated_list_by_id(list_id, include_items=True)
     if found is None:
         raise HTTPException(status_code=404, detail="List not found")
-    return CuratedList(**found)
+    access = resolve_list_access(
+        db, found, user=user, multi_user=bool(settings.features.multi_user_enabled)
+    )
+    if not access["visible"]:
+        raise HTTPException(status_code=404, detail="List not found")
+    enriched = enrich_curated_lists(db, [found], user=user, settings=settings, include_items=True)[0]
+    return CuratedList(**enriched)
 
 
 @app.patch("/api/lists/{list_id}", response_model=CuratedList)
@@ -3413,8 +3451,9 @@ def update_curated_list(
     payload: CuratedListUpdate,
     user=Depends(get_current_user_dep),
 ) -> CuratedList:
+    from projectionist.web.lists_helpers import enrich_curated_lists, require_editable_list
+
     settings = _settings()
-    user_id = user.id if settings.features.multi_user_enabled else None
     if (
         payload.name is None
         and payload.description is None
@@ -3430,6 +3469,7 @@ def update_curated_list(
             raise HTTPException(
                 status_code=403, detail="Only the owner can publish or unpublish a collection"
             )
+        user_id = user.id if settings.features.multi_user_enabled else None
         try:
             updated = db.set_curated_list_visibility(
                 list_id, user_id=user_id, visibility=payload.visibility
@@ -3440,14 +3480,19 @@ def update_curated_list(
             ) from error
         if updated is None:
             raise HTTPException(status_code=404, detail="List not found")
+    target_id = list_id
     if payload.name is not None or payload.description is not None or payload.list_kind is not None:
+        target, _access, _id_map = require_editable_list(
+            db, list_id, user=user, settings=settings
+        )
+        target_id = str(target["id"])
         try:
             updated = db.update_curated_list(
-                list_id,
-                user_id=user_id,
+                target_id,
                 name=payload.name,
                 description=payload.description,
                 list_kind=payload.list_kind,
+                skip_owner_check=True,
             )
         except ValueError as error:
             raise HTTPException(
@@ -3457,7 +3502,9 @@ def update_curated_list(
         if updated is None:
             raise HTTPException(status_code=404, detail="List not found")
     assert updated is not None
-    return CuratedList(**updated)
+    full = db.get_curated_list_by_id(target_id, include_items=True) or updated
+    enriched = enrich_curated_lists(db, [full], user=user, settings=settings, include_items=True)[0]
+    return CuratedList(**enriched)
 
 
 @app.patch("/api/lists/{list_id}/items/{item_id}", response_model=CuratedListItem)
@@ -3467,17 +3514,23 @@ def update_curated_list_item(
     payload: CuratedListItemUpdate,
     user=Depends(get_current_user_dep),
 ) -> CuratedListItem:
-    """Set a course step's note and/or ordering position (list owner only)."""
-    user_id = user.id if _settings().features.multi_user_enabled else None
+    """Set an item's note and/or ordering position (owner or editor; curator lists copy on edit)."""
+    from projectionist.web.lists_helpers import enrich_curated_lists, require_editable_list
+
+    settings = _settings()
     if payload.note is None and payload.position is None:
         raise HTTPException(status_code=400, detail="No item fields to update")
+    db = _db()
+    target, _access, id_map = require_editable_list(db, list_id, user=user, settings=settings)
+    target_id = str(target["id"])
+    resolved_item_id = id_map.get(item_id, item_id)
     try:
-        item = _db().update_curated_list_item(
-            list_id,
-            item_id,
-            user_id=user_id,
+        item = db.update_curated_list_item(
+            target_id,
+            resolved_item_id,
             note=payload.note,
             position=payload.position,
+            skip_owner_check=True,
         )
     except ValueError as error:
         raise HTTPException(
@@ -3485,6 +3538,12 @@ def update_curated_list_item(
         ) from error
     if item is None:
         raise HTTPException(status_code=404, detail="List item not found")
+    full = db.get_curated_list_by_id(target_id, include_items=True)
+    if full is not None:
+        enriched = enrich_curated_lists(db, [full], user=user, settings=settings, include_items=True)[0]
+        for candidate in enriched.get("items") or []:
+            if candidate["id"] == item["id"]:
+                return CuratedListItem(**candidate)
     return CuratedListItem(**item)
 
 
@@ -3493,8 +3552,12 @@ def list_published_collections(
     user=Depends(get_current_user_dep),
 ) -> CuratedListCollectionResponse:
     """Household-visible published collections/courses (any signed-in member)."""
-    del user
-    items = _db().list_published_lists()
+    from projectionist.web.lists_helpers import enrich_curated_lists
+
+    settings = _settings()
+    db = _db()
+    raw = db.list_published_lists()
+    items = enrich_curated_lists(db, raw, user=user, settings=settings, include_items=False)
     return CuratedListCollectionResponse(
         items=[CuratedList(**item) for item in items],
         count=len(items),
@@ -3506,11 +3569,15 @@ def get_published_collection(
     list_id: str,
     user=Depends(get_current_user_dep),
 ) -> CuratedList:
-    del user
-    found = _db().get_published_list(list_id, include_items=True)
+    from projectionist.web.lists_helpers import enrich_curated_lists
+
+    settings = _settings()
+    db = _db()
+    found = db.get_published_list(list_id, include_items=True)
     if found is None:
         raise HTTPException(status_code=404, detail="Collection not found")
-    return CuratedList(**found)
+    enriched = enrich_curated_lists(db, [found], user=user, settings=settings, include_items=True)[0]
+    return CuratedList(**enriched)
 
 
 @app.delete("/api/lists/{list_id}")
@@ -3518,8 +3585,24 @@ def delete_curated_list(
     list_id: str,
     user=Depends(get_current_user_dep),
 ) -> Dict[str, bool]:
-    user_id = user.id if _settings().features.multi_user_enabled else None
-    removed = _db().delete_curated_list(list_id, user_id=user_id)
+    from projectionist.web.lists_helpers import resolve_list_access
+
+    settings = _settings()
+    multi_user = bool(settings.features.multi_user_enabled)
+    db = _db()
+    raw = db.get_curated_list_by_id(list_id, include_items=False)
+    if raw is None:
+        raise HTTPException(status_code=404, detail="List not found")
+    access = resolve_list_access(db, raw, user=user, multi_user=multi_user)
+    if not access["visible"]:
+        raise HTTPException(status_code=404, detail="List not found")
+    can_delete = access["owns_row"] or (
+        access["is_uncopied_curator"] and (not multi_user or user.role == "owner")
+    )
+    if not can_delete:
+        raise HTTPException(status_code=403, detail="Only the list owner can delete this list")
+    owner_uid = str(raw["user_id"]) if raw.get("user_id") is not None else None
+    removed = db.delete_curated_list(list_id, user_id=owner_uid)
     if not removed:
         raise HTTPException(status_code=404, detail="List not found")
     return {"removed": True}
@@ -3531,19 +3614,28 @@ def add_curated_list_item(
     payload: CuratedListItemCreate,
     user=Depends(get_current_user_dep),
 ) -> CuratedListItem:
+    from projectionist.web.lists_helpers import enrich_curated_lists, require_editable_list
+
     if not payload.tmdb_id and not payload.tvdb_id:
         raise HTTPException(status_code=400, detail="tmdb_id or tvdb_id is required")
-    user_id = user.id if _settings().features.multi_user_enabled else None
+    settings = _settings()
+    db = _db()
+    target, _access, _id_map = require_editable_list(db, list_id, user=user, settings=settings)
+    target_id = str(target["id"])
+    actor_uid = str(user.id) if settings.features.multi_user_enabled else None
     try:
-        item = _db().add_curated_list_item(
+        item = db.add_curated_list_item(
             item_id=str(uuid.uuid4()),
-            list_id=list_id,
-            user_id=user_id,
+            list_id=target_id,
+            user_id=actor_uid,
             tmdb_id=payload.tmdb_id,
             tvdb_id=payload.tvdb_id,
             media_type=payload.media_type,
             title=payload.title.strip(),
             library_item_id=payload.library_item_id,
+            note=payload.note or "",
+            added_by_user_id=actor_uid,
+            skip_owner_check=True,
         )
     except ValueError as error:
         is_not_found = "not found" in str(error).lower()
@@ -3553,6 +3645,12 @@ def add_curated_list_item(
             status_code=status,
             detail=_safe_error_detail(error, context),
         ) from error
+    full = db.get_curated_list_by_id(target_id, include_items=True)
+    if full is not None:
+        enriched = enrich_curated_lists(db, [full], user=user, settings=settings, include_items=True)[0]
+        for candidate in enriched.get("items") or []:
+            if candidate["id"] == item["id"]:
+                return CuratedListItem(**candidate)
     return CuratedListItem(**item)
 
 
@@ -3653,12 +3751,21 @@ def delete_curated_list_item(
     list_id: str,
     item_id: str,
     user=Depends(get_current_user_dep),
-) -> Dict[str, bool]:
-    user_id = user.id if _settings().features.multi_user_enabled else None
-    removed = _db().delete_curated_list_item(list_id, item_id, user_id=user_id)
+) -> Dict[str, Any]:
+    from projectionist.web.lists_helpers import require_editable_list
+
+    settings = _settings()
+    db = _db()
+    target, access, id_map = require_editable_list(db, list_id, user=user, settings=settings)
+    target_id = str(target["id"])
+    resolved_item_id = id_map.get(item_id, item_id)
+    removed = db.delete_curated_list_item(target_id, resolved_item_id, skip_owner_check=True)
     if not removed:
         raise HTTPException(status_code=404, detail="List item not found")
-    return {"removed": True}
+    resp: Dict[str, Any] = {"removed": True, "list_id": target_id}
+    if access["is_uncopied_curator"]:
+        resp["copied_from_list_id"] = list_id
+    return resp
 
 
 @app.post("/api/preferences")

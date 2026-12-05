@@ -8,8 +8,7 @@ import { ROUTES } from "../lib/backNav.js";
 import { DEFAULT_LIBRARY_TAB_NEW, LIBRARY_TABS_NEW, parseLibraryTabNew } from "../lib/libraryTabs.js";
 import CollectionsPage from "./CollectionsPage";
 import LibraryPage from "./LibraryPage";
-import ListsPage from "./ListsPage";
-import WatchlistPage from "./WatchlistPage";
+import ListsHomeNew from "./ListsHomeNew";
 
 function countOf(data: any): number | null {
   if (Array.isArray(data)) return data.length;
@@ -110,8 +109,33 @@ export default function LibraryHubNew() {
         </div>
         <div id="library-tab-panel" role="tabpanel" aria-labelledby={`library-tab-${activeTab}`}>
           {activeTab === "browse" ? <div data-testid="library-hub-panel-browse"><LibraryBrowseNew isOwner={isOwner} /></div> : null}
-          {activeTab === "watchlist" ? <div data-testid="library-hub-panel-watchlist"><WatchlistPage embedded /></div> : null}
-          {activeTab === "shelves" ? <div data-testid="library-hub-panel-shelves"><ListsPage embedded /></div> : null}
+          {activeTab === "watchlist" ? (
+            <div data-testid="library-hub-panel-watchlist">
+              <ListsHomeNew
+                embedded
+                watchlistOnly
+                onCountsChange={({ watchlist }) => {
+                  if (typeof watchlist === "number") {
+                    setCounts((prev) => ({ ...prev, watchlist }));
+                  }
+                }}
+              />
+            </div>
+          ) : null}
+          {activeTab === "shelves" ? (
+            <div data-testid="library-hub-panel-shelves">
+              <ListsHomeNew
+                embedded
+                onCountsChange={({ lists, watchlist }) => {
+                  setCounts((prev) => ({
+                    ...prev,
+                    ...(typeof lists === "number" ? { shelves: lists } : {}),
+                    ...(typeof watchlist === "number" ? { watchlist } : {}),
+                  }));
+                }}
+              />
+            </div>
+          ) : null}
           {activeTab === "collections" ? <div data-testid="library-hub-panel-collections"><CollectionsPage embedded /></div> : null}
           {activeTab === "saved" ? <LibraryPage embedded /> : null}
         </div>
