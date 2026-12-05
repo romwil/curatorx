@@ -38,6 +38,7 @@ const LibraryWatchPage = lazy(() => import("./pages/LibraryWatchPage"));
 const EpisodeDetailPage = lazy(() => import("./pages/EpisodeDetailPage"));
 const ExplorePage = lazy(() => import("./pages/ExplorePage"));
 const ExploreSectionPage = lazy(() => import("./pages/ExploreSectionPage"));
+const ExploreTagPage = lazy(() => import("./pages/ExploreTagPage"));
 const SearchPage = lazy(() => import("./pages/SearchPage"));
 const InboxPage = lazy(() => import("./pages/InboxPage"));
 const WhisperInboxPage = lazy(() => import("./pages/WhisperInboxPage"));
@@ -135,6 +136,7 @@ export default function AppRoutes() {
       <Route path="/my-journey" element={<Navigate to="/settings/profile#badges" replace />} />
       <Route path="/explore" element={<ExplorePage />} />
       <Route path="/explore/tags" element={<TagsPage />} />
+      <Route path="/explore/tag/:kind/:slug" element={<ExploreTagPage />} />
       <Route path="/explore/related" element={<RelatedTitlesPage />} />
       <Route path="/explore/plot-lab" element={<Navigate to="/explore/related" replace />} />
       <Route path="/explore/browse" element={<RedirectExploreBrowse />} />

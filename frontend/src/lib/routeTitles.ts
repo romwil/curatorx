@@ -40,6 +40,13 @@ const ROUTE_TITLES: RouteTitleEntry[] = [
   { pattern: "/explore/browse", title: () => "Browse" },
   { pattern: "/explore/engagement", title: () => "My Journey" },
   {
+    pattern: "/explore/tag/:kind/:slug",
+    title: ({ slug }) => {
+      const label = titleCaseSlug(slug);
+      return label ? `${label} — Explore` : "Explore";
+    },
+  },
+  {
     pattern: "/explore/section/:sectionId",
     title: ({ sectionId }) => {
       const label = titleCaseSlug(sectionId);

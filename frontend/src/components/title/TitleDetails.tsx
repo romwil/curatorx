@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { saveReview } from "../../api/client";
-import { exploreDirectorsPath, exploreGenrePath, personPath } from "../../lib/browseLinks.js";
+import { exploreDirectorsPath, exploreTagPath, personPath } from "../../lib/browseLinks.js";
 import { formatTitleReleaseBadge, formatTvProgress } from "../../lib/titleDetailExtras.js";
 import { languageBrowseMeta } from "../../lib/titleDetailMeta.js";
 import {
@@ -128,7 +128,10 @@ export default function TitleDetails({
             <dt>{isShow ? "Creator" : "Director"}</dt>
             <dd>
               {directors.map((person, idx) => {
-                const to = personPath(person.tmdbPersonId) || exploreDirectorsPath(person.name);
+                const to =
+                  personPath(person.tmdbPersonId) ||
+                  exploreTagPath("person", person.name) ||
+                  exploreDirectorsPath(person.name);
                 return (
                   <span key={person.name}>
                     {idx > 0 ? ", " : ""}
@@ -149,7 +152,18 @@ export default function TitleDetails({
         {isShow && networkName ? (
           <div className="td-detail-row">
             <dt>Network</dt>
-            <dd>{networkName}</dd>
+            <dd>
+              {exploreTagPath("studio", networkName) ? (
+                <Link
+                  to={exploreTagPath("studio", networkName) as string}
+                  className="td-detail-link"
+                >
+                  {networkName}
+                </Link>
+              ) : (
+                networkName
+              )}
+            </dd>
           </div>
         ) : null}
 
@@ -157,18 +171,21 @@ export default function TitleDetails({
           <div className="td-detail-row">
             <dt>Genre</dt>
             <dd>
-              {genres.map((genre: string, idx: number) => (
-                <span key={genre}>
-                  {idx > 0 ? ", " : ""}
-                  {exploreGenrePath(genre) ? (
-                    <Link to={exploreGenrePath(genre) as string} className="td-detail-link">
-                      {genre}
-                    </Link>
-                  ) : (
-                    genre
-                  )}
-                </span>
-              ))}
+              {genres.map((genre: string, idx: number) => {
+                const tagHref = exploreTagPath("genre", genre);
+                return (
+                  <span key={genre}>
+                    {idx > 0 ? ", " : ""}
+                    {tagHref ? (
+                      <Link to={tagHref} className="td-detail-link">
+                        {genre}
+                      </Link>
+                    ) : (
+                      genre
+                    )}
+                  </span>
+                );
+              })}
             </dd>
           </div>
         ) : null}
