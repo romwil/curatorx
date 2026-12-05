@@ -97,6 +97,7 @@ const SECTION_TITLES: Record<string, string> = {
 
 const SECTION_LEADS: Record<string, string> = {
   libraries: "Sync, Arr jobs, repair, and Plex mapping in one hub.",
+  household: "Everyone in the household, their curator, and what they can see.",
   advanced: "Integrations & keys",
 };
 
