@@ -321,10 +321,26 @@ STORES: Tuple[PersonalStore, ...] = (
         erase="activity",
     ),
     PersonalStore(
+        table="curated_list_shares",
+        label="Lists shared with you or from your lists",
+        match="member_id = ? OR list_id IN (SELECT id FROM curated_lists WHERE user_id = ?)",
+        subject_cols=("member_id",),
+        erase="activity",
+    ),
+    PersonalStore(
         table="curated_list_items",
         label="Titles on your lists",
         match="list_id IN (SELECT id FROM curated_lists WHERE user_id = ?)",
         erase="activity",
+    ),
+    PersonalStore(
+        table="curated_list_items",
+        label="Titles you added to shared lists (your name is removed)",
+        match=_direct("added_by_user_id"),
+        subject_cols=("added_by_user_id",),
+        export=False,
+        on_delete="anonymize",
+        anonymize_cols=("added_by_user_id",),
     ),
     PersonalStore(
         table="curated_lists",

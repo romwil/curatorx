@@ -380,6 +380,26 @@ class WatchlistSyncRequest(BaseModel):
     direction: str = "both"
 
 
+class CuratedListOwner(BaseModel):
+    id: Optional[str] = None
+    name: str
+
+
+class CuratedListShare(BaseModel):
+    member_id: str
+    name: str
+    can_edit: bool = False
+
+
+class CuratedListShareRequest(BaseModel):
+    member_id: str = Field(..., min_length=1)
+    can_edit: bool = False
+
+
+class CuratedListReorderRequest(BaseModel):
+    item_ids: List[str] = Field(default_factory=list)
+
+
 class CuratedListItem(BaseModel):
     id: str
     list_id: str
@@ -390,6 +410,15 @@ class CuratedListItem(BaseModel):
     library_item_id: Optional[int] = None
     position: int = 0
     note: str = ""
+    added_by_user_id: Optional[str] = None
+    added_by_name: Optional[str] = None
+    year: Optional[int] = None
+    runtime_min: Optional[int] = None
+    duration_ms: Optional[int] = None
+    poster_url: Optional[str] = None
+    rating_key: Optional[str] = None
+    in_library: bool = False
+    content_rating: Optional[str] = None
     created_at: float
 
 
@@ -404,6 +433,16 @@ class CuratedList(BaseModel):
     created_at: float
     updated_at: float
     item_count: int = 0
+    owner: Optional[CuratedListOwner] = None
+    shared_with: List[CuratedListShare] = Field(default_factory=list)
+    source: Literal["mine", "shared", "curator"] = "mine"
+    curator_name: str = ""
+    copied_from_list_id: Optional[str] = None
+    can_edit: bool = True
+    is_owner: bool = True
+    total_runtime_ms: int = 0
+    total_runtime_min: int = 0
+    preview_posters: List[str] = Field(default_factory=list)
     items: Optional[List[CuratedListItem]] = None
 
 
@@ -411,6 +450,7 @@ class CuratedListCreate(BaseModel):
     name: str = Field(..., min_length=1)
     description: str = ""
     list_kind: Literal["list", "playlist", "course"] = "list"
+    curator_name: Optional[str] = None
 
 
 class CuratedListUpdate(BaseModel):
@@ -426,6 +466,7 @@ class CuratedListItemCreate(BaseModel):
     media_type: MediaType
     title: str = Field(..., min_length=1)
     library_item_id: Optional[int] = None
+    note: str = Field(default="", max_length=2000)
 
 
 class CuratedListItemUpdate(BaseModel):

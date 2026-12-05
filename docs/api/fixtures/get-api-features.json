@@ -96,6 +96,7 @@
       "link_on_login": true,
       "require_linked_user_for_requests": false
     },
+    "setup_reminder": false,
     "setup_state": "active",
     "sign_in": {
       "access_requests_open": true,

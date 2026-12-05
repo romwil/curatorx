@@ -155,6 +155,7 @@ export type Features = JsonObject & {
   features?: FeatureFlags;
   request_path?: string;
   setup_state?: string;
+  setup_reminder?: boolean;
   auth_methods?: string[] | Record<string, unknown>;
   oidc_provider_name?: string;
   household_domain?: string;
@@ -255,4 +256,81 @@ export type WeeklyLetterPreviewResponse = {
   preheader?: string;
   html?: string;
   text?: string;
+};
+
+export type FirstRunSetupStep = "plex" | "libraries" | "invite" | "done";
+
+export type SetupLibraryRole = "movies" | "tv" | "kids" | "other";
+
+export type FirstRunLibrarySelection = {
+  key: string;
+  title: string;
+  role: SetupLibraryRole;
+  youth_safe?: boolean;
+  item_count?: number | null;
+  path?: string;
+};
+
+export type FirstRunSetupState = {
+  step: FirstRunSetupStep;
+  skipped: FirstRunSetupStep[];
+  completed: boolean;
+  dismissed: boolean;
+  reminder: boolean;
+  already_configured: boolean;
+  steps: {
+    plex: {
+      complete: boolean;
+      required: boolean;
+      skipped: boolean;
+      connected: boolean;
+      verified: boolean;
+      server_url: string;
+    };
+    libraries: {
+      complete: boolean;
+      required: boolean;
+      skipped: boolean;
+      movie_section: string;
+      tv_section: string;
+      kids_section: string;
+      selected: FirstRunLibrarySelection[];
+    };
+    curator: {
+      complete: boolean;
+      required: boolean;
+      skipped: boolean;
+      llm_configured: boolean;
+      llm_provider: string;
+      curator_name: string;
+    };
+    invite: {
+      complete: boolean;
+      required: boolean;
+      skipped: boolean;
+      member_count: number;
+      invite_count: number;
+    };
+    extras: {
+      tmdb_configured: boolean;
+      radarr_configured: boolean;
+      sonarr_configured: boolean;
+    };
+  };
+};
+
+export type FirstRunSetupUpdatePayload = {
+  step?: FirstRunSetupStep;
+  skip?: boolean;
+  complete?: boolean;
+  dismiss_reminder?: boolean;
+  plex_url?: string;
+  plex_token?: string;
+  movie_section?: string;
+  tv_section?: string;
+  kids_section?: string;
+  selected_libraries?: FirstRunLibrarySelection[];
+  curator_name?: string;
+  tmdb_api_key?: string;
+  invite_reviewed?: boolean;
 };

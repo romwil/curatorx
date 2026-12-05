@@ -20,11 +20,24 @@ import {
   parseMediaBrowse,
 } from "../lib/mediaBrowse.js";
 
+import { useNewLook } from "../hooks/useNewLook";
+import ListDetailNew from "./ListDetailNew";
+import ListsHomeNew from "./ListsHomeNew";
+
 type ListsPageProps = {
   embedded?: boolean;
 };
 
 export default function ListsPage({ embedded = false }: ListsPageProps) {
+  const newLook = useNewLook();
+  const { listId } = useParams();
+  if (newLook) {
+    return listId ? <ListDetailNew listId={listId} /> : <ListsHomeNew embedded={embedded} />;
+  }
+  return <ListsPageClassic embedded={embedded} />;
+}
+
+function ListsPageClassic({ embedded = false }: ListsPageProps) {
   const { listId } = useParams();
   const { multiUserEnabled, isOwner } = useAuthGate();
   const [searchParams, setSearchParams] = useSearchParams();

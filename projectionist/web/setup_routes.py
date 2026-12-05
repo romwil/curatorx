@@ -645,4 +645,88 @@ def register_setup_routes(app):
             for s in client.list_sections()
         ]
 
+    class SetupLibrarySelectionPayload(BaseModel):
+        key: str = Field(default="", max_length=64)
+        title: str = Field(min_length=1, max_length=200)
+        role: str = Field(default="movies", max_length=32)
+        youth_safe: bool = False
+        item_count: Optional[int] = None
+        path: str = Field(default="", max_length=512)
+
+    class FirstRunSetupPayload(BaseModel):
+        step: Optional[str] = Field(default=None, max_length=32)
+        skip: bool = False
+        complete: Optional[bool] = None
+        dismiss_reminder: Optional[bool] = None
+        plex_url: Optional[str] = Field(default=None, max_length=512)
+        plex_token: Optional[str] = Field(default=None, max_length=512)
+        movie_section: Optional[str] = Field(default=None, max_length=200)
+        tv_section: Optional[str] = Field(default=None, max_length=200)
+        kids_section: Optional[str] = Field(default=None, max_length=200)
+        selected_libraries: Optional[List[SetupLibrarySelectionPayload]] = None
+        curator_name: Optional[str] = Field(default=None, max_length=120)
+        tmdb_api_key: Optional[str] = Field(default=None, max_length=512)
+        invite_reviewed: Optional[bool] = None
+
+    def _run_first_run_setup_update(
+        payload: FirstRunSetupPayload,
+        user: Any,
+        *,
+        step_override: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        from projectionist.web.first_run_setup import apply_first_run_setup_update
+
+        selected = (
+            [item.model_dump() for item in payload.selected_libraries]
+            if payload.selected_libraries is not None
+            else None
+        )
+        try:
+            return apply_first_run_setup_update(
+                db=_db(),
+                settings=_settings(),
+                data_dir=app_mod.DATA_DIR,
+                actor_id=str(getattr(user, "id", "") or "") or None,
+                step=step_override if step_override is not None else payload.step,
+                skip=bool(payload.skip),
+                complete=payload.complete,
+                dismiss_reminder=payload.dismiss_reminder,
+                plex_url=payload.plex_url,
+                plex_token=payload.plex_token,
+                movie_section=payload.movie_section,
+                tv_section=payload.tv_section,
+                kids_section=payload.kids_section,
+                selected_libraries=selected,
+                curator_name=payload.curator_name,
+                tmdb_api_key=payload.tmdb_api_key,
+                invite_reviewed=payload.invite_reviewed,
+            )
+        except ValueError as err:
+            raise HTTPException(status_code=400, detail=str(err)) from err
+
+    @router.get("/api/setup")
+    def get_first_run_setup(user=Depends(require_role("owner"))) -> Dict[str, Any]:
+        """Owner-only first-run setup state machine (11h, design/specs/auth.md §4)."""
+        del user
+        from projectionist.web.first_run_setup import build_first_run_setup_state
+
+        return build_first_run_setup_state(_settings(), _db())
+
+    @router.post("/api/setup")
+    def post_first_run_setup(
+        payload: FirstRunSetupPayload,
+        user=Depends(require_role("owner")),
+    ) -> Dict[str, Any]:
+        """Save first-run setup step choices, complete setup, or dismiss the reminder."""
+        return _run_first_run_setup_update(payload, user)
+
+    @router.post("/api/setup/{step}")
+    def post_first_run_setup_step(
+        step: str,
+        payload: FirstRunSetupPayload,
+        user=Depends(require_role("owner")),
+    ) -> Dict[str, Any]:
+        """Advance or skip one first-run setup step (plex, libraries, invite, done)."""
+        return _run_first_run_setup_update(payload, user, step_override=step)
+
     app.include_router(router)

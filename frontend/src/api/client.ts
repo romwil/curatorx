@@ -9,6 +9,10 @@ import type {
   ChatThread,
   ExploreHubPayload,
   Features,
+  FirstRunLibrarySelection,
+  FirstRunSetupState,
+  FirstRunSetupStep,
+  FirstRunSetupUpdatePayload,
   Job,
   JsonObject,
   JsParam,
@@ -18,6 +22,7 @@ import type {
   NotificationPrefsMatrix,
   NotificationPrefsResponse,
   QueryParams,
+  SetupLibraryRole,
   TestPushResponse,
   WeeklyLetterPreviewResponse,
 } from "./types";
@@ -32,7 +37,12 @@ export type {
   ChatPageContext,
   ChatPageContextType,
   ChatThread,
+  FirstRunLibrarySelection,
+  FirstRunSetupState,
+  FirstRunSetupStep,
+  FirstRunSetupUpdatePayload,
   Persona,
+  SetupLibraryRole,
   ExploreHubPayload,
   NotificationChannelRow,
   NotificationPrefChannel,
@@ -180,6 +190,32 @@ export async function getSetupHandshake() {
 
 export async function commitSetup(payload: JsonObject) {
   return api("/setup/commit", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Owner: read the first-run setup state machine (11h, design/specs/auth.md §4). */
+export async function getFirstRunSetup(): Promise<FirstRunSetupState> {
+  return api<FirstRunSetupState>("/setup");
+}
+
+/** Owner: save first-run setup choices, mark setup complete, or dismiss the reminder. */
+export async function saveFirstRunSetup(
+  payload: FirstRunSetupUpdatePayload,
+): Promise<FirstRunSetupState> {
+  return api<FirstRunSetupState>("/setup", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Owner: save or skip a single first-run setup step (plex | libraries | invite | done). */
+export async function saveFirstRunSetupStep(
+  step: FirstRunSetupStep,
+  payload: FirstRunSetupUpdatePayload = {},
+): Promise<FirstRunSetupState> {
+  return api<FirstRunSetupState>(`/setup/${encodeURIComponent(step)}`, {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -1060,8 +1096,70 @@ export async function runWatchlistSync(payload: JsonObject = { direction: "both"
   });
 }
 
-export async function listCuratedLists() {
-  return api("/lists");
+export type CuratedListSource = "mine" | "shared" | "curator";
+
+export interface CuratedListOwner {
+  id: string;
+  name: string;
+}
+
+export interface CuratedListShare {
+  member_id: string;
+  name: string;
+  can_edit: boolean;
+  created_at?: number;
+}
+
+export interface CuratedListItem {
+  id: string;
+  list_id: string;
+  media_type: "movie" | "show" | string;
+  tmdb_id?: number | null;
+  title: string;
+  position: number;
+  note: string;
+  created_at?: number;
+  added_by_user_id?: string | null;
+  added_by_name?: string;
+  year?: number | null;
+  runtime_min?: number | null;
+  duration_ms?: number | null;
+  poster_url?: string;
+  rating_key?: string | null;
+  in_library?: boolean;
+  content_rating?: string;
+}
+
+export interface CuratedList {
+  id: string;
+  user_id: string;
+  name: string;
+  description: string;
+  list_kind: "playlist" | "course" | string;
+  visibility: "private" | "household" | string;
+  owner?: CuratedListOwner | null;
+  shared_with?: CuratedListShare[];
+  source?: CuratedListSource | string;
+  curator_name?: string;
+  copied_from_list_id?: string | null;
+  can_edit?: boolean;
+  is_owner?: boolean;
+  total_runtime_ms?: number;
+  total_runtime_min?: number;
+  preview_posters?: string[];
+  created_at?: number;
+  updated_at?: number;
+  item_count?: number;
+  items?: CuratedListItem[];
+}
+
+export async function listCuratedLists(params: { source?: string } = {}) {
+  const query = new URLSearchParams();
+  if (params.source && params.source !== "all") {
+    query.set("source", params.source);
+  }
+  const suffix = query.toString() ? `?${query}` : "";
+  return api(`/lists${suffix}`);
 }
 
 export async function createCuratedList(payload: JsonObject) {
@@ -1112,6 +1210,35 @@ export async function updateCuratedListItem(
     {
       method: "PATCH",
       body: JSON.stringify(payload),
+    },
+  );
+}
+
+/** Persist a new item order for a curated list (owners, editors, or copy-on-edit for curator lists). */
+export async function reorderCuratedListItems(listId: string, itemIds: string[]) {
+  return api(`/lists/${encodeURIComponent(listId)}/items/order`, {
+    method: "PATCH",
+    body: JSON.stringify({ item_ids: itemIds }),
+  });
+}
+
+/** Owner-only: share a list with a household member or update their edit permission. */
+export async function shareCuratedList(
+  listId: string,
+  payload: { member_id: string; can_edit: boolean },
+) {
+  return api(`/lists/${encodeURIComponent(listId)}/share`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Owner-only: revoke a household member's share on a list. */
+export async function unshareCuratedList(listId: string, memberId: string) {
+  return api(
+    `/lists/${encodeURIComponent(listId)}/share/${encodeURIComponent(memberId)}`,
+    {
+      method: "DELETE",
     },
   );
 }

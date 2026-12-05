@@ -4,12 +4,15 @@
  * Pure helpers so the keyboard table can be pinned by a unit test.
  */
 import { formatClockMs } from "./theaterPlayer";
+import {
+  WATCH_KEY_SETS,
+  WATCH_LONG_SKIP_SECONDS,
+  WATCH_SHORTCUTS,
+  WATCH_SKIP_SECONDS,
+  WATCH_VOLUME_STEP,
+} from "./shortcutsKeymap";
 
-/** New-look skip: ±10 s on the buttons and plain arrows. */
-export const WATCH_SKIP_SECONDS = 10;
-/** Shift+←/→ and double-tap at the picture's edges. */
-export const WATCH_LONG_SKIP_SECONDS = 30;
-export const WATCH_VOLUME_STEP = 0.1;
+export { WATCH_LONG_SKIP_SECONDS, WATCH_SHORTCUTS, WATCH_SKIP_SECONDS, WATCH_VOLUME_STEP };
 export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 /** Shift must be held alone this long before 2× starts. */
 export const SHIFT_HOLD_DELAY_MS = 250;
@@ -33,58 +36,42 @@ export type WatchKeyAction =
 
 type KeyLike = { key?: string | null; shiftKey?: boolean | null };
 
+function matchesKey(list: readonly string[], key: string): boolean {
+  return list.includes(key);
+}
+
 /** The full new-look Watch keyboard map. Returns null for keys the player ignores. */
 export function watchKeyAction(event: KeyLike): WatchKeyAction | null {
   const k = String(event?.key ?? "");
   const shift = Boolean(event?.shiftKey);
-  switch (k) {
-    case " ":
-    case "k":
-    case "K":
-    case "s":
-    case "S":
-      return { type: "toggle" };
-    case "ArrowLeft":
-      return { type: "skip", seconds: shift ? -WATCH_LONG_SKIP_SECONDS : -WATCH_SKIP_SECONDS };
-    case "ArrowRight":
-      return { type: "skip", seconds: shift ? WATCH_LONG_SKIP_SECONDS : WATCH_SKIP_SECONDS };
-    case "j":
-    case "J":
-    case "a":
-    case "A":
-      return { type: "skip", seconds: -WATCH_SKIP_SECONDS };
-    case "l":
-    case "L":
-    case "d":
-    case "D":
-      return { type: "skip", seconds: WATCH_SKIP_SECONDS };
-    case "ArrowUp":
-      return { type: "volume", delta: WATCH_VOLUME_STEP };
-    case "ArrowDown":
-      return { type: "volume", delta: -WATCH_VOLUME_STEP };
-    case "m":
-    case "M":
-      return { type: "mute" };
-    case "c":
-    case "C":
-      return { type: "captions" };
-    case "f":
-    case "F":
-      return { type: "fullscreen" };
-    case "Escape":
-      return { type: "escape" };
-    case "2":
-      return { type: "speed2x" };
-    case ">":
-      return { type: "speedStep", direction: 1 };
-    case "<":
-      return { type: "speedStep", direction: -1 };
-    case "n":
-    case "N":
-      return { type: "next" };
-    default:
-      return null;
+  if (matchesKey(WATCH_KEY_SETS.toggle, k)) return { type: "toggle" };
+  if (shift && matchesKey(WATCH_KEY_SETS.longSkipBack, k)) {
+    return { type: "skip", seconds: -WATCH_LONG_SKIP_SECONDS };
   }
+  if (shift && matchesKey(WATCH_KEY_SETS.longSkipForward, k)) {
+    return { type: "skip", seconds: WATCH_LONG_SKIP_SECONDS };
+  }
+  if (matchesKey(WATCH_KEY_SETS.skipBack, k)) {
+    return { type: "skip", seconds: -WATCH_SKIP_SECONDS };
+  }
+  if (matchesKey(WATCH_KEY_SETS.skipForward, k)) {
+    return { type: "skip", seconds: WATCH_SKIP_SECONDS };
+  }
+  if (matchesKey(WATCH_KEY_SETS.volumeUp, k)) {
+    return { type: "volume", delta: WATCH_VOLUME_STEP };
+  }
+  if (matchesKey(WATCH_KEY_SETS.volumeDown, k)) {
+    return { type: "volume", delta: -WATCH_VOLUME_STEP };
+  }
+  if (matchesKey(WATCH_KEY_SETS.mute, k)) return { type: "mute" };
+  if (matchesKey(WATCH_KEY_SETS.captions, k)) return { type: "captions" };
+  if (matchesKey(WATCH_KEY_SETS.fullscreen, k)) return { type: "fullscreen" };
+  if (matchesKey(WATCH_KEY_SETS.escape, k)) return { type: "escape" };
+  if (matchesKey(WATCH_KEY_SETS.speed2x, k)) return { type: "speed2x" };
+  if (matchesKey(WATCH_KEY_SETS.speedUp, k)) return { type: "speedStep", direction: 1 };
+  if (matchesKey(WATCH_KEY_SETS.speedDown, k)) return { type: "speedStep", direction: -1 };
+  if (matchesKey(WATCH_KEY_SETS.next, k)) return { type: "next" };
+  return null;
 }
 
 /** One step up or down the speed list from the nearest listed speed. */
@@ -304,19 +291,3 @@ export function watchTitleBlock(
   const year = session?.year ? String(session.year) : "";
   return { kicker: "", title: title || "Play", year, meta: runtime };
 }
-
-/** The Player section of the `?` shortcut sheet (same table as {@link watchKeyAction}). */
-export const WATCH_SHORTCUTS: { keys: string; description: string }[] = [
-  { keys: "Space, K, S", description: "Play or pause" },
-  { keys: "←, J, A / →, L, D", description: "Back or forward 10 seconds" },
-  { keys: "Shift + ← / →", description: "Back or forward 30 seconds" },
-  { keys: "↑ / ↓", description: "Volume up or down" },
-  { keys: "M", description: "Mute or unmute" },
-  { keys: "C", description: "Subtitles on or off" },
-  { keys: "F", description: "Fullscreen" },
-  { keys: "Hold Shift", description: "Play at 2× while held" },
-  { keys: "2", description: "2× speed on or off" },
-  { keys: "> / <", description: "Faster or slower" },
-  { keys: "N", description: "Next episode" },
-  { keys: "Esc", description: "Close a panel, then leave fullscreen" },
-];

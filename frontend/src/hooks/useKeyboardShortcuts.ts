@@ -1,10 +1,5 @@
 import { useEffect, type RefObject } from "react";
-
-function isEditableTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName?.toLowerCase();
-  return tag === "input" || tag === "textarea" || target.isContentEditable;
-}
+import { isEditableShortcutTarget } from "../lib/shortcutsKeymap";
 
 export default function useKeyboardShortcuts({
   composerRef,
@@ -22,7 +17,7 @@ export default function useKeyboardShortcuts({
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const target = event.target;
-      const inEditable = isEditableTarget(target);
+      const inEditable = isEditableShortcutTarget(target);
       const key = event.key;
 
       if (key === "Escape" && overlayOpen) {
@@ -31,9 +26,9 @@ export default function useKeyboardShortcuts({
         return;
       }
 
-      if (key === "?" && !inEditable && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (onShowHelp && key === "?" && !inEditable && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
-        onShowHelp?.();
+        onShowHelp();
         return;
       }
 
