@@ -1,6 +1,59 @@
 {
-  "generated_at": "2026-12-03T22:39:23Z",
+  "generated_at": "2026-12-05T18:47:57Z",
   "releases": [
+    {
+      "version": "1.49.0",
+      "date": "2026-12-05",
+      "summary": "A Tangerine brand tune, rebuilt Weather Channel and Live Guide, a shared system kit for everyone, redesigned sign-in, settings, admin, and discovery screens, and the full Watch player capability suite.",
+      "highlights": [
+        "**Full Watch player controls and trickplay.** Switch audio tracks without losing your place, pick playback quality (with automatic cellular step-down), scrub with preview thumbnails, skip intros, adjust subtitles in 0.1 s steps, ask your curator from inside the player, and control per-profile autoplay with \"Still watching?\" prompts.",
+        "**Rebuilt Weather Channel, Live Guide, and playback Warm-up.** The Weather Channel renders on a 1920×1080 broadcast stage on wide screens and a scrolling page on phones; the Live Guide brings compact rows, preview art, and clear glyphs; playback Warm-up shares the same stage grammar.",
+        "**A consistent system kit for everyone.** Shared icons, unified toasts, accessible menus and dialogs, a notification bell panel with pinned household messages, an Ask the curator side panel, What's new, offline and 404 states, and Back in a moment apply across the app.",
+        "**Redesigned onboarding, settings, admin, lists, and companion surfaces.** Sign in, code sign-in, join onboarding with curator selection, first-run setup, Settings, Admin, Lists & Watchlist, Explore tag pages, full-page Chat, Help & shortcuts, phone Remote, and Year in review all adopt the new visual system behind the owner-only \"New look\" preview."
+      ],
+      "sections": [
+        {
+          "title": "Added",
+          "bullets": [
+            "**Watch player server capabilities (#447, #449–#456).**",
+            "**Subtitle timing & source metadata (#447, #449):** 0.1 s subtitle timing nudge with hold-to-repeat and `[` / `]` shortcuts remembered per member per title, plus track source metadata (`embedded`, `sidecar`, `opensubtitles`, `plex`), hash-match, and frame-rate adjustment flags.",
+            "**Up next, intro/credits markers, and Skip intro (#450):** episode stills, summaries, and duration on the Up next card, Plex intro and credits markers cached per episode, Up next opening at the credits marker, and a Skip intro pill while inside an intro.",
+            "**Per-profile autoplay & \"Still watching?\" (#451):** per-profile `autoplay_next` and `autoplay_countdown_s` preferences (defaulting off for Youth profiles) and a \"Still watching?\" pause card after three consecutive autoplayed episodes.",
+            "**Audio track switching (#452):** list and switch audio tracks across both Plex universal sessions and engine HLS alternate renditions while preserving position, subtitle selection, and timing.",
+            "**Quality menu & cellular Auto step-down (#453):** pick Original or lower bitrate ceilings on both Plex and engine playback paths, plus an Auto mode for cellular connections that steps down after repeated stalls.",
+            "**Movie end card (#454):** redesigned rating prompt matching the Up next family with top-left credits shrink, More like this, and Back to the title actions.",
+            "**In-player Ask the curator (#455):** 420 px desktop side drawer and pausing mobile bottom sheet wired to the current title and playhead position.",
+            "**Scrubber thumbnails / trickplay (#456):** Plex BIF parsing and caching alongside an idle-guarded ffmpeg sprite generator for engine playback, exposed through a unified thumbnail index and frame endpoint with Admin coverage and toggle controls.",
+            "**System kit and household messaging (#418–#425, #433, #440).** Shared icon set (#418), unified toast queue (#419), menus and dialogs (#420), Back in a moment screen (#421), notification bell panel (#422) with pinned household-message card (#440), 404 and offline banner (#423), What's new modal (#424), household messages (#425), and the Ask the curator side panel (#433).",
+            "**Auth, onboarding, and first-run setup (#432, #436, #437, #439).** Redesigned Sign in (#432), device code sign-in and `/link` flow (#436), Join onboarding with a curator picker (#437), and the First-run setup wizard with setup reminders (#439).",
+            "**Settings and Admin screens (#415, #426–#431, #434, #435, #438, #442).** Admin frame and Holidays & seasons (#415), shared Settings/Admin kit (#426), Profile (#427), Tasks (#428), Health (#429), Members (#430), Connections (#431), Notifications matrix (#434), Admin Messages composer (#435), Playback defaults and remaining unboarded Settings/Admin pages (#438), and Settings → Your curator (#442).",
+            "**Lists, discovery, and companion views (#441, #443–#446, #448).** Lists & Watchlist (#441), Explore tag pages (#443), Help & shortcuts (#444), full-page Chat (#445), phone Remote (#446), and Year in review (#448)."
+          ]
+        },
+        {
+          "title": "Changed",
+          "bullets": [
+            "**Tangerine brand tune (#405).** Tuned the Marquee palette to Tangerine with a wedge-of-light accent across Lights Down and Lights Up tokens.",
+            "**Rebuilt Weather Channel, Live Guide, and playback Warm-up (#406–#409).** Weather Channel broadcast stage (1920×1080) and phone scrolling layout (#406, #408), Live Guide with 52 px rows, preview art, and glyph icons (#407), and updated playback Warm-up screen (#409).",
+            "**Board compliance polish across redesigned screens (#410–#414, #416, #417).** Alignment and detail refinements across Explore (#410), Library (#411), Search (#412), Title detail (#413), Person (#414), Episode (#416), and Email templates (#417)."
+          ]
+        },
+        {
+          "title": "Fixed",
+          "bullets": [
+            "**Scheduler subtitle temp-file race (#402).** Prevented concurrent scheduler runs from colliding on temporary subtitle working files.",
+            "**Explore links and Live playback fixes (#403).** Fixed broken Explore navigation links and Live guide/watch edge cases.",
+            "**Up next countdown timing (#404).** Corrected countdown pacing and cleanup when transitioning between episodes."
+          ]
+        },
+        {
+          "title": "Verification",
+          "bullets": [
+            "Backend version, OpenAPI snapshot, client fixture, and unit tests (`pytest`), frontend ESLint (0 errors), unit tests, production SPA build, and Playwright end-to-end suites on #402–#456 and this release."
+          ]
+        }
+      ]
+    },
     {
       "version": "1.48.1",
       "date": "2026-12-03",
