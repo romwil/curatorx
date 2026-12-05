@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import AccountMenu from "./AccountMenu";
 import ProjectionistBrand from "./ProjectionistBrand";
 import BellMenu from "./BellMenu";
+import OfflineBar from "./OfflineBar";
 import { useInboxUnreadCount } from "../hooks/useInboxUnreadCount";
 import { buildShellNav, isPrimaryNavActive } from "../lib/primaryNav.js";
 
@@ -70,54 +71,57 @@ export default function PrimaryTopbar({
   const askActive = action ? isPrimaryNavActive(action, location.pathname) : false;
 
   return (
-    <header className={`shell-bar ${className}`.trim()} data-testid="primary-topbar">
-      {leadingExtra}
-      <ProjectionistBrand pulse={brandPulse} chatError={chatError} homeTo="/" />
-      <nav className="shell-tabs" aria-label="Primary" data-testid="app-topbar-peers">
-        {tabs.map((item) => {
-          const active = isPrimaryNavActive(item, location.pathname);
-          return (
+    <>
+      <header className={`shell-bar ${className}`.trim()} data-testid="primary-topbar">
+        {leadingExtra}
+        <ProjectionistBrand pulse={brandPulse} chatError={chatError} homeTo="/" />
+        <nav className="shell-tabs" aria-label="Primary" data-testid="app-topbar-peers">
+          {tabs.map((item) => {
+            const active = isPrimaryNavActive(item, location.pathname);
+            return (
+              <Link
+                key={item.id}
+                to={item.to}
+                className={`shell-tab${active ? " is-active" : ""}`}
+                data-testid={item.testId}
+                aria-current={active ? "page" : undefined}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="shell-bar-end" data-testid="app-topbar-cluster">
+          {action ? (
             <Link
-              key={item.id}
-              to={item.to}
-              className={`shell-tab${active ? " is-active" : ""}`}
-              data-testid={item.testId}
-              aria-current={active ? "page" : undefined}
+              to={action.to}
+              className={`shell-ask${askActive ? " is-active" : ""}`}
+              data-testid={action.testId}
+              aria-current={askActive ? "page" : undefined}
             >
-              {item.label}
+              <span className="material-symbols-outlined" aria-hidden="true">
+                {action.icon}
+              </span>
+              {action.label}
             </Link>
-          );
-        })}
-      </nav>
-      <div className="shell-bar-end" data-testid="app-topbar-cluster">
-        {action ? (
-          <Link
-            to={action.to}
-            className={`shell-ask${askActive ? " is-active" : ""}`}
-            data-testid={action.testId}
-            aria-current={askActive ? "page" : undefined}
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              {action.icon}
-            </span>
-            {action.label}
-          </Link>
-        ) : null}
-        {inbox ? (
-          <BellMenu unreadCount={unread} isOwner={isOwner} className="shell-icon-button" />
-        ) : null}
-        {showUserMenu ? (
-          <AccountMenu
-            role={role}
-            isOwner={isOwner}
-            isYouth={isYouth}
-            multiUserEnabled={multiUserEnabled}
-            authReady={authReady}
-            uiTheme={uiTheme}
-            onThemeChange={onThemeChange}
-          />
-        ) : null}
-      </div>
-    </header>
+          ) : null}
+          {inbox ? (
+            <BellMenu unreadCount={unread} isOwner={isOwner} className="shell-icon-button" />
+          ) : null}
+          {showUserMenu ? (
+            <AccountMenu
+              role={role}
+              isOwner={isOwner}
+              isYouth={isYouth}
+              multiUserEnabled={multiUserEnabled}
+              authReady={authReady}
+              uiTheme={uiTheme}
+              onThemeChange={onThemeChange}
+            />
+          ) : null}
+        </div>
+      </header>
+      <OfflineBar />
+    </>
   );
 }

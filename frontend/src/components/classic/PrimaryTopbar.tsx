@@ -3,6 +3,7 @@ import AppNav, { AppNavToggle } from "../AppNav";
 import ProjectionistBrand from "./ProjectionistBrand";
 import BellMenu from "../BellMenu";
 import UserMenu from "../UserMenu";
+import OfflineBar from "../OfflineBar";
 import { ROUTES } from "../../lib/backNav.js";
 import {
   buildPrimaryNavItems,
@@ -175,6 +176,7 @@ export default function PrimaryTopbar({
           </div>
         </div>
       </header>
+      <OfflineBar classic />
     </>
   );
 }
