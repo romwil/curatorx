@@ -765,6 +765,22 @@ a.live-guide-btn--ghost {
   }
 }
 
+/* ---- Desktop board (desktop-guide, 1440 wide): 32 px margins, 52 px preview gap ----- */
+@media (min-width: 1280px) {
+  .live-page--guide .live-chrome {
+    padding: 0 32px;
+  }
+  .live-guide {
+    padding: 20px 32px 24px;
+  }
+  .live-guide-preview {
+    gap: 52px;
+  }
+  .live-page--guide-watching .live-player-slot--preview {
+    left: 32px;
+  }
+}
+
 /* ---- 768–1193 px: the iPad board, art at 45 % of the width --------------------------- */
 @media (min-width: 768px) and (max-width: 1193px) {
   .live-guide-preview {
