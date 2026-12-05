@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from projectionist.connectors.http import (
     merge_plex_provider_ids,
@@ -424,6 +424,37 @@ def classify_plex_subtitle_source(
             return "sidecar"
         return "plex"
     return "embedded"
+
+
+@dataclass
+class PlexAudioStream:
+    """An audio track attached to a Plex movie/episode (streamType=2)."""
+
+    id: str
+    part_id: str = ""
+    language: str = ""
+    language_code: str = ""
+    channels: int = 0
+    channel_layout: str = ""
+    codec: str = ""
+    title: str = ""
+    display_title: str = ""
+    default: bool = False
+    selected: bool = False
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "id": self.id,
+            "language": self.language,
+            "language_code": self.language_code,
+            "channels": int(self.channels or 0),
+            "channel_layout": self.channel_layout,
+            "codec": self.codec,
+            "title": self.title,
+            "display_title": self.display_title,
+            "default": bool(self.default),
+            "selected": bool(self.selected),
+        }
 
 
 @dataclass
@@ -1534,26 +1565,41 @@ class PlexClient:
         self._request_empty(f"/library/sections/{urllib.parse.quote(key)}/refresh", method="GET")
 
     def playback_metadata(self, rating_key: str) -> Dict[str, Any]:
-        """Video stream, intro/credits markers, and thumb path for one movie or episode."""
+        """Video stream, markers, thumb path, active part id, and audio streams."""
         key = str(rating_key or "").strip()
         if not key:
-            return {"video": {}, "markers": empty_markers(), "thumb": ""}
+            return {
+                "video": {},
+                "markers": empty_markers(),
+                "thumb": "",
+                "part_id": "",
+                "audio_tracks": [],
+            }
         root = self._request_xml(
             f"/library/metadata/{urllib.parse.quote(key)}?includeMarkers=1"
         )
         element = root.find(".//Video")
         if element is None:
-            return {"video": {}, "markers": empty_markers(), "thumb": ""}
+            return {
+                "video": {},
+                "markers": empty_markers(),
+                "thumb": "",
+                "part_id": "",
+                "audio_tracks": [],
+            }
         video: Dict[str, Any] = {}
         info = title_streams_from_element(element) or {}
         for stream in info.get("streams") or []:
             if str(stream.get("codec_type") or "") == "video":
                 video = dict(stream)
                 break
+        part_id, audio_streams = self._audio_streams_from_video(element)
         return {
             "video": video,
             "markers": parse_plex_markers(element),
             "thumb": str(element.attrib.get("thumb") or "").strip(),
+            "part_id": part_id,
+            "audio_tracks": [track.to_dict() for track in audio_streams],
         }
 
     def get_markers(self, rating_key: str) -> Dict[str, Optional[Dict[str, int]]]:
@@ -1567,6 +1613,92 @@ class PlexClient:
         dict means the start uses the ordinary timeout.
         """
         return dict(self.playback_metadata(rating_key).get("video") or {})
+
+    def playback_media_info(self, rating_key: str) -> Dict[str, Any]:
+        """Video facts, active part id, and audio streams from one metadata fetch."""
+        return self.playback_metadata(rating_key)
+
+    def list_audio_streams(self, rating_key: str) -> List[PlexAudioStream]:
+        """Return audio streams attached to the active media part (streamType=2)."""
+        key = str(rating_key or "").strip()
+        if not key:
+            raise ValueError("rating_key is required")
+        root = self._request_xml(f"/library/metadata/{urllib.parse.quote(key)}")
+        element = root.find(".//Video")
+        if element is None:
+            return []
+        _part_id, streams = self._audio_streams_from_video(element)
+        return streams
+
+    def set_part_audio_stream(self, part_id: str, audio_stream_id: str) -> None:
+        """Ask Plex to select ``audio_stream_id`` on ``part_id``."""
+        pid = str(part_id or "").strip()
+        sid = str(audio_stream_id or "").strip()
+        if not pid or not sid:
+            raise ValueError("part_id and audio_stream_id are required")
+        query = urllib.parse.urlencode({"audioStreamID": sid, "allParts": "1"})
+        self._request_empty(
+            f"/library/parts/{urllib.parse.quote(pid, safe='')}?{query}",
+            method="PUT",
+        )
+
+    @classmethod
+    def _audio_streams_from_video(cls, element) -> Tuple[str, List[PlexAudioStream]]:
+        media = element.find("Media")
+        if media is None:
+            medias = element.findall(".//Media")
+            media = medias[0] if medias else None
+        if media is None:
+            return "", []
+        parts = media.findall("Part") or media.findall(".//Part")
+        if not parts:
+            return "", []
+        active_part = parts[0]
+        for candidate in parts:
+            if any(str(s.attrib.get("streamType") or "") == "2" for s in candidate.findall("Stream")):
+                active_part = candidate
+                break
+        part_id = str(active_part.attrib.get("id") or "").strip()
+        streams: List[PlexAudioStream] = []
+        for stream_el in active_part.findall("Stream"):
+            if str(stream_el.attrib.get("streamType") or "") != "2":
+                continue
+            parsed = cls._parse_audio_stream(stream_el, part_id=part_id)
+            if parsed is not None:
+                streams.append(parsed)
+        return part_id, streams
+
+    @staticmethod
+    def _parse_audio_stream(element, *, part_id: str = "") -> Optional[PlexAudioStream]:
+        stream_id = str(element.attrib.get("id") or "").strip()
+        if not stream_id:
+            return None
+        lang_code = (
+            str(element.attrib.get("languageCode") or element.attrib.get("languageTag") or "")
+            .strip()
+            .lower()
+        )
+        language = str(element.attrib.get("language") or lang_code or "").strip()
+        channels = _plex_int(element.attrib.get("channels") or element.attrib.get("audioChannels"))
+        layout = str(element.attrib.get("audioChannelLayout") or "").strip()
+        codec = str(element.attrib.get("codec") or "").strip().lower()
+        title = str(element.attrib.get("title") or "").strip()
+        display_title = str(element.attrib.get("displayTitle") or "").strip()
+        default = str(element.attrib.get("default") or "0") in {"1", "true", "True"}
+        selected = str(element.attrib.get("selected") or "0") in {"1", "true", "True"}
+        return PlexAudioStream(
+            id=stream_id,
+            part_id=part_id,
+            language=language,
+            language_code=lang_code,
+            channels=channels,
+            channel_layout=layout,
+            codec=codec,
+            title=title,
+            display_title=display_title,
+            default=default,
+            selected=selected,
+        )
 
     def list_subtitle_streams(self, rating_key: str) -> List[PlexSubtitleStream]:
         """Return subtitle streams already attached to a movie/episode (streamType=3)."""

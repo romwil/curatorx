@@ -71,6 +71,7 @@ CLIENT_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/library/playback/{session_id}/progress"),
         ("POST", "/api/library/playback/{session_id}/stop"),
         ("POST", "/api/library/playback/{session_id}/subtitles"),
+        ("POST", "/api/library/playback/{session_id}/audio"),
         ("GET", "/api/library/playback/{session_id}/index.m3u8"),
         ("GET", "/api/library/playback/{session_id}/master.m3u8"),
         ("GET", "/api/library/playback/{session_id}/{path:path}"),

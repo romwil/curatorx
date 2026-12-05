@@ -657,6 +657,25 @@
         "title": "PairRotatePayload",
         "type": "object"
       },
+      "PlaybackAudioPayload": {
+        "properties": {
+          "audio_stream_id": {
+            "default": "",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Audio Stream Id",
+            "type": "string"
+          },
+          "offset_ms": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Offset Ms",
+            "type": "integer"
+          }
+        },
+        "title": "PlaybackAudioPayload",
+        "type": "object"
+      },
       "PlaybackPrefsPayload": {
         "description": "Partial patch for a member's playback defaults via ``PATCH /api/auth/me``.",
         "properties": {
@@ -2241,6 +2260,62 @@
           }
         },
         "summary": "Library Playback Start",
+        "tags": [
+          "client",
+          "library-playback"
+        ]
+      }
+    },
+    "/api/library/playback/{session_id}/audio": {
+      "post": {
+        "description": "Switch the Plex audio track and restart the universal session at ``offset_ms``.",
+        "operationId": "library_playback_audio_api_library_playback__session_id__audio_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackAudioPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Library Playback Audio Api Library Playback  Session Id  Audio Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Library Playback Audio",
         "tags": [
           "client",
           "library-playback"

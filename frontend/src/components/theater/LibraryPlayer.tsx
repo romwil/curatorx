@@ -13,6 +13,8 @@ import {
   pingLibraryPlayback,
   progressLibraryPlayback,
   seekLibraryPlayback,
+  setEnginePlaybackAudio,
+  setLibraryPlaybackAudio,
   setLibraryPlaybackSubtitles,
   requestPreparedCopy,
   setLibraryItemWatched,
@@ -90,6 +92,13 @@ import {
   silenceNativeTextTracks,
   stepSubtitleDelay,
 } from "../../lib/subtitleCues.js";
+import {
+  loadSavedAudioTrack,
+  matchHlsAudioTrackIndex,
+  normalizeAudioTracks,
+  persistSavedAudioTrack,
+} from "../../lib/audioTracks";
+import type { AudioTrack } from "../../lib/audioTracks";
 import SubtitleOverlay from "./SubtitleOverlay";
 import useSubtitleCues from "./useSubtitleCues.js";
 import { normalizePrerollPayload, shouldPlayMoviePreroll } from "../../lib/prerollClient.js";
@@ -427,6 +436,33 @@ export default function LibraryPlayer({
   const [activeSub, setActiveSub] = useState(-1);
   const [subDelay, setSubDelay] = useState(() => loadSubtitleDelay(profileId, subtitleKey));
   const [burnInTracks, setBurnInTracks] = useState<any[]>([]);
+  const audioTracks = normalizeAudioTracks(session?.audio_tracks, session?.selected_audio_stream_id);
+  const activeAudioId =
+    String(session?.selected_audio_stream_id || "").trim() ||
+    audioTracks.find((track) => track.selected)?.id ||
+    "";
+  const [audioPreparingId, setAudioPreparingId] = useState("");
+  const [audioError, setAudioError] = useState("");
+  const audioSwitchSeqRef = useRef(0);
+  const audioPollTimerRef = useRef<any>(null);
+  const audioRestoredRef = useRef("");
+  const pendingHlsAudioTrackRef = useRef<AudioTrack | null>(null);
+
+  const clearAudioPoll = useCallback(() => {
+    if (audioPollTimerRef.current) {
+      window.clearTimeout(audioPollTimerRef.current);
+      audioPollTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearAudioPoll(), [clearAudioPoll]);
+
+  useEffect(() => {
+    clearAudioPoll();
+    setAudioPreparingId("");
+    setAudioError("");
+    pendingHlsAudioTrackRef.current = null;
+  }, [session?.session_id, clearAudioPoll]);
 
   const showKey = watchShowKey(session);
   const showKeyRef = useRef(showKey);
@@ -1146,19 +1182,50 @@ export default function LibraryPlayer({
     [],
   );
 
-  const handleHlsRef = useCallback((hls: any) => {
-    hlsRef.current = hls;
-    if (!hls || hls.__bytesHook) return;
-    hls.__bytesHook = true;
-    hls.__bytesLoaded = 0;
-    hls.on?.("hlsFragLoaded", (_event: any, data: any) => {
-      const stats = data?.frag?.stats || {};
-      const amount = Number(stats.total || stats.loaded || 0);
-      if (Number.isFinite(amount) && amount > 0) {
-        hls.__bytesLoaded = Number(hls.__bytesLoaded || 0) + amount;
-      }
-    });
+  const applyHlsAudioTrack = useCallback((track: AudioTrack, tracks: AudioTrack[]) => {
+    const hls = hlsRef.current;
+    if (!hls) {
+      pendingHlsAudioTrackRef.current = track;
+      return;
+    }
+    const idx = matchHlsAudioTrackIndex(hls.audioTracks, track, tracks);
+    if (idx >= 0) {
+      hls.audioTrack = idx;
+      pendingHlsAudioTrackRef.current = null;
+    } else {
+      pendingHlsAudioTrackRef.current = track;
+    }
   }, []);
+
+  const handleHlsRef = useCallback(
+    (hls: any) => {
+      hlsRef.current = hls;
+      if (!hls || hls.__bytesHook) return;
+      hls.__bytesHook = true;
+      hls.__bytesLoaded = 0;
+      hls.on?.("hlsFragLoaded", (_event: any, data: any) => {
+        const stats = data?.frag?.stats || {};
+        const amount = Number(stats.total || stats.loaded || 0);
+        if (Number.isFinite(amount) && amount > 0) {
+          hls.__bytesLoaded = Number(hls.__bytesLoaded || 0) + amount;
+        }
+      });
+      const syncPendingAudio = () => {
+        const pending = pendingHlsAudioTrackRef.current;
+        const current = sessionRef.current;
+        if (!pending || !current?.engine) return;
+        const list = normalizeAudioTracks(current.audio_tracks, current.selected_audio_stream_id);
+        const idx = matchHlsAudioTrackIndex(hls.audioTracks, pending, list);
+        if (idx >= 0) {
+          hls.audioTrack = idx;
+          pendingHlsAudioTrackRef.current = null;
+        }
+      };
+      hls.on?.("hlsAudioTracksUpdated", syncPendingAudio);
+      hls.on?.("hlsManifestParsed", syncPendingAudio);
+    },
+    [],
+  );
 
   const handleVideoRef = useCallback((el: any) => {
     videoRef.current = el;
@@ -1824,6 +1891,184 @@ export default function LibraryPlayer({
       await failSeek((err as any)?.message || SEEK_FAILED_MESSAGE);
     }
   }
+
+  /** Switch audio track on Engine (hls.js without video restart) or Plex (fresh transcode at offset). */
+  async function selectAudioTrack(track: AudioTrack, { persist = true }: { persist?: boolean } = {}) {
+    const current = sessionRef.current;
+    if (!current?.session_id || !track?.id) return;
+    const currentTracks = normalizeAudioTracks(current.audio_tracks, current.selected_audio_stream_id);
+    const currentSelected =
+      String(current.selected_audio_stream_id || "").trim() ||
+      currentTracks.find((item) => item.selected)?.id ||
+      "";
+    if (track.id === currentSelected && !audioPreparingId) {
+      setAudioError("");
+      return;
+    }
+
+    const seq = ++audioSwitchSeqRef.current;
+    clearAudioPoll();
+    setAudioError("");
+    const memberId = profileIdRef.current || String(watchProfileId() || "").trim();
+    const ratingKey = subtitleKeyRef.current || String(current.rating_key || "").trim();
+
+    if (current.engine) {
+      const commitReadyEngineTrack = (freshSession: any) => {
+        const merged = {
+          ...sessionRef.current,
+          ...freshSession,
+          engine: true,
+          stream_url: sessionRef.current?.stream_url || freshSession?.master_url || "",
+          selected_audio_stream_id: track.id,
+        };
+        const updatedTracks = normalizeAudioTracks(merged.audio_tracks, track.id);
+        merged.audio_tracks = updatedTracks;
+        sessionRef.current = merged;
+        setSession(merged);
+        applyHlsAudioTrack(track, updatedTracks);
+        if (persist && ratingKey) {
+          persistSavedAudioTrack(memberId, ratingKey, track.id);
+        }
+        setAudioPreparingId("");
+      };
+
+      setAudioPreparingId(track.id);
+      try {
+        const resp = await setEnginePlaybackAudio(current.session_id, { audioStreamId: track.id });
+        if (seq !== audioSwitchSeqRef.current || sessionRef.current?.session_id !== current.session_id) {
+          return;
+        }
+        const respTracks = normalizeAudioTracks(resp?.audio_tracks, track.id);
+        const targetState = respTracks.find((item) => item.id === track.id);
+        const statusNow = String(
+          targetState?.status || (targetState?.ready === false ? "preparing" : "ready"),
+        );
+        if (statusNow === "error") {
+          setAudioPreparingId("");
+          setAudioError("Couldn't prepare that audio track. Continuing with current audio.");
+          return;
+        }
+        if (statusNow === "ready") {
+          commitReadyEngineTrack(resp);
+          return;
+        }
+        setSession((prev: any) =>
+          prev && prev.session_id === current.session_id
+            ? {
+                ...prev,
+                audio_tracks: respTracks.map((item) => ({
+                  ...item,
+                  selected: item.id === currentSelected,
+                })),
+              }
+            : prev,
+        );
+        const deadline = Date.now() + 60_000;
+        const pollUntilReady = async () => {
+          if (seq !== audioSwitchSeqRef.current || sessionRef.current?.session_id !== current.session_id) {
+            return;
+          }
+          try {
+            const fresh = await readEnginePlayback(current.session_id);
+            if (seq !== audioSwitchSeqRef.current || sessionRef.current?.session_id !== current.session_id) {
+              return;
+            }
+            const freshTracks = normalizeAudioTracks(fresh?.audio_tracks, track.id);
+            const polled = freshTracks.find((item) => item.id === track.id);
+            const polledStatus = String(polled?.status || (polled?.ready ? "ready" : "preparing"));
+            if (polledStatus === "ready") {
+              commitReadyEngineTrack(fresh);
+              return;
+            }
+            if (polledStatus === "error" || Date.now() >= deadline) {
+              setAudioPreparingId("");
+              setAudioError("Couldn't prepare that audio track. Continuing with current audio.");
+              return;
+            }
+          } catch (pollErr) {
+            if (seq !== audioSwitchSeqRef.current) return;
+            setAudioPreparingId("");
+            setAudioError(
+              (pollErr as any)?.message || "Couldn't switch audio track. Continuing with current audio.",
+            );
+            return;
+          }
+          audioPollTimerRef.current = window.setTimeout(() => {
+            void pollUntilReady();
+          }, 350);
+        };
+        audioPollTimerRef.current = window.setTimeout(() => {
+          void pollUntilReady();
+        }, 350);
+      } catch (err) {
+        if (seq !== audioSwitchSeqRef.current) return;
+        setAudioPreparingId("");
+        setAudioError((err as any)?.message || "Couldn't switch audio track. Continuing with current audio.");
+      }
+      return;
+    }
+
+    // Plex path: call audio-switch endpoint with current playhead offset.
+    // Do not interrupt video playback if Plex rejects the switch.
+    const playingMs = displayedPlayheadMs();
+    const targetMs = playingMs > 0 ? Math.round(playingMs) : Math.max(0, Math.round(nowMs));
+    setAudioPreparingId(track.id);
+    try {
+      const next = await setLibraryPlaybackAudio(current.session_id, {
+        audioStreamId: track.id,
+        offsetMs: targetMs,
+      });
+      if (seq !== audioSwitchSeqRef.current || sessionRef.current?.session_id !== current.session_id) {
+        return;
+      }
+      const nextSession = {
+        ...next,
+        selected_audio_stream_id: String(next?.selected_audio_stream_id || track.id),
+      };
+      sessionRef.current = nextSession;
+      setSession(nextSession);
+      seekCommittedMsRef.current = targetMs;
+      seekTimelineOriginRef.current = targetMs;
+      setNowMs(targetMs);
+      seekReloadArmedRef.current = true;
+      setSeekEpoch((epoch) => epoch + 1);
+      if (persist && ratingKey) {
+        persistSavedAudioTrack(memberId, ratingKey, track.id);
+      }
+      setAudioPreparingId("");
+    } catch (err) {
+      if (seq !== audioSwitchSeqRef.current) return;
+      setAudioPreparingId("");
+      setAudioError((err as any)?.message || "Couldn't switch audio track. Continuing with current audio.");
+    }
+  }
+
+  // Remembered audio track per member per title: restore once when the session opens.
+  useEffect(() => {
+    const sid = String(session?.session_id || "").trim();
+    const rk = String(session?.rating_key || "").trim();
+    if (!sid || !rk || status !== "ready") return;
+    const memberId = profileId || String(watchProfileId() || "").trim();
+    const restoreKey = `${sid}:${memberId}`;
+    if (audioRestoredRef.current === restoreKey) return;
+    const tracks = normalizeAudioTracks(session?.audio_tracks, session?.selected_audio_stream_id);
+    if (tracks.length < 2) {
+      audioRestoredRef.current = restoreKey;
+      return;
+    }
+    audioRestoredRef.current = restoreKey;
+    const savedId = loadSavedAudioTrack(memberId, rk);
+    if (!savedId) return;
+    const currentSelected =
+      String(session?.selected_audio_stream_id || "").trim() ||
+      tracks.find((item) => item.selected)?.id ||
+      "";
+    if (savedId === currentSelected) return;
+    const match = tracks.find((item) => item.id === savedId);
+    if (match) {
+      void selectAudioTrack(match, { persist: false });
+    }
+  }, [session?.session_id, session?.rating_key, profileId, status]);
 
   /** Local currentTime when the engine playlist can seek, or when the point is buffered. */
   function seekToOffsetMs(offsetMs: any) {
@@ -2525,6 +2770,11 @@ export default function LibraryPlayer({
       subTracks={subTracks}
       burnInTracks={burnInTracks}
       activeSub={activeSub}
+      audioTracks={audioTracks}
+      activeAudioId={activeAudioId}
+      audioPreparingId={audioPreparingId}
+      audioError={audioError}
+      onSelectAudio={(track) => void selectAudioTrack(track)}
       subsState={activeSubTrack ? subs.state : "idle"}
       subsError={subs.error}
       subListNote={subListNote}
