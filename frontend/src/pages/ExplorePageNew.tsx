@@ -198,6 +198,12 @@ export default function ExplorePageNew() {
           </div>
           <nav className="ex-browse-links" aria-label="Browse shortcuts">
             <span className="ex-browse-prefix">Browse:</span>
+            <Link to="/explore/tag/mood/rainy-day-comfort" className="ex-browse-link">
+              Moods
+            </Link>
+            <span className="ex-browse-sep" aria-hidden="true">
+              ·
+            </span>
             <Link to="/explore/tags" className="ex-browse-link">
               Tags
             </Link>

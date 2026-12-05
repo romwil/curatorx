@@ -94,8 +94,9 @@ def config_page() -> HTMLResponse:
 @router.get("/explore/browse", response_class=HTMLResponse)
 @router.get("/explore/engagement", response_class=HTMLResponse)
 @router.get("/explore/section/{section_id}", response_class=HTMLResponse)
-def explore_page(section_id: str = "") -> HTMLResponse:
-    del section_id
+@router.get("/explore/tag/{kind}/{slug}", response_class=HTMLResponse)
+def explore_page(section_id: str = "", kind: str = "", slug: str = "") -> HTMLResponse:
+    del section_id, kind, slug
     return _serve_index()
 
 

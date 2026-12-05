@@ -3164,3 +3164,15 @@ export async function decideSessionApproval(approvalId: string, decision: "appro
     body: JSON.stringify({ decision }),
   });
 }
+
+export { getExploreTag } from "./exploreTags";
+export type {
+  ExploreTagCounts,
+  ExploreTagItem,
+  ExploreTagKind,
+  ExploreTagMediaType,
+  ExploreTagNearby,
+  ExploreTagParams,
+  ExploreTagResponse,
+  ExploreTagSort,
+} from "./exploreTags";

@@ -10,7 +10,7 @@ import uuid
 from datetime import date
 from typing import Any, Callable, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -2117,6 +2117,55 @@ def share_saved_library_page(
             logger.exception("Failed to share saved library page with %s", rid)
     return {"count": len(delivered), "items": delivered}
 
+
+
+@router.get("/api/explore/tags/{kind}/{slug}")
+def explore_tag_page(
+    kind: str,
+    slug: str,
+    media_type: str = Query(default="all", alias="type"),
+    max_runtime: Optional[int] = Query(default=None),
+    unseen: bool = Query(default=False),
+    sort: str = Query(default="popular"),
+    limit: int = Query(default=28, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    user=Depends(get_current_user_dep),
+) -> Dict[str, Any]:
+    """Explore tag page for mood, genre, decade, studio, or person."""
+    from projectionist.library.explore_tags import (
+        ExploreTagNotFoundError,
+        ExploreTagValidationError,
+        enrich_explore_tag_items,
+        query_explore_tag,
+    )
+    from projectionist.youth.apply import youth_max_for_user
+
+    settings = _settings()
+    youth_max = youth_max_for_user(user, settings)
+    uid = str(getattr(user, "id", "") or "") or None
+    try:
+        payload = query_explore_tag(
+            _db(),
+            kind=kind,
+            slug=slug,
+            media_type=media_type,
+            max_runtime=max_runtime,
+            unseen=unseen,
+            sort=sort,
+            limit=limit,
+            offset=offset,
+            user_id=uid,
+            youth_max_content_rating=youth_max,
+        )
+    except ExploreTagValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except ExploreTagNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+
+    sanitized = _sanitize_library_payload(payload, user)
+    if isinstance(sanitized, dict) and isinstance(sanitized.get("items"), list):
+        sanitized["items"] = enrich_explore_tag_items(sanitized["items"])
+    return sanitized
 
 
 def register_library_routes(
