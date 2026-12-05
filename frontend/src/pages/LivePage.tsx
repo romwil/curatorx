@@ -561,6 +561,7 @@ export default function LivePage({ popout = false }: LivePageProps) {
                 className={guideFromWatch ? "live-player--guide-preview" : ""}
                 muted={guideFromWatch ? previewMuted : false}
                 previewLayout={guideFromWatch}
+                onOpenGuide={!popout && !guideFromWatch ? () => goGuideMode({ fromWatch: true }) : undefined}
               />
             </div>
           ) : null}

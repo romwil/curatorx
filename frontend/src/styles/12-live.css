@@ -1122,12 +1122,6 @@ html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live
   color: var(--accent-2);
 }
 
-html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live-osd-inner {
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--border);
-}
-
 html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live-flex-l3-inner {
   background: var(--surface);
   color: var(--text);
@@ -1135,24 +1129,12 @@ html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live
   border-left-color: var(--accent-2);
 }
 
-html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live-osd-title,
 html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live-flex-l3-title {
   color: var(--text);
 }
 
-html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live-osd-station,
-html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live-osd-episode,
-html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live-osd-next,
 html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live-flex-l3-eyebrow {
   color: var(--muted);
-}
-
-html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live-osd-progress {
-  background: var(--border-subtle);
-}
-
-html[data-theme="lights-up"] .live-page--watch:not(:has(.weather-channel)) .live-osd-logo {
-  background: var(--surface-2);
 }
 
 /* —— Live Guide overhaul (R1/R2) —— */
