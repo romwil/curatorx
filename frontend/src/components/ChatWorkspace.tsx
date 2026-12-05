@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import ChatThread from "./ChatThread";
 import InlineAlert from "./InlineAlert";
 import PersonaSelector from "./PersonaSelector";
-import KeyboardHelpModal from "./KeyboardHelpModal";
 import NewReplyChip from "./NewReplyChip";
 import RecommendModal from "./RecommendModal";
 import StatusDock from "./StatusDock";
@@ -154,8 +153,6 @@ type ChatWorkspaceProps = {
   handleQuickPick?: (...args: any[]) => void;
   voiceStatus?: any;
   turnstyleResults?: any;
-  keyboardHelpOpen?: any;
-  setKeyboardHelpOpen?: (...args: any[]) => void;
   features?: any;
   recommendItem?: any;
   setRecommendItem?: (...args: any[]) => void;
@@ -282,8 +279,6 @@ authReady,
   handleQuickPick,
   voiceStatus,
   turnstyleResults,
-  keyboardHelpOpen,
-  setKeyboardHelpOpen,
   features,
   recommendItem,
   setRecommendItem,
@@ -831,12 +826,6 @@ authReady,
           draggableToDock={dockDropEnabled}
         />
       ) : null}
-
-      <KeyboardHelpModal
-        open={keyboardHelpOpen}
-        onClose={() => setKeyboardHelpOpen?.(false)}
-        plexCollectionsEnabled={Boolean(features?.features?.plex_collections_enabled)}
-      />
 
       <RecommendModal
         item={recommendItem}

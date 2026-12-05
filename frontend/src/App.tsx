@@ -72,7 +72,6 @@ export default function App() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [persona, setPersona] = useState<Persona | null>(null);
   const [features, setFeatures] = useState<Features | null>(null);
-  const [keyboardHelpOpen, setKeyboardHelpOpen] = useState(false);
   const [watchlistPins, setWatchlistPins] = useState<JsParam[]>([]);
   const [recommendItem, setRecommendItem] = useState<JsParam>(null);
   const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
@@ -280,7 +279,6 @@ export default function App() {
       }
       setTurnstyleResults(null);
     },
-    onShowHelp: () => setKeyboardHelpOpen(true),
     overlayOpen: Boolean(turnstyleResults) || mobileNavOpen,
   });
 
@@ -614,8 +612,6 @@ export default function App() {
       handleQuickPick={handleQuickPick}
       voiceStatus={voiceStatus}
       turnstyleResults={turnstyleResults}
-      keyboardHelpOpen={keyboardHelpOpen}
-      setKeyboardHelpOpen={setKeyboardHelpOpen}
       features={features}
       recommendItem={recommendItem}
       setRecommendItem={setRecommendItem}
