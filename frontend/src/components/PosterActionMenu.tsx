@@ -230,7 +230,7 @@ export default function PosterActionMenu({
             <button type="button" className="poster-action-item" data-testid="poster-action-mark-bad-media" onClick={() => { setOpen(false); setBadMediaOpen(true); }}>
               Mark as bad media
             </button>
-            <button type="button" className="poster-action-item" onClick={deleteIndex}>Delete from index</button>
+            <button type="button" className="poster-action-item" data-tone="danger" onClick={deleteIndex}>Delete from index</button>
           </>
         ) : null}
       </div> : null}
