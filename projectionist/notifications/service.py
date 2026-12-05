@@ -98,8 +98,13 @@ def deliver_notification(
     force_email: bool = False,
     force_apprise: bool = False,
     force_inbox: bool = False,
+    allow_email: bool = True,
+    allow_apprise: bool = True,
 ) -> Dict[str, Any]:
     """Create an inbox notification and optionally email / Apprise the member.
+
+    ``allow_email`` / ``allow_apprise`` False keep that channel off whatever the
+    member's settings say (the sender chose not to use it).
 
     With ``rendered`` (a kit email) the email is that email, and Apprise uses its
     title, lines and front-door link. ``render`` builds that email lazily, only
@@ -157,7 +162,7 @@ def deliver_notification(
 
     is_security = bool(security or (rendered is not None and rendered.security))
 
-    should_email = force_email or user_wants_channel(user, kind=kind, channel="email")
+    should_email = allow_email and (force_email or user_wants_channel(user, kind=kind, channel="email"))
     if should_email and mail_configured(settings):
         to_email = resolve_notification_email(user)
         if to_email:
@@ -198,7 +203,9 @@ def deliver_notification(
                 logger.warning("Notification email failed for %s: %s", user_id, exc)
                 result["email_error"] = str(exc)
 
-    should_apprise = force_apprise or user_wants_channel(user, kind=kind, channel="apprise")
+    should_apprise = allow_apprise and (
+        force_apprise or user_wants_channel(user, kind=kind, channel="apprise")
+    )
     rendered_for_push: Optional[RenderedEmail] = None
     if should_apprise:
         rendered_for_push = kit_email()
