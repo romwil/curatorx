@@ -95,6 +95,7 @@ const ROUTE_TITLES: RouteTitleEntry[] = [
   { pattern: "/remote/:sessionId", title: () => "Remote" },
   { pattern: "/settings/rooms", title: () => "Rooms" },
   { pattern: "/settings/profile", title: () => "Profile" },
+  { pattern: "/settings/playback", title: () => "Playback" },
   { pattern: "/settings/voice", title: () => "Voice" },
   { pattern: "/settings/taste", title: () => "Taste" },
   { pattern: "/settings/notifications", title: () => "Notifications" },
