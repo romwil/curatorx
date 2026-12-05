@@ -129,12 +129,32 @@ export type ChatPageContext = {
   position_s?: number;
 };
 
+export type PlaybackSubtitlePosition = "bottom" | "top";
+export type PlaybackSubtitleSize = "small" | "medium" | "large";
+export type PlaybackDefaultQuality = "auto" | "original" | "2160p" | "1080p" | "720p" | "480p";
+export type AutoplayCountdownSeconds = 5 | 8 | 15;
+
+export type PlaybackPrefs = {
+  subtitles_default: boolean;
+  subtitle_language: string;
+  subtitle_position: PlaybackSubtitlePosition;
+  subtitle_size: PlaybackSubtitleSize;
+  audio_language: string;
+  autoplay_next: boolean;
+  autoplay_countdown_s: AutoplayCountdownSeconds;
+  still_watching_after: number;
+  default_quality: PlaybackDefaultQuality;
+};
+
+export type PlaybackPrefsPatch = Partial<PlaybackPrefs>;
+
 export type AuthUser = JsonObject & {
   id?: string;
   username?: string;
   role?: string;
   is_youth?: boolean;
   disabled?: boolean;
+  playback?: Partial<PlaybackPrefs>;
 };
 
 export type FeatureFlags = JsonObject & {
@@ -333,6 +353,57 @@ export type FirstRunSetupUpdatePayload = {
   curator_name?: string;
   tmdb_api_key?: string;
   invite_reviewed?: boolean;
+};
+
+export type SubtitleTrackSource = "embedded" | "sidecar" | "opensubtitles" | "plex";
+
+export type SubtitleStreamRow = JsonObject & {
+  id: string;
+  language?: string;
+  language_code?: string;
+  title?: string;
+  display_title?: string;
+  label?: string;
+  format?: string;
+  key?: string;
+  forced?: boolean;
+  hearing_impaired?: boolean;
+  selected?: boolean;
+  default?: boolean;
+  external?: boolean;
+  searchable?: boolean;
+  cached?: boolean;
+  renderable?: boolean;
+  image?: boolean;
+  proxy_url?: string;
+  unavailable_reason?: string;
+  source?: SubtitleTrackSource | string;
+  hash_match?: boolean;
+  fps_adjusted?: number | null;
+};
+
+export type LibrarySubtitlesResponse = JsonObject & {
+  ok?: boolean;
+  rating_key?: string;
+  streams?: SubtitleStreamRow[];
+  preferred_languages?: string[];
+  has_preferred?: boolean;
+  message?: string;
+  reason?: string;
+  media_type?: string;
+  title_language?: string;
+  household_language?: string;
+  opensubtitles_configured?: boolean;
+};
+
+export type EngineSubtitleTrackRow = JsonObject & {
+  id: string;
+  language?: string;
+  label?: string;
+  default?: boolean;
+  source: SubtitleTrackSource | string;
+  hash_match: boolean;
+  fps_adjusted: number | null;
 };
 
 export type YearInReviewTitleEntry = {

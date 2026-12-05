@@ -3,15 +3,21 @@ import test from "node:test";
 
 import { dispatchLibraryPlayKey, theaterKeyAction } from "./theaterPlayer.ts";
 import {
+  autoplayStreakKey,
   createShiftHold,
   formatRemainingMs,
   formatWatchDuration,
   hoverTimeMs,
   isRelatedRailHash,
+  isStillWatchingContinueKey,
+  loadAutoplayStreak,
   loadSubtitleStyle,
   movieEndCardDestinations,
   movieEndCardHeading,
+  persistAutoplayStreak,
   persistSubtitleStyle,
+  resolveAutoplayCountdownSeconds,
+  shouldPromptStillWatching,
   shouldShowNewMovieEndCard,
   skipIntroVisible,
   stepPlaybackSpeed,
@@ -268,6 +274,43 @@ test("title block for a movie and an episode", () => {
     watchTitleBlock({ title: "[Episode]", show_title: "[Show]", season: 2, episode: 5 }, 3_480_000),
     { kicker: "[Show]", title: "S2 E5 · [Episode]", year: "", meta: "58 min" },
   );
+});
+
+test("autoplay countdown resolves allowed options and falls back to 8 s", () => {
+  assert.equal(resolveAutoplayCountdownSeconds(5), 5);
+  assert.equal(resolveAutoplayCountdownSeconds(8), 8);
+  assert.equal(resolveAutoplayCountdownSeconds(15), 15);
+  assert.equal(resolveAutoplayCountdownSeconds(10), 8);
+  assert.equal(resolveAutoplayCountdownSeconds(undefined), 8);
+});
+
+test("autoplay streak persists per member and show and prompts before the 4th episode", () => {
+  const storage = memoryStorage();
+  assert.equal(autoplayStreakKey("u-1", "show-a"), "projectionist.autoplay_streak.u-1.show-a");
+  assert.equal(loadAutoplayStreak("u-1", "show-a", storage), 0);
+  persistAutoplayStreak("u-1", "show-a", 2, storage);
+  assert.equal(loadAutoplayStreak("u-1", "show-a", storage), 2);
+  assert.equal(loadAutoplayStreak("u-2", "show-a", storage), 0);
+  assert.equal(loadAutoplayStreak("u-1", "show-b", storage), 0);
+  persistAutoplayStreak("u-1", "show-a", 0, storage);
+  assert.equal(loadAutoplayStreak("u-1", "show-a", storage), 0);
+
+  // Limit 3: Ep 1 (streak 0) -> Ep 2 (streak 1) -> Ep 3 (streak 2 -> prompt before Ep 4).
+  assert.equal(shouldPromptStillWatching({ streak: 0, stillWatchingAfter: 3 }), false);
+  assert.equal(shouldPromptStillWatching({ streak: 1, stillWatchingAfter: 3 }), false);
+  assert.equal(shouldPromptStillWatching({ streak: 2, stillWatchingAfter: 3 }), true);
+  assert.equal(shouldPromptStillWatching({ streak: 5, stillWatchingAfter: 0 }), false);
+});
+
+test("isStillWatchingContinueKey accepts regular keys and ignores modifiers/Tab", () => {
+  assert.equal(isStillWatchingContinueKey({ key: " " }), true);
+  assert.equal(isStillWatchingContinueKey({ key: "Enter" }), true);
+  assert.equal(isStillWatchingContinueKey({ key: "ArrowRight" }), true);
+  assert.equal(isStillWatchingContinueKey({ key: "k" }), true);
+  assert.equal(isStillWatchingContinueKey({ key: "Shift" }), false);
+  assert.equal(isStillWatchingContinueKey({ key: "Tab" }), false);
+  assert.equal(isStillWatchingContinueKey({ key: "r", metaKey: true }), false);
+  assert.equal(isStillWatchingContinueKey({ key: "w", ctrlKey: true }), false);
 });
 
 test("skipIntroVisible matches [start_ms, end_ms) boundaries and rejects invalid markers", () => {

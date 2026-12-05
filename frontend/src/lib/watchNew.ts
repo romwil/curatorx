@@ -23,6 +23,81 @@ export const NEXT_PILL_FROM = 0.9;
 /** Up next card shows this long before the end when there is no credits marker. */
 export const UP_NEXT_LEAD_MS = 30_000;
 export const UP_NEXT_COUNTDOWN_S = 8;
+export const AUTOPLAY_COUNTDOWN_OPTIONS = [5, 8, 15] as const;
+export const AUTOPLAY_STREAK_KEY_PREFIX = "projectionist.autoplay_streak.";
+
+export function resolveAutoplayCountdownSeconds(value: unknown): 5 | 8 | 15 {
+  if (value === 5 || value === 8 || value === 15) return value;
+  return UP_NEXT_COUNTDOWN_S;
+}
+
+export function autoplayStreakKey(profileId: unknown, showId: unknown): string {
+  const member = String(profileId ?? "").trim() || "device";
+  const show = String(showId ?? "").trim().toLowerCase() || "episode";
+  return `${AUTOPLAY_STREAK_KEY_PREFIX}${member}.${show}`;
+}
+
+export function loadAutoplayStreak(
+  profileId: unknown,
+  showId: unknown,
+  storage: Pick<Storage, "getItem" | "setItem"> | null | undefined = globalThis.sessionStorage,
+): number {
+  try {
+    const raw = storage?.getItem?.(autoplayStreakKey(profileId, showId));
+    const parsed = Number(raw);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function persistAutoplayStreak(
+  profileId: unknown,
+  showId: unknown,
+  streak: number,
+  storage: Pick<Storage, "getItem" | "setItem"> | null | undefined = globalThis.sessionStorage,
+): number {
+  const clean = Number.isFinite(streak) && streak > 0 ? Math.floor(streak) : 0;
+  try {
+    storage?.setItem?.(autoplayStreakKey(profileId, showId), String(clean));
+  } catch {
+    // sessionStorage unavailable
+  }
+  return clean;
+}
+
+/**
+ * True when completing the current episode without user input reaches the
+ * member's `still_watching_after` run limit (e.g. 3 -> pause before the 4th).
+ */
+export function shouldPromptStillWatching({
+  streak,
+  stillWatchingAfter,
+}: {
+  streak: number;
+  stillWatchingAfter: number;
+}): boolean {
+  if (!Number.isFinite(stillWatchingAfter) || stillWatchingAfter <= 0) return false;
+  const completedPrior = Number.isFinite(streak) && streak > 0 ? Math.floor(streak) : 0;
+  return completedPrior + 1 >= Math.floor(stillWatchingAfter);
+}
+
+const STILL_WATCHING_IGNORED_KEYS = new Set([
+  "Shift",
+  "Control",
+  "Alt",
+  "Meta",
+  "CapsLock",
+  "Tab",
+]);
+
+/** Any non-modifier, non-Tab key press continues from the "Still watching?" card. */
+export function isStillWatchingContinueKey(event: KeyLike | null | undefined): boolean {
+  if (!event || event.metaKey || event.ctrlKey || event.altKey) return false;
+  const key = String(event.key ?? "");
+  if (!key) return false;
+  return !STILL_WATCHING_IGNORED_KEYS.has(key);
+}
 
 export type WatchKeyAction =
   | { type: "toggle" }

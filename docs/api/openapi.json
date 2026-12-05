@@ -672,6 +672,22 @@
             ],
             "title": "Audio Language"
           },
+          "autoplay_countdown_s": {
+            "anyOf": [
+              {
+                "enum": [
+                  5,
+                  8,
+                  15
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autoplay Countdown S"
+          },
           "autoplay_next": {
             "anyOf": [
               {
