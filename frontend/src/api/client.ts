@@ -257,6 +257,53 @@ export async function markNotificationsRead(payload: JsonObject) {
   });
 }
 
+/** Household messages live for this member (design/specs/system.md §3). */
+export async function listHouseholdMessages() {
+  return api<{ items: HouseholdMessage[] }>("/household-messages");
+}
+
+/** Close the banner for this member; the bell keeps the note. */
+export async function dismissHouseholdMessage(messageId: string) {
+  return api(`/household-messages/${encodeURIComponent(messageId)}/dismiss`, { method: "POST" });
+}
+
+/** Owner: messages sent before, newest first. */
+export async function listSentHouseholdMessages() {
+  return api<{ items: JsonObject[] }>("/admin/household-messages");
+}
+
+/** Owner: send a note to everyone, the adults, or chosen members. */
+export async function sendHouseholdMessage(payload: {
+  body: string;
+  audience: "everyone" | "adults" | "members";
+  member_ids?: string[];
+  banner?: boolean;
+  email?: boolean;
+  push?: boolean;
+  days?: number;
+}) {
+  return api<{ message: JsonObject }>("/admin/household-messages", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Owner: take a message back from every inbox, bell and banner. */
+export async function withdrawHouseholdMessage(messageId: string) {
+  return api(`/admin/household-messages/${encodeURIComponent(messageId)}/withdraw`, { method: "POST" });
+}
+
+export type HouseholdMessage = {
+  id: string;
+  notification_id: string;
+  body: string;
+  from_name: string;
+  created_at: number;
+  expires_at: number;
+  read: boolean;
+  banner: boolean;
+};
+
 export async function bindNotificationThread(notificationId: string, sessionId: string) {
   return api(`/notifications/${encodeURIComponent(notificationId)}/thread`, {
     method: "POST",

@@ -129,6 +129,14 @@ STORES: Tuple[PersonalStore, ...] = (
         anonymize_cols=("from_user_id",),
     ),
     PersonalStore(
+        table="household_messages",
+        label="Household messages you sent (your name is removed, the note stays until it expires)",
+        match=_direct("from_user_id"),
+        subject_cols=("from_user_id",),
+        on_delete="anonymize",
+        anonymize_cols=("from_user_id",),
+    ),
+    PersonalStore(
         table="persona_templates",
         label="Curator voices you shared with the household (your name is removed)",
         match="owner_user_id = ? AND visibility != 'private'",
@@ -397,6 +405,13 @@ STORES: Tuple[PersonalStore, ...] = (
     PersonalStore(
         table="user_notifications",
         label="Inbox: newsletters, nudges, whispers, and alerts",
+        match=_direct("user_id"),
+        subject_cols=("user_id",),
+        erase="activity",
+    ),
+    PersonalStore(
+        table="household_message_dismissals",
+        label="Household message banners you closed",
         match=_direct("user_id"),
         subject_cols=("user_id",),
         erase="activity",

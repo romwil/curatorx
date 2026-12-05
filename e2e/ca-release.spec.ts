@@ -36,10 +36,13 @@ test.describe("CA release mocked flows", () => {
     );
   });
 
-  test("chat shows a sync toast while a library job is running", async ({ page }) => {
+  test("the bell's Activity shows a running library sync", async ({ page }) => {
+    // design/specs/system.md §1: running work moved from StatusDock into the bell panel.
     await mockLibrarySyncJobs(page, [runningLibrarySyncJob()]);
     await page.goto("/chat");
-    await expect(page.getByText(/Scanning Plex movies/i)).toBeVisible();
+    await page.getByTestId("topbar-inbox-button").click();
+    await page.getByTestId("bell-tab-activity").click();
+    await expect(page.getByTestId("bell-job-running")).toContainText(/Scanning Plex movies/i);
   });
 
   test("config library sync card shows friendly phase label and percent", async ({

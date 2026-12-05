@@ -8,6 +8,8 @@ import { loadAuthSessionUser, loadAuthSnapshot } from "../lib/authGate.js";
 import { accountRoleLabel, avatarInitial, buildAccountMenu, nextMenuIndex } from "../lib/accountMenu";
 import { resolveAvatarSrc } from "../lib/avatarSrc.js";
 import { signOut } from "../lib/signOut.js";
+import { ringShare } from "../lib/bellPanel";
+import { useBulkProgressState } from "./BulkActionProgress";
 import { applyUiTheme, loadStoredUiTheme, resolveEffectiveTheme } from "../lib/uiPrefs.js";
 
 /** Below this width the menu is a bottom sheet (design/specs/app-shell.md). */
@@ -329,12 +331,20 @@ export default function AccountMenu({
     </div>
   );
 
+  // While something this person started runs, the avatar wears a progress ring (system.md §1).
+  const bulk = useBulkProgressState();
+  const ring = ringShare(
+    bulk.active ? [{ state: "running", percent: bulk.active.total ? (bulk.active.current / bulk.active.total) * 100 : null }] : [],
+  );
+
   return (
     <div className="account-menu-root" ref={rootRef}>
       <button
         ref={buttonRef}
         type="button"
-        className={`shell-avatar-button${open ? " is-open" : ""}`}
+        className={`shell-avatar-button${open ? " is-open" : ""}${ring != null ? " has-ring" : ""}`}
+        style={ring != null ? ({ "--ring": `${Math.round(ring * 100)}%` } as React.CSSProperties) : undefined}
+        data-ring={ring != null ? "true" : undefined}
         data-testid="account-menu-button"
         aria-haspopup="menu"
         aria-expanded={open}
