@@ -119,6 +119,7 @@ class PlaybackPrefsApiTests(unittest.TestCase):
                 "subtitle_size": "medium",
                 "audio_language": "original",
                 "autoplay_next": True,
+                "autoplay_countdown_s": 8,
                 "still_watching_after": 3,
                 "default_quality": "auto",
             },
@@ -129,6 +130,7 @@ class PlaybackPrefsApiTests(unittest.TestCase):
         self.assertEqual(youth_me.status_code, 200)
         youth_pb = youth_me.json()["user"]["playback"]
         self.assertFalse(youth_pb["autoplay_next"])
+        self.assertEqual(youth_pb["autoplay_countdown_s"], 8)
         self.assertEqual(youth_pb["subtitle_position"], "bottom")
 
         # Updating another playback field on a Youth account keeps autoplay_next False.
@@ -151,6 +153,7 @@ class PlaybackPrefsApiTests(unittest.TestCase):
                     "subtitle_size": "large",
                     "audio_language": "ja",
                     "autoplay_next": False,
+                    "autoplay_countdown_s": 15,
                     "still_watching_after": 5,
                     "default_quality": "1080p",
                 }
@@ -167,16 +170,21 @@ class PlaybackPrefsApiTests(unittest.TestCase):
                 "subtitle_size": "large",
                 "audio_language": "ja",
                 "autoplay_next": False,
+                "autoplay_countdown_s": 15,
                 "still_watching_after": 5,
                 "default_quality": "1080p",
             },
         )
 
         # Partial update only changes the sent field.
-        r2 = member_a.patch("/api/auth/me", json={"playback": {"default_quality": "720p"}})
+        r2 = member_a.patch(
+            "/api/auth/me",
+            json={"playback": {"default_quality": "720p", "autoplay_countdown_s": 5}},
+        )
         self.assertEqual(r2.status_code, 200)
         pb_a2 = r2.json()["user"]["playback"]
         self.assertEqual(pb_a2["default_quality"], "720p")
+        self.assertEqual(pb_a2["autoplay_countdown_s"], 5)
         self.assertEqual(pb_a2["subtitle_language"], "fr")
         self.assertEqual(pb_a2["subtitle_position"], "top")
         self.assertFalse(pb_a2["autoplay_next"])
@@ -191,6 +199,7 @@ class PlaybackPrefsApiTests(unittest.TestCase):
         self.assertEqual(pb_b["default_quality"], "auto")
         self.assertEqual(pb_b["subtitle_language"], "en")
         self.assertTrue(pb_b["autoplay_next"])
+        self.assertEqual(pb_b["autoplay_countdown_s"], 8)
 
     def test_invalid_values_rejected_422(self) -> None:
         member = self._client_for("pb-member-b")
@@ -200,6 +209,9 @@ class PlaybackPrefsApiTests(unittest.TestCase):
             {"playback": {"subtitle_size": "giant"}},
             {"playback": {"subtitle_language": "not-a-code!"}},
             {"playback": {"audio_language": "123"}},
+            {"playback": {"autoplay_countdown_s": 10}},
+            {"playback": {"autoplay_countdown_s": 0}},
+            {"playback": {"autoplay_countdown_s": -5}},
             {"playback": {"still_watching_after": 99}},
             {"playback": {"still_watching_after": -1}},
         ]

@@ -1,21 +1,27 @@
 import { getAuthMe, patchAuthMe } from "./client";
+import { clearAuthSnapshot } from "../lib/authGate.js";
+import type {
+  AutoplayCountdownSeconds,
+  PlaybackDefaultQuality,
+  PlaybackPrefs,
+  PlaybackPrefsPatch,
+  PlaybackSubtitlePosition,
+  PlaybackSubtitleSize,
+} from "./types";
 
-export type SubtitlePosition = "bottom" | "top";
-export type SubtitleSize = "small" | "medium" | "large";
-export type DefaultQuality = "auto" | "original" | "2160p" | "1080p" | "720p" | "480p";
+export type SubtitlePosition = PlaybackSubtitlePosition;
+export type SubtitleSize = PlaybackSubtitleSize;
+export type DefaultQuality = PlaybackDefaultQuality;
+export type { AutoplayCountdownSeconds, PlaybackPrefs, PlaybackPrefsPatch };
 
-export interface PlaybackPrefs {
-  subtitles_default: boolean;
-  subtitle_language: string;
-  subtitle_position: SubtitlePosition;
-  subtitle_size: SubtitleSize;
-  audio_language: string;
-  autoplay_next: boolean;
-  still_watching_after: number;
-  default_quality: DefaultQuality;
-}
-
-export type PlaybackPrefsPatch = Partial<PlaybackPrefs>;
+export const AUTOPLAY_COUNTDOWN_OPTIONS: ReadonlyArray<{
+  value: AutoplayCountdownSeconds;
+  label: string;
+}> = [
+  { value: 5, label: "5 s" },
+  { value: 8, label: "8 s" },
+  { value: 15, label: "15 s" },
+];
 
 export const SUBTITLE_POSITION_OPTIONS: ReadonlyArray<{ value: SubtitlePosition; label: string }> = [
   { value: "bottom", label: "Bottom" },
@@ -78,6 +84,7 @@ export const QUALITY_OPTIONS: ReadonlyArray<{ value: DefaultQuality; label: stri
 const VALID_POSITIONS = new Set<string>(["bottom", "top"]);
 const VALID_SIZES = new Set<string>(["small", "medium", "large"]);
 const VALID_QUALITIES = new Set<string>(["auto", "original", "2160p", "1080p", "720p", "480p"]);
+const VALID_AUTOPLAY_COUNTDOWNS = new Set<number>([5, 8, 15]);
 const SUB_LANG_RE = /^(auto|[a-z]{2,3})$/;
 const AUDIO_LANG_RE = /^(original|[a-z]{2,3})$/;
 
@@ -89,6 +96,7 @@ export function defaultPlaybackPrefs(isYouth = false): PlaybackPrefs {
     subtitle_size: "medium",
     audio_language: "original",
     autoplay_next: !isYouth,
+    autoplay_countdown_s: 8,
     still_watching_after: 3,
     default_quality: "auto",
   };
@@ -118,6 +126,13 @@ export function normalizePlaybackPrefs(raw: unknown, isYouth = false): PlaybackP
   }
   if (typeof obj.autoplay_next === "boolean") {
     base.autoplay_next = obj.autoplay_next;
+  }
+  if (
+    typeof obj.autoplay_countdown_s === "number" &&
+    Number.isInteger(obj.autoplay_countdown_s) &&
+    VALID_AUTOPLAY_COUNTDOWNS.has(obj.autoplay_countdown_s)
+  ) {
+    base.autoplay_countdown_s = obj.autoplay_countdown_s as AutoplayCountdownSeconds;
   }
   if (
     typeof obj.still_watching_after === "number" &&
@@ -159,6 +174,7 @@ export async function patchMyPlaybackPrefs(
   const response = (await patchAuthMe({ playback: patch })) as {
     user?: Record<string, unknown>;
   } | null;
+  clearAuthSnapshot();
   const user = response?.user;
   return normalizePlaybackPrefs(user?.playback, Boolean(user?.is_youth ?? isYouth));
 }

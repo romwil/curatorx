@@ -9,6 +9,7 @@ type PlaybackState = {
   subtitle_size: "small" | "medium" | "large";
   audio_language: string;
   autoplay_next: boolean;
+  autoplay_countdown_s: 5 | 8 | 15;
   still_watching_after: number;
   default_quality: "auto" | "original" | "2160p" | "1080p" | "720p" | "480p";
 };
@@ -36,6 +37,7 @@ async function signInWithPlayback(
     subtitle_size: "medium",
     audio_language: "original",
     autoplay_next: !isYouth,
+    autoplay_countdown_s: 8,
     still_watching_after: 3,
     default_quality: "auto",
     ...(opts.initialPlayback ?? {}),
@@ -106,6 +108,7 @@ test.describe("Settings → Playback", () => {
     // Adult defaults.
     await expect(page.getByTestId("playback-subtitles-default")).not.toBeChecked();
     await expect(page.getByTestId("playback-autoplay-next")).toBeChecked();
+    await expect(page.getByTestId("playback-autoplay-countdown-8")).toBeChecked();
     await expect(page.getByTestId("playback-subtitle-language")).toHaveValue("en");
     await expect(page.getByTestId("playback-subtitle-position-bottom")).toBeChecked();
     await expect(page.getByTestId("playback-subtitle-size-medium")).toBeChecked();
@@ -118,12 +121,13 @@ test.describe("Settings → Playback", () => {
     await expect(page.getByTestId("settings-saved-toast")).toContainText("Saved");
     expect(patches).toContainEqual({ playback: { subtitles_default: true } });
 
-    // Change subtitle language, position, size, audio language, autoplay, still watching, quality.
+    // Change subtitle language, position, size, audio language, autoplay, countdown, still watching, quality.
     await page.getByTestId("playback-subtitle-language").selectOption("es");
     await page.getByText("Top", { exact: true }).click();
     await page.getByText("Large", { exact: true }).click();
     await page.getByTestId("playback-audio-language").selectOption("ja");
     await page.getByTestId("playback-autoplay-next").click();
+    await page.getByText("15 s", { exact: true }).click();
     await page.getByTestId("playback-still-watching").selectOption("5");
     await page.getByTestId("playback-default-quality").selectOption("1080p");
 
@@ -141,6 +145,7 @@ test.describe("Settings → Playback", () => {
     await expect(page.getByTestId("playback-subtitle-size-large")).toBeChecked();
     await expect(page.getByTestId("playback-audio-language")).toHaveValue("ja");
     await expect(page.getByTestId("playback-autoplay-next")).not.toBeChecked();
+    await expect(page.getByTestId("playback-autoplay-countdown-15")).toBeChecked();
     await expect(page.getByTestId("playback-still-watching")).toHaveValue("5");
     await expect(page.getByTestId("playback-default-quality")).toHaveValue("1080p");
   });

@@ -7,6 +7,7 @@ import { formatClockMs, SCRUB_MAX } from "../../lib/theaterPlayer.js";
 import { playFrameMenuLabel } from "../../lib/uiPrefs.js";
 import {
   formatSubtitleDelay,
+  formatSubtitleSource,
   SUBTITLE_DELAY_STEP_SEC,
 } from "../../lib/subtitleCues.js";
 import { useHoldRepeatDelay } from "./useHoldRepeatDelay";
@@ -313,39 +314,59 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
               <span className="pl-row-check">{!subsOn ? <Icon name="check" /> : null}</span>
               <span className="pl-row-label">Off</span>
             </button>
-            {pickable.map((track) => (
-              <button
-                key={track.index}
-                type="button"
-                role="radio"
-                aria-checked={activeSub === track.index}
-                className={`pl-row${activeSub === track.index ? " is-selected" : ""}`}
-                onClick={() => onSelectSubtitle(track)}
-                data-testid="library-cc-picker-track"
-              >
-                <span className="pl-row-check">
-                  {activeSub === track.index ? <Icon name="check" /> : null}
-                </span>
-                <span className="pl-row-label">{track.label}</span>
-              </button>
-            ))}
-            {burnInTracks.map((track) => (
-              <button
-                key={track.index}
-                type="button"
-                role="radio"
-                aria-checked={activeSub === track.index}
-                className={`pl-row${activeSub === track.index ? " is-selected" : ""}`}
-                onClick={() => onSelectSubtitle(track)}
-                data-testid="library-cc-picker-burn-in"
-              >
-                <span className="pl-row-check">
-                  {activeSub === track.index ? <Icon name="check" /> : null}
-                </span>
-                <span className="pl-row-label">{track.label}</span>
-                <span className="pl-row-source">Burned in</span>
-              </button>
-            ))}
+            {pickable.map((track) => {
+              const provenance = formatSubtitleSource(track);
+              return (
+                <button
+                  key={track.index}
+                  type="button"
+                  role="radio"
+                  aria-checked={activeSub === track.index}
+                  className={`pl-row${activeSub === track.index ? " is-selected" : ""}`}
+                  onClick={() => onSelectSubtitle(track)}
+                  data-testid="library-cc-picker-track"
+                >
+                  <span className="pl-row-check">
+                    {activeSub === track.index ? <Icon name="check" /> : null}
+                  </span>
+                  <span className="pl-row-label">{track.label}</span>
+                  {provenance.label || provenance.fpsNote ? (
+                    <span
+                      className="pl-row-source"
+                      title={provenance.title || undefined}
+                      data-testid="pl-row-source"
+                    >
+                      {provenance.label ? <span>{provenance.label}</span> : null}
+                      {provenance.fpsNote ? (
+                        <span className="pl-row-source-note">{provenance.fpsNote}</span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+            {burnInTracks.map((track) => {
+              const provenance = formatSubtitleSource(track);
+              return (
+                <button
+                  key={track.index}
+                  type="button"
+                  role="radio"
+                  aria-checked={activeSub === track.index}
+                  className={`pl-row${activeSub === track.index ? " is-selected" : ""}`}
+                  onClick={() => onSelectSubtitle(track)}
+                  data-testid="library-cc-picker-burn-in"
+                >
+                  <span className="pl-row-check">
+                    {activeSub === track.index ? <Icon name="check" /> : null}
+                  </span>
+                  <span className="pl-row-label">{track.label}</span>
+                  <span className="pl-row-source" title={provenance.title || undefined}>
+                    Burned in
+                  </span>
+                </button>
+              );
+            })}
           </div>
           {subsState === "loading" ? <p className="pl-note">Loading subtitles…</p> : null}
           {subsState === "error" && subsError ? (
