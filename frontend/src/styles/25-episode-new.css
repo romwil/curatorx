@@ -146,13 +146,24 @@
 }
 
 :where(:root[data-look="new"]) .epd-show-poster {
+  position: relative;
   flex: 0 0 auto;
   width: 40px;
+  aspect-ratio: 2 / 3;
 }
 
 :where(:root[data-look="new"]) .epd-show-poster .poster {
-  width: 40px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   border-radius: 6px;
+}
+
+/* A 40 px poster has no room for a generated title. */
+:where(:root[data-look="new"]) .epd-show-poster .poster-lockup,
+:where(:root[data-look="new"]) .epd-show-poster .poster-scrim {
+  display: none;
 }
 
 :where(:root[data-look="new"]) .epd-show strong {
@@ -340,10 +351,6 @@
   letter-spacing: 0.06em;
 }
 
-:where(:root[data-look="new"]) .epd-card.is-current .epd-card-no {
-  color: var(--accent-ink);
-  font-weight: 600;
-}
 
 :where(:root[data-look="new"]) .epd-card-title {
   font-weight: 600;
@@ -387,6 +394,11 @@
 :where(:root[data-look="new"]) .epd-navc--next {
   justify-content: flex-end;
   text-align: right;
+}
+
+/* Board: Next reads "Next · E6, title", then the still, then the chevron. */
+:where(:root[data-look="new"]) .epd-navc--next .epd-navc-copy {
+  order: -1;
 }
 
 :where(:root[data-look="new"]) .epd-navc:hover,
@@ -529,4 +541,64 @@
   :where(:root[data-look="new"]) .epd-nav {
     display: none;
   }
+}
+
+/* ---- Board: section labels, credit chips, the details card (design/boards/episode) ---- */
+:where(:root[data-look="new"]) .epd-body .td-section-heading {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .epd-body .td-chip {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--border);
+  background: transparent;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .epd-body .td-details-list {
+  margin: 0;
+  padding: var(--space-2) var(--space-5);
+  border-top: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+:where(:root[data-look="new"]) .epd-body .td-detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 11px 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+}
+
+:where(:root[data-look="new"]) .epd-body .td-detail-row:last-child {
+  border-bottom: 0;
+}
+
+:where(:root[data-look="new"]) .epd-body .td-detail-row dt {
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .epd-body .td-detail-row dd {
+  margin: 0;
+  color: var(--text);
+  text-align: right;
+}
+
+:where(:root[data-look="new"]) .epd-sechead-more {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--muted);
 }
