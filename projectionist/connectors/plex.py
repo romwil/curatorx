@@ -219,6 +219,55 @@ class PlexActiveSession:
     state: str = ""
 
 
+def classify_plex_subtitle_source(
+    *,
+    source: str = "",
+    provider_title: str = "",
+    key: str = "",
+    display_title: str = "",
+    title: str = "",
+    external: bool = False,
+    searchable: bool = False,
+    has_index: bool = False,
+    cached: bool = False,
+) -> str:
+    """Classify where a Plex subtitle stream came from.
+
+    Returns one of ``embedded``, ``sidecar``, ``opensubtitles``, or ``plex``.
+    """
+    from projectionist.library.subtitle_cache import normalize_subtitle_source
+
+    explicit = str(source or "").strip()
+    if explicit:
+        return normalize_subtitle_source(explicit, default="plex")
+    if cached:
+        return "opensubtitles"
+    provider = str(provider_title or "").strip().lower()
+    stream_key = str(key or "").strip().lower()
+    desc = f"{display_title} {title}".lower()
+    if "opensubtitles" in provider or "opensubtitles" in stream_key:
+        return "opensubtitles"
+    if searchable:
+        return "plex"
+    if provider:
+        if provider in {"local media assets", "local", "sidecar"}:
+            return "sidecar"
+        return "plex"
+    if stream_key.startswith(("provider://", "com.plexapp.agents.", "plex://")):
+        if "localmedia" in stream_key:
+            return "sidecar"
+        return "plex"
+    if external:
+        return "sidecar"
+    if has_index:
+        return "embedded"
+    if stream_key:
+        if "external" in desc:
+            return "sidecar"
+        return "plex"
+    return "embedded"
+
+
 @dataclass
 class PlexSubtitleStream:
     """A subtitle track attached to a Plex movie/episode (streamType=3)."""
@@ -237,8 +286,27 @@ class PlexSubtitleStream:
     external: bool = False
     # True when this row came from Plex on-demand subtitle search (not yet attached).
     searchable: bool = False
+    provider_title: str = ""
+    has_index: bool = False
+    source: str = ""
+    hash_match: bool = False
+    fps_adjusted: Optional[float] = None
+
+    def resolved_source(self) -> str:
+        return classify_plex_subtitle_source(
+            source=self.source,
+            provider_title=self.provider_title,
+            key=self.key,
+            display_title=self.display_title,
+            title=self.title,
+            external=self.external,
+            searchable=self.searchable,
+            has_index=self.has_index,
+        )
 
     def to_dict(self) -> dict:
+        from projectionist.library.subtitle_cache import normalize_fps_adjusted
+
         return {
             "id": self.id,
             "language": self.language,
@@ -253,6 +321,9 @@ class PlexSubtitleStream:
             "default": self.default,
             "external": self.external,
             "searchable": self.searchable,
+            "source": self.resolved_source(),
+            "hash_match": bool(self.hash_match),
+            "fps_adjusted": normalize_fps_adjusted(self.fps_adjusted),
             "label": self._label(),
         }
 
@@ -1411,12 +1482,40 @@ class PlexClient:
             .lower()
         )
         language = str(element.attrib.get("language") or lang_code or "").strip()
+        from projectionist.library.subtitle_cache import normalize_fps_adjusted
+
+        title = str(element.attrib.get("title") or "").strip()
+        display_title = str(
+            element.attrib.get("displayTitle") or element.attrib.get("extendedDisplayTitle") or ""
+        ).strip()
+        external = str(element.attrib.get("external") or "0") in {"1", "true", "True"}
+        provider_title = str(
+            element.attrib.get("providerTitle") or element.attrib.get("provider") or ""
+        ).strip()
+        has_index = str(element.attrib.get("index") or "").strip() != ""
+        hash_flag = any(
+            str(element.attrib.get(attr) or "0") in {"1", "true", "True"}
+            for attr in ("hashMatch", "moviehashMatch", "hash_match", "moviehash_match")
+        ) or str(element.attrib.get("matchType") or "").strip().lower() == "hash"
+        fps_adjusted = normalize_fps_adjusted(
+            element.attrib.get("fpsAdjusted") or element.attrib.get("fps_adjusted")
+        )
+        source = classify_plex_subtitle_source(
+            source=str(element.attrib.get("source") or "").strip(),
+            provider_title=provider_title,
+            key=key,
+            display_title=display_title,
+            title=title,
+            external=external,
+            searchable=searchable,
+            has_index=has_index,
+        )
         return PlexSubtitleStream(
             id=stream_id or key,
             language=language,
             language_code=lang_code,
-            title=str(element.attrib.get("title") or "").strip(),
-            display_title=str(element.attrib.get("displayTitle") or "").strip(),
+            title=title,
+            display_title=display_title,
             format=str(element.attrib.get("format") or element.attrib.get("codec") or "")
             .strip()
             .lower(),
@@ -1426,8 +1525,13 @@ class PlexClient:
             in {"1", "true", "True"},
             selected=str(element.attrib.get("selected") or "0") in {"1", "true", "True"},
             default=str(element.attrib.get("default") or "0") in {"1", "true", "True"},
-            external=str(element.attrib.get("external") or "0") in {"1", "true", "True"},
+            external=external,
             searchable=searchable,
+            provider_title=provider_title,
+            has_index=has_index,
+            source=source,
+            hash_match=hash_flag,
+            fps_adjusted=fps_adjusted,
         )
 
     def _request_empty(self, path: str, *, method: str = "GET") -> None:

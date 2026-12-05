@@ -12,6 +12,84 @@ export const SUBTITLE_DELAY_KEY_PREFIX = "projectionist.subtitle_delay.";
 export const SUBTITLE_BURN_IN_NOTE = "Plex captions restart playback. Timing is overlay-only.";
 export const SUBTITLE_ORIGIN_SLOP_MS = 1500;
 export const LIVE_SUBTITLE_ELAPSED_MAX_SEC = 6 * 3600;
+
+export type SubtitleSourceKind = "embedded" | "sidecar" | "opensubtitles" | "plex";
+
+export const SUBTITLE_SOURCE_LABELS: Readonly<Record<SubtitleSourceKind, string>> = {
+  embedded: "In the file",
+  sidecar: "Next to the file",
+  opensubtitles: "OpenSubtitles",
+  plex: "Plex",
+};
+
+export function normalizeSubtitleSource(raw: unknown): SubtitleSourceKind | "" {
+  const value = String(raw || "").trim().toLowerCase();
+  if (!value) return "";
+  if (value === "embedded" || value === "container" || value === "internal") return "embedded";
+  if (value === "sidecar" || value === "local" || value === "external_file" || value === "file") {
+    return "sidecar";
+  }
+  if (value === "opensubtitles" || value.includes("opensubtitles")) return "opensubtitles";
+  if (value === "plex") return "plex";
+  return "";
+}
+
+export function normalizeSubtitleFpsAdjusted(raw: unknown): number | null {
+  if (raw == null || typeof raw === "boolean" || raw === "") return null;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return parsed;
+}
+
+export function formatSubtitleFpsNote(raw: unknown): string {
+  const fps = normalizeSubtitleFpsAdjusted(raw);
+  if (fps == null) return "";
+  const text = Number.isInteger(fps) ? String(fps) : String(Number(fps.toFixed(3)));
+  return `Adjusted for ${text} fps`;
+}
+
+export type FormattedSubtitleSource = {
+  primary: string;
+  secondary: string;
+  fpsNote: string;
+  label: string;
+  title: string;
+};
+
+/**
+ * Plain-language right-column provenance label for a subtitle track.
+ * embedded → "In the file", sidecar → "Next to the file", opensubtitles → "OpenSubtitles",
+ * plex → "Plex". Adds "Matched to your file" when hash_match is true and an FPS note when
+ * fps_adjusted is present.
+ */
+export function formatSubtitleSource(
+  track:
+    | {
+        source?: unknown;
+        hashMatch?: unknown;
+        hash_match?: unknown;
+        fpsAdjusted?: unknown;
+        fps_adjusted?: unknown;
+      }
+    | null
+    | undefined,
+): FormattedSubtitleSource {
+  const kind = normalizeSubtitleSource(track?.source);
+  const primary = kind ? SUBTITLE_SOURCE_LABELS[kind] : "";
+  const hashMatch = Boolean(track?.hashMatch ?? track?.hash_match);
+  const secondary = hashMatch ? "Matched to your file" : "";
+  const fpsNote = formatSubtitleFpsNote(track?.fpsAdjusted ?? track?.fps_adjusted);
+  const parts = [primary, secondary].filter(Boolean);
+  const label = parts.join(" · ");
+  const titleParts = [...parts, fpsNote].filter(Boolean);
+  return {
+    primary,
+    secondary,
+    fpsNote,
+    label,
+    title: titleParts.join(" · "),
+  };
+}
 export const IMAGE_SUBTITLE_FORMATS = new Set([
   "pgs",
   "pgssub",
@@ -375,6 +453,9 @@ export function normalizeSubtitleTracks(rows: JsParam) {
       const proxyUrl = String(row.proxy_url || "");
       const image = isImageSubtitleStream(row);
       const renderable = row.renderable !== false && isOurSubtitleProxyUrl(proxyUrl) && !image;
+      const source = normalizeSubtitleSource(row.source);
+      const hashMatch = Boolean(row.hash_match ?? row.hashMatch);
+      const fpsAdjusted = normalizeSubtitleFpsAdjusted(row.fps_adjusted ?? row.fpsAdjusted);
       return {
         index: `plex-${id}`,
         id,
@@ -385,6 +466,11 @@ export function normalizeSubtitleTracks(rows: JsParam) {
         unavailableReason: renderable ? "" : String(row.unavailable_reason || ""),
         selected: Boolean(row.selected),
         forced: Boolean(row.forced),
+        source,
+        hashMatch,
+        hash_match: hashMatch,
+        fpsAdjusted,
+        fps_adjusted: fpsAdjusted,
       };
     })
     .filter((track) => track.renderable);
@@ -432,6 +518,9 @@ export function plexBurnInFallbackTracks(streams: JsParam, overlayTracks: JsPara
       .trim()
       .toLowerCase()
       .split("-")[0] || id;
+    const source = normalizeSubtitleSource(row.source);
+    const hashMatch = Boolean(row.hash_match ?? row.hashMatch);
+    const fpsAdjusted = normalizeSubtitleFpsAdjusted(row.fps_adjusted ?? row.fpsAdjusted);
     const next = {
       index: `plex-burn-${id}`,
       id,
@@ -441,6 +530,11 @@ export function plexBurnInFallbackTracks(streams: JsParam, overlayTracks: JsPara
       renderable: false,
       burnIn: true,
       forced: Boolean(row.forced),
+      source,
+      hashMatch,
+      hash_match: hashMatch,
+      fpsAdjusted,
+      fps_adjusted: fpsAdjusted,
     };
     const existing = byLang.get(langKey);
     if (!existing || (existing.forced && !next.forced)) {

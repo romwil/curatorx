@@ -68,6 +68,7 @@ def declined_engine_session(rating_key: str) -> dict[str, Any]:
         "profile": "",
         "source_reason": "",
         "provider": "",
+        "subtitle_tracks": [],
     }
 
 
@@ -116,6 +117,7 @@ class EngineSession:
     # Last playlist, segment or progress request: the Health page counts a
     # play as "playing now" while this is recent.
     last_activity_at: float = 0.0
+    subtitle_tracks: list[dict[str, Any]] = field(default_factory=list)
     clock: Any = field(default=time.time, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -158,6 +160,7 @@ class EngineSession:
             "profile": self.profile_id,
             "source_reason": self.source_reason,
             "provider": self.provider,
+            "subtitle_tracks": list(self.subtitle_tracks),
         }
         if self.library_session_id:
             body["library_session_id"] = self.library_session_id
@@ -478,6 +481,11 @@ def open_engine_session(
         provider=provider if plan == "source-transcode" else "",
         data_dir=Path(data_dir),
         warm=bool(warm),
+        subtitle_tracks=[
+            caption.to_public_dict()
+            for caption in (captions or [])
+            if hasattr(caption, "to_public_dict")
+        ],
     )
     if playable:
         directory = Path(data_dir) / "engine" / "sessions" / session.session_id
