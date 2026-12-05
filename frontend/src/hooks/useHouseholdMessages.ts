@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { dismissHouseholdMessage, listHouseholdMessages, type HouseholdMessage } from "../api/client";
+import {
+  dismissHouseholdMessage,
+  listHouseholdMessages,
+  markNotificationsSeen,
+  type HouseholdMessage,
+} from "../api/client";
 
 /**
  * Household messages live for this member (design/specs/system.md §3), shared by
@@ -51,6 +56,37 @@ export async function closeHouseholdBanner(messageId: string): Promise<void> {
   await dismissHouseholdMessage(messageId).catch(() => {});
 }
 
+/**
+ * Dismiss a pinned household message from the bell panel: removes it from both
+ * the bell and the banner immediately, closes the banner server-side while the
+ * note is still live, and marks its inbox notification seen so it stays gone
+ * across reloads.
+ */
+export async function dismissHouseholdMessageFromBell(messageId: string): Promise<void> {
+  const target = items.find((item) => item.id === messageId);
+  items = items.filter((item) => item.id !== messageId);
+  emit();
+  await dismissHouseholdMessage(messageId).catch(() => {});
+  if (target?.notification_id) {
+    await markNotificationsSeen({ ids: [target.notification_id] }).catch(() => {});
+  }
+}
+
+/** Reflect "Mark all as read" on pinned messages already in the shared store. */
+export function markHouseholdMessagesRead(notificationIds: readonly string[]): void {
+  const idSet = new Set(notificationIds.filter(Boolean));
+  if (!idSet.size) return;
+  let changed = false;
+  items = items.map((item) => {
+    if (!item.read && idSet.has(item.notification_id)) {
+      changed = true;
+      return { ...item, read: true };
+    }
+    return item;
+  });
+  if (changed) emit();
+}
+
 /** Test helper. */
 export function resetHouseholdMessages(next: HouseholdMessage[] = []) {
   items = next;
@@ -75,5 +111,6 @@ export function useHouseholdMessages({ enabled = true } = {}) {
     };
   }, [enabled]);
   const close = useCallback((id: string) => closeHouseholdBanner(id), []);
-  return { items: enabled ? current : [], close };
+  const dismiss = useCallback((id: string) => dismissHouseholdMessageFromBell(id), []);
+  return { items: enabled ? current : [], close, dismiss };
 }

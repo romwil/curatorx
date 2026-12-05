@@ -16,6 +16,12 @@ from projectionist.mail import MailSendError, mail_configured, send_mail
 from projectionist.mail.kit.build import notice_email
 from projectionist.mail.kit.model import RenderedEmail
 from projectionist.mail.links import app_base_url
+from projectionist.persona.curators import (
+    DEFAULT_YOUTH_CURATOR_ID,
+    public_curator_view,
+    resolve_curator_id_for_invite,
+    validate_invite_curator,
+)
 from projectionist.web.auth import _hash_password, row_to_current_user_from_dict
 from projectionist.web.ingress import JOIN_LINK_DETAIL
 from projectionist.web.session_tokens import resolve_session_secret
@@ -71,18 +77,31 @@ def public_invite_view(invite: Dict[str, Any]) -> Dict[str, Any]:
         "is_youth": bool(invite.get("is_youth")),
         "allowed_methods": list(invite.get("allowed_methods") or []),
         "email": invite.get("email"),
+        "curator_id": invite.get("curator_id"),
     }
 
 
-def public_validate_view(invite: Dict[str, Any], *, inviter_display_name: str) -> Dict[str, Any]:
+def public_validate_view(
+    invite: Dict[str, Any],
+    *,
+    inviter_display_name: str,
+    youth_max_rating: Optional[str] = None,
+) -> Dict[str, Any]:
     """What an unauthenticated invite screen may see. No other member's data."""
     who = " ".join(str(inviter_display_name or "").split())
+    is_youth = bool(invite.get("is_youth"))
+    raw_curator = str(invite.get("curator_id") or "").strip() or None
+    effective_curator = raw_curator or (DEFAULT_YOUTH_CURATOR_ID if is_youth else None)
     return {
         "inviter_display_name": who or "Someone in your household",
         "role": invite.get("role") or "member",
         "expires_at": invite.get("expires_at"),
-        "is_youth": bool(invite.get("is_youth")),
+        "is_youth": is_youth,
         "allowed_methods": list(invite.get("allowed_methods") or []),
+        "curator_id": effective_curator,
+        "curator": public_curator_view(effective_curator) if effective_curator else None,
+        "curator_locked": is_youth,
+        "youth_max_rating": str(youth_max_rating).strip() if (is_youth and youth_max_rating) else None,
     }
 
 
@@ -133,6 +152,7 @@ def create_household_invite(
     expected_plex_user_id: Optional[str] = None,
     expected_oidc_sub: Optional[str] = None,
     access_request_id: Optional[str] = None,
+    curator_id: Optional[str] = None,
     expires_in_seconds: int = DEFAULT_INVITE_TTL_SECONDS,
     base_url: Optional[str] = None,
     send_email: bool = True,
@@ -144,6 +164,7 @@ def create_household_invite(
     cleaned_role = str(role or "member").strip().lower()
     if cleaned_role != "member":
         raise ValueError("role must be member")
+    validated_curator = validate_invite_curator(curator_id, is_youth=is_youth)
     invite_id = uuid.uuid4().hex
     raw = generate_invite_token()
     token_hash = hash_invite_token(raw)
@@ -159,6 +180,7 @@ def create_household_invite(
         expected_plex_user_id=expected_plex_user_id,
         expected_oidc_sub=expected_oidc_sub,
         access_request_id=access_request_id,
+        curator_id=validated_curator,
         invite_id=invite_id,
     )
     signed = encode_invite_token(str(invite["id"]), raw)
@@ -233,6 +255,9 @@ def redeem_local_invite(
     raw_token: str,
     username: str,
     password: str,
+    preferred_name: Optional[str] = None,
+    curator_id: Optional[str] = None,
+    ui_theme: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Create a local-password member from a pending invite in one transaction."""
     del settings
@@ -253,6 +278,14 @@ def redeem_local_invite(
     if rejection:
         raise WeakPasswordError(rejection)
 
+    is_youth = bool(invite.get("is_youth"))
+    resolved_curator = resolve_curator_id_for_invite(
+        is_youth=is_youth,
+        invite_curator_id=invite.get("curator_id"),
+        requested_curator_id=curator_id,
+    )
+    cleaned_preferred = str(preferred_name or "").strip()[:80] or None
+
     user_id = f"local-{secrets.token_hex(12)}"
     result = db.create_local_user_and_redeem_invite(
         invite_id=str(invite["id"]),
@@ -261,11 +294,15 @@ def redeem_local_invite(
         password_hash=_hash_password(password),
         role="member",
         email=invite.get("email"),
-        is_youth=bool(invite.get("is_youth")),
+        is_youth=is_youth,
+        preferred_name=cleaned_preferred,
+        default_persona_id=resolved_curator,
+        ui_theme=ui_theme,
     )
     return {
         "invite": public_invite_view(result["invite"]),
         "user": row_to_current_user_from_dict(result["user"]).to_dict(),
+        "curator_id": resolved_curator,
     }
 
 
@@ -283,6 +320,9 @@ def provision_from_invite(
     avatar_url: Optional[str] = None,
     seerr_user_id: Optional[int] = None,
     seerr_permissions: Optional[int] = None,
+    preferred_name: Optional[str] = None,
+    curator_id: Optional[str] = None,
+    ui_theme: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Bind a new Plex/OIDC identity using invite role/youth, then mark redeemed."""
     del settings
@@ -300,6 +340,14 @@ def provision_from_invite(
     if expected_oidc and oidc_sub and str(expected_oidc) != str(oidc_sub):
         raise ValueError("This invite is for a different SSO account")
 
+    is_youth = bool(invite.get("is_youth"))
+    resolved_curator = resolve_curator_id_for_invite(
+        is_youth=is_youth,
+        invite_curator_id=invite.get("curator_id"),
+        requested_curator_id=curator_id,
+    )
+    cleaned_preferred = str(preferred_name or "").strip()[:80] or None
+
     result = db.upsert_identity_and_redeem_invite(
         invite_id=str(invite["id"]),
         method=method,
@@ -312,9 +360,16 @@ def provision_from_invite(
         avatar_url=avatar_url,
         seerr_user_id=seerr_user_id,
         seerr_permissions=seerr_permissions,
-        is_youth=bool(invite.get("is_youth")),
+        is_youth=is_youth,
+        preferred_name=cleaned_preferred,
+        default_persona_id=resolved_curator,
+        ui_theme=ui_theme,
     )
-    return {"invite": result["invite"], "user": result["user"]}
+    return {
+        "invite": result["invite"],
+        "user": result["user"],
+        "curator_id": resolved_curator,
+    }
 
 
 def require_invite_or_open(

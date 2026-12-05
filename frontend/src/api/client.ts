@@ -562,10 +562,73 @@ export async function cancelSonarrMissing() {
   return api("/admin/sonarr/missing/cancel", { method: "POST" });
 }
 
-export async function startPlexPinLogin({ inviteToken }: { inviteToken?: string } = {}) {
+export interface JoinPreferences {
+  preferredName?: string;
+  curatorId?: string;
+  uiTheme?: "lights_up" | "lights_down" | "system";
+}
+
+export interface PublicCurator {
+  id: string;
+  name: string;
+  preset_name: string;
+  tagline: string;
+  personality: string;
+  voice: string;
+  sample_note: string;
+  youth_friendly: boolean;
+  avatar: string;
+  avatar_key: string;
+  accent_tone: string;
+}
+
+export interface CuratorsRosterResponse {
+  curators: PublicCurator[];
+  default_curator_id: string;
+  default_youth_curator_id: string;
+}
+
+export interface JoinInviteInfo {
+  inviter_display_name: string;
+  role: string;
+  expires_at: number;
+  is_youth: boolean;
+  allowed_methods: string[];
+  curator_id?: string | null;
+  curator?: PublicCurator | null;
+  curator_locked?: boolean;
+  youth_max_rating?: string | null;
+}
+
+export interface ValidateInviteResponse {
+  valid: boolean;
+  invite: JoinInviteInfo;
+}
+
+export async function getCurators({ youthOnly }: { youthOnly?: boolean } = {}): Promise<CuratorsRosterResponse> {
+  const search = new URLSearchParams();
+  if (youthOnly) search.set("youth_only", "true");
+  return api(`/curators${search.toString() ? `?${search}` : ""}`);
+}
+
+export async function startPlexPinLogin({
+  inviteToken,
+  preferredName,
+  curatorId,
+  uiTheme,
+}: { inviteToken?: string } & JoinPreferences = {}) {
   const search = new URLSearchParams();
   if (inviteToken) search.set("invite_token", inviteToken);
-  return api(`/auth/plex/pin${search.toString() ? `?${search}` : ""}`, { method: "POST" });
+  const body: JsonObject = {};
+  if (inviteToken) body.invite_token = inviteToken;
+  if (preferredName?.trim()) body.preferred_name = preferredName.trim();
+  if (curatorId?.trim()) body.curator_id = curatorId.trim();
+  if (uiTheme) body.ui_theme = uiTheme;
+  const hasBody = Object.keys(body).length > 0;
+  return api(`/auth/plex/pin${search.toString() ? `?${search}` : ""}`, {
+    method: "POST",
+    ...(hasBody ? { body: JSON.stringify(body) } : {}),
+  });
 }
 
 export interface DeviceCodeIssueResponse {
@@ -676,9 +739,17 @@ export async function loginWithLocal(
   });
 }
 
-export async function startOidcLogin({ inviteToken }: { inviteToken?: string } = {}) {
+export async function startOidcLogin({
+  inviteToken,
+  preferredName,
+  curatorId,
+  uiTheme,
+}: { inviteToken?: string } & JoinPreferences = {}) {
   const search = new URLSearchParams();
   if (inviteToken) search.set("invite_token", inviteToken);
+  if (preferredName?.trim()) search.set("preferred_name", preferredName.trim());
+  if (curatorId?.trim()) search.set("curator_id", curatorId.trim());
+  if (uiTheme) search.set("ui_theme", uiTheme);
   return api(`/auth/oidc/authorize${search.toString() ? `?${search}` : ""}`);
 }
 
@@ -1120,15 +1191,30 @@ export async function revokeInvite(inviteId: string | number) {
   });
 }
 
-export async function validateInvite(token: string) {
+export async function validateInvite(token: string): Promise<ValidateInviteResponse> {
   const search = new URLSearchParams({ token });
   return api(`/invites/validate?${search}`);
 }
 
-export async function redeemInviteLocal({ token, username, password }: JsonObject) {
+export async function redeemInviteLocal({
+  token,
+  username,
+  password,
+  preferredName,
+  curatorId,
+  uiTheme,
+}: {
+  token: string;
+  username: string;
+  password: string;
+} & JoinPreferences) {
+  const body: JsonObject = { token, username, password };
+  if (preferredName?.trim()) body.preferred_name = preferredName.trim();
+  if (curatorId?.trim()) body.curator_id = curatorId.trim();
+  if (uiTheme) body.ui_theme = uiTheme;
   return api("/invites/redeem/local", {
     method: "POST",
-    body: JSON.stringify({ token, username, password }),
+    body: JSON.stringify(body),
   });
 }
 
