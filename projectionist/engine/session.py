@@ -22,9 +22,16 @@ from typing import Any, Optional, Sequence
 from projectionist.connectors.plex import empty_markers, parse_plex_markers
 from projectionist.engine.captions import CaptionRendition
 from projectionist.engine.planner import plan_playback
-from projectionist.engine.profiles import DeviceProfile
-from projectionist.engine.quality import title_is_replaced
-from projectionist.engine.remux import start_remux
+from projectionist.engine.probe import ProbeResult
+from projectionist.engine.profiles import DeviceProfile, transcode_profile_for_quality
+from projectionist.engine.quality import (
+    ORIGINAL_QUALITY,
+    build_quality_metadata,
+    effective_quality_step,
+    parse_playback_quality,
+    title_is_replaced,
+)
+from projectionist.engine.remux import start_quality_transcode, start_remux
 from projectionist.engine.tries import failed_try_keys
 from projectionist.engine.source import MediaAsset
 from projectionist.library.playback import (
@@ -118,6 +125,19 @@ class EngineSession:
     # Last playlist, segment or progress request: the Health page counts a
     # play as "playing now" while this is recent.
     last_activity_at: float = 0.0
+    # Internal state for in-session quality switching (never emitted in public()).
+    source_path: str = field(default="", repr=False)
+    probe: Optional[ProbeResult] = field(default=None, repr=False)
+    profile: Optional[DeviceProfile] = field(default=None, repr=False)
+    captions: list[CaptionRendition] = field(default_factory=list, repr=False)
+    original_plan: str = ""
+    original_reason: str = ""
+    original_needs_audio: bool = False
+    original_audio_codec: str = ""
+    quality: str = ORIGINAL_QUALITY
+    version: int = 1
+    stream_subdir: str = ""
+    stream_start_offset_ms: int = 0
     clock: Any = field(default=time.time, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -126,14 +146,54 @@ class EngineSession:
         if self.token_progress_ms < 0:
             self.token_progress_ms = int(self.view_offset_ms or 0)
 
+    def active_directory(self) -> Optional[Path]:
+        if self.directory is None:
+            return None
+        if self.stream_subdir:
+            return self.directory / self.stream_subdir
+        return self.directory
+
     def master_url(self) -> str:
         if not self.playable:
             return ""
+        if self.stream_subdir:
+            return (
+                f"/api/playback/sessions/{self.session_id}/{self.token}"
+                f"/{self.stream_subdir}/master.m3u8"
+            )
         return f"/api/playback/sessions/{self.session_id}/{self.token}/master.m3u8"
+
+    def quality_payload(self) -> dict[str, Any]:
+        width = 0
+        height = 0
+        hdr = ""
+        if self.probe is not None:
+            for stream in self.probe.streams:
+                if stream.codec_type == "video":
+                    width = int(stream.width or 0)
+                    height = int(stream.height or 0)
+                    hdr = str(stream.hdr or "")
+                    break
+        if self.quality != ORIGINAL_QUALITY or self.plan == "transcode":
+            delivery = "transcode"
+        elif self.plan == "direct":
+            delivery = "direct"
+        elif self.plan in {"remux", "audio", "try"}:
+            delivery = "remux"
+        else:
+            delivery = "transcode"
+        return build_quality_metadata(
+            current=self.quality,
+            source_width=width,
+            source_height=height,
+            source_hdr=hdr,
+            delivery=delivery,
+        )
 
     def public(self) -> dict[str, Any]:
         refresh_warm_start(self)
         offset = int(self.view_offset_ms or 0)
+        playlist_url = self.master_url()
         body = {
             "session_id": self.session_id,
             "rating_key": self.rating_key,
@@ -144,7 +204,11 @@ class EngineSession:
             "prepare_ms": prepare_milliseconds(self),
             "ready_at_handoff": self.ready_at_handoff,
             "step": self.step,
-            "master_url": self.master_url(),
+            "master_url": playlist_url,
+            "playlist_url": playlist_url,
+            "version": int(self.version or 1),
+            "start_offset_ms": int(self.stream_start_offset_ms or 0),
+            "quality": self.quality_payload(),
             "title": self.title,
             "poster_url": self.poster_url,
             "backdrop_url": self.backdrop_url,
@@ -224,9 +288,10 @@ def session_for_token(session_id: str, token: str) -> EngineSession:
 
 
 def _playlist_ready(session: EngineSession) -> bool:
-    if session.directory is None:
+    active = session.active_directory()
+    if active is None:
         return False
-    playlist = session.directory / "av" / "stream.m3u8"
+    playlist = active / "av" / "stream.m3u8"
     try:
         return playlist.is_file()
     except OSError:
@@ -292,9 +357,10 @@ def session_playback_state(session: EngineSession) -> str:
     before the file exists is failed, so the client can leave immediately.
     A process that has not started yet is still preparing.
     """
-    if not session.playable or session.directory is None:
+    active = session.active_directory()
+    if not session.playable or active is None:
         return ""
-    playlist = session.directory / "av" / "stream.m3u8"
+    playlist = active / "av" / "stream.m3u8"
     try:
         ready = playlist.is_file()
     except OSError:
@@ -381,9 +447,10 @@ def resolve_session_file(
     raise PlaybackError(_PLAYLIST_NOT_READY, status_code=503)
 
 
-def _stop_process(session: EngineSession) -> None:
-    session.cancelled = True
+def _terminate_process(session: EngineSession) -> None:
+    """Stop any running ffmpeg process for ``session`` without cancelling the session."""
     process = session.process
+    session.process = None
     if process is None:
         return
     try:
@@ -391,7 +458,11 @@ def _stop_process(session: EngineSession) -> None:
             process.terminate()
     except OSError:
         return
-    session.process = None
+
+
+def _stop_process(session: EngineSession) -> None:
+    session.cancelled = True
+    _terminate_process(session)
 
 
 def open_engine_session(
@@ -483,6 +554,14 @@ def open_engine_session(
         provider=provider if plan == "source-transcode" else "",
         data_dir=Path(data_dir),
         warm=bool(warm),
+        source_path=str(play_asset.local_path or ""),
+        probe=play_asset.probe,
+        profile=profile,
+        captions=list(captions or []),
+        original_plan=plan,
+        original_reason=reason,
+        original_needs_audio=bool(needs_audio),
+        original_audio_codec=str(audio_codec or ""),
     )
     if playable:
         directory = Path(data_dir) / "engine" / "sessions" / session.session_id
@@ -497,12 +576,14 @@ def open_engine_session(
             if needs_audio:
                 from projectionist.engine.audio import start_audio_transcode
 
+                expected_version = session.version
+
                 def _still_wanted() -> bool:
-                    return not session.cancelled
+                    return not session.cancelled and session.version == expected_version
 
                 def _attach(process: Any) -> bool:
                     with _LOCK:
-                        if session.cancelled:
+                        if session.cancelled or session.version != expected_version:
                             return False
                         session.process = process
                         return True
@@ -608,6 +689,180 @@ def _remember_fast_failed_try(session: EngineSession) -> None:
         profile_id=session.profile_id,
         arrived=False,
     )
+
+
+def switch_engine_session_quality(
+    session: EngineSession,
+    *,
+    quality: str,
+    offset_ms: Optional[int] = None,
+    runner: Any = None,
+    ffmpeg: Optional[str] = None,
+) -> EngineSession:
+    """Switch an active engine session to a quality step (or back to Original) at ``offset_ms``.
+
+    Stops the prior ffmpeg process cleanly before spawning the new one so only
+    one ffmpeg process remains open for the session.
+    """
+    try:
+        parsed_quality = parse_playback_quality(quality)
+    except ValueError as err:
+        raise PlaybackError(str(err), status_code=400) from err
+    if session.cancelled or not session.playable or session.directory is None or not session.source_path:
+        raise PlaybackError("This playback session cannot switch quality.", status_code=400)
+
+    source_width = 0
+    source_height = 0
+    if session.probe is not None:
+        for stream in session.probe.streams:
+            if stream.codec_type == "video":
+                source_width = int(stream.width or 0)
+                source_height = int(stream.height or 0)
+                break
+
+    step = effective_quality_step(
+        parsed_quality,
+        source_width=source_width,
+        source_height=source_height,
+    )
+    target_quality = step.id if step is not None else ORIGINAL_QUALITY
+    offset = max(0, int(session.view_offset_ms if offset_ms is None else offset_ms))
+    offset_s = offset / 1000.0
+
+    binary = ffmpeg
+    if not binary and runner is None:
+        from projectionist.library.episode_investigate.capabilities import resolve_ffmpeg
+
+        binary = resolve_ffmpeg()
+        if not binary:
+            raise PlaybackError("ffmpeg is not available for quality switching.", status_code=503)
+
+    media_duration_ms = int(session.duration_ms or 0)
+    if (
+        media_duration_ms <= 0
+        and session.probe is not None
+        and session.probe.duration_s > 0
+    ):
+        media_duration_ms = int(round(session.probe.duration_s * 1000))
+    file_size = int(session.probe.size if session.probe is not None else 0)
+    source = Path(session.source_path)
+
+    next_version = int(session.version or 1) + 1
+    next_subdir = f"v{next_version}"
+    next_dir = session.directory / next_subdir
+
+    # Keep previous state so a spawn failure does not corrupt metadata.
+    prev_version = session.version
+    prev_subdir = session.stream_subdir
+    prev_quality = session.quality
+    prev_plan = session.plan
+    prev_reason = session.reason
+    prev_offset = session.view_offset_ms
+    prev_start_offset = session.stream_start_offset_ms
+
+    # Stop the previous ffmpeg process first so only one ffmpeg stays open.
+    with _LOCK:
+        session.version = next_version
+        _terminate_process(session)
+
+    try:
+        if step is not None:
+            tprof = transcode_profile_for_quality(session.profile, step)
+            proc = start_quality_transcode(
+                source,
+                next_dir,
+                probe=session.probe,
+                file_size=file_size,
+                duration_ms=media_duration_ms,
+                max_width=tprof.max_width,
+                max_height=tprof.max_height,
+                max_bitrate_kbps=tprof.max_bitrate_kbps,
+                audio_codec=tprof.audio_codec,
+                max_channels=tprof.max_channels,
+                offset_s=offset_s,
+                runner=runner,
+                ffmpeg=binary,
+                captions=session.captions,
+            )
+            with _LOCK:
+                session.process = proc
+                session.plan = "transcode"
+                session.reason = f"Transcoding to {step.label} for {session.profile_id}"
+                session.quality = target_quality
+                session.stream_subdir = next_subdir
+                session.view_offset_ms = offset
+                session.token_progress_ms = offset
+                session.stream_start_offset_ms = offset
+                session.ready_at = None
+        else:
+            if session.original_needs_audio and session.original_audio_codec:
+                from projectionist.engine.audio import start_audio_transcode
+
+                expected_version = next_version
+
+                def _still_wanted() -> bool:
+                    return not session.cancelled and session.version == expected_version
+
+                def _attach(process: Any) -> bool:
+                    with _LOCK:
+                        if session.cancelled or session.version != expected_version:
+                            return False
+                        session.process = process
+                        return True
+
+                start_audio_transcode(
+                    source,
+                    next_dir,
+                    probe=session.probe,
+                    file_size=file_size,
+                    duration_ms=media_duration_ms,
+                    audio_codec=session.original_audio_codec,
+                    runner=runner,
+                    ffmpeg=binary,
+                    captions=session.captions,
+                    still_wanted=_still_wanted,
+                    attach=_attach,
+                    max_channels=int(getattr(session.profile, "max_channels", 0) or 0),
+                    offset_s=offset_s,
+                )
+            else:
+                proc = start_remux(
+                    source,
+                    next_dir,
+                    probe=session.probe,
+                    file_size=file_size,
+                    duration_ms=media_duration_ms,
+                    runner=runner,
+                    ffmpeg=binary,
+                    captions=session.captions,
+                    offset_s=offset_s,
+                )
+                with _LOCK:
+                    session.process = proc
+            with _LOCK:
+                session.plan = session.original_plan or "remux"
+                session.reason = session.original_reason or session.reason
+                session.quality = ORIGINAL_QUALITY
+                session.stream_subdir = next_subdir
+                session.view_offset_ms = offset
+                session.token_progress_ms = offset
+                session.stream_start_offset_ms = offset
+                session.ready_at = None
+    except Exception as err:
+        with _LOCK:
+            session.version = prev_version
+            session.stream_subdir = prev_subdir
+            session.quality = prev_quality
+            session.plan = prev_plan
+            session.reason = prev_reason
+            session.view_offset_ms = prev_offset
+            session.stream_start_offset_ms = prev_start_offset
+        if isinstance(err, PlaybackError):
+            raise
+        raise PlaybackError("Could not switch playback quality.", status_code=502) from err
+
+    renew_media_token(session)
+    return session
 
 
 def stop_engine_session(session: EngineSession) -> dict[str, Any]:

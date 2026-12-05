@@ -226,6 +226,11 @@
   },
   {
     "method": "POST",
+    "path": "/api/library/playback/{session_id}/quality",
+    "file": "post-api-library-playback-session_id-quality.json"
+  },
+  {
+    "method": "POST",
     "path": "/api/library/playback/{session_id}/seek",
     "file": "post-api-library-playback-session_id-seek.json"
   },
