@@ -408,7 +408,8 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-6) var(--space-7) var(--space-4);
+  /* The boards' page inset: 32 px from the top bar (design/boards/app-shell, library, search). */
+  padding: var(--space-7) var(--space-7) var(--space-4);
   border-bottom: 0;
 }
 
