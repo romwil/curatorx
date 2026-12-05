@@ -174,6 +174,7 @@ from projectionist.web.webhooks import register_webhook_routes
 from projectionist.web.augmentation_routes import register_augmentation_routes
 from projectionist.web.knowledge_ops_routes import register_knowledge_ops_routes
 from projectionist.web.email_preview_routes import register_email_preview_routes
+from projectionist.web.household_messages_routes import register_household_message_routes
 from projectionist.web.weekly_letter_routes import register_weekly_letter_routes
 from projectionist.web.mail_unsubscribe_routes import register_mail_unsubscribe_routes
 from projectionist.web.holidays_routes import register_holidays_routes
@@ -1555,6 +1556,7 @@ def _scheduler_trigger_background(name: str) -> Dict[str, Any]:
 
 register_holidays_routes(app, db_factory=_db, settings_factory=_settings)
 register_weekly_letter_routes(app, db_factory=_db, settings_factory=_settings)
+register_household_message_routes(app, db_factory=_db, settings_factory=_settings)
 register_email_preview_routes(app, db_factory=_db, settings_factory=_settings)
 register_mail_unsubscribe_routes(app, db_factory=_db)
 register_augmentation_routes(

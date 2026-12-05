@@ -1,0 +1,373 @@
+/* The bell panel, "Updates" (design/specs/system.md §1, boards/system/bell-*). */
+.bell-root {
+  position: relative;
+  display: inline-flex;
+}
+
+.bell-backdrop {
+  display: none;
+}
+
+.bell-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: -14px;
+  z-index: var(--z-overlay);
+  width: 420px;
+  max-height: min(640px, calc(100vh - 96px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-3), inset 0 0 0 1px var(--border);
+  color: var(--text);
+  text-align: left;
+}
+
+/* The arrow at the bell. */
+.bell-panel::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 28px;
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg);
+  background: var(--surface-raised);
+  box-shadow: -1px -1px 0 var(--border);
+}
+
+.bell-grab {
+  display: none;
+}
+
+.bell-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px 10px;
+}
+
+.bell-head b {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.bell-x,
+.bell-f button,
+.bell-title {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bell-x {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.bell-x .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.bell-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 14px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.bell-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.bell-tabs button.is-on {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.bell-tabs i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.bell-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.bell-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bell-sec {
+  margin: 0;
+  padding: 12px 18px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.bell-it {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 12px 18px;
+}
+
+.bell-it.is-unread::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 20px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.bell-ic {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--accent-ink);
+}
+
+.bell-ic .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.bell-ic--av {
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.bell-ic--poster {
+  width: 30px;
+  height: 45px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+.bell-b {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.bell-title,
+.bell-title-text {
+  display: block;
+  margin: 0;
+  font-weight: 600;
+  text-align: left;
+}
+
+.bell-text {
+  margin: 2px 0 0;
+  color: var(--text);
+}
+
+.bell-m {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.bell-act {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.bell-act button,
+.bell-act a {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bell-act .is-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: none;
+}
+
+.bell-bar {
+  position: relative;
+  height: 4px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+
+.bell-bar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  background: var(--accent-line, var(--accent));
+}
+
+.bell-bar i.is-sweep {
+  animation: bell-sweep 1.4s ease-in-out infinite;
+}
+
+.bell-empty {
+  margin: 0;
+  padding: 28px 18px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.bell-f {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.bell-f a {
+  margin-left: auto;
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bell-title:focus-visible,
+.bell-f button:focus-visible,
+.bell-f a:focus-visible,
+.bell-tabs button:focus-visible,
+.bell-x:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@keyframes bell-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+/* The avatar's progress ring while this person's work runs. */
+.shell-avatar-button.has-ring {
+  position: relative;
+}
+
+.shell-avatar-button.has-ring::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) 0 var(--ring, 25%), transparent var(--ring, 25%) 100%);
+  -webkit-mask: radial-gradient(circle, transparent calc(50% - 2px), #000 calc(50% - 1px));
+  mask: radial-gradient(circle, transparent calc(50% - 2px), #000 calc(50% - 1px));
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bell-bar i.is-sweep {
+    animation: none;
+  }
+}
+
+/* Phones: a bottom sheet with a grab handle, at most 90 % tall. */
+@media (max-width: 700px) {
+  .bell-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay);
+    background: color-mix(in srgb, var(--bg) 60%, transparent);
+  }
+
+  .bell-panel {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: calc(var(--z-overlay) + 1);
+    width: auto;
+    max-height: 90vh;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .bell-panel::before {
+    display: none;
+  }
+
+  .bell-grab {
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: 8px auto 0;
+    border-radius: 3px;
+    background: var(--border);
+  }
+}

@@ -1,0 +1,105 @@
+/* Household message banner (design/boards/system/banner, design/specs/system.md §3).
+   Tokens only. It flows under the top bar (not sticky), so it never sits on top
+   of the offline bar and scrolls away with the page. */
+
+.household-banner {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 32px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  flex-shrink: 0;
+}
+
+.household-banner-icon {
+  font-size: 20px;
+  color: var(--accent-ink);
+}
+
+.household-banner-text {
+  margin: 0;
+  padding: 10px 0;
+  min-width: 0;
+}
+
+.household-banner-text b {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.household-banner-close {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap-min, 44px);
+  min-height: var(--tap-min, 44px);
+  margin-right: -12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.household-banner-close .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.household-banner-close:hover {
+  color: var(--text);
+}
+
+.household-banner-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: 8px;
+}
+
+/* Admin and Settings pin explicit grid rows: give the banner its own row. */
+.admin-shell:has(> .household-banner),
+.settings-shell:has(> .household-banner) {
+  grid-template-rows: auto auto 1fr auto;
+}
+
+.admin-shell > .household-banner,
+.settings-shell > .household-banner {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.admin-shell:has(> .household-banner) > .admin-rail,
+.admin-shell:has(> .household-banner) > .admin-main,
+.settings-shell:has(> .household-banner) > .settings-rail,
+.settings-shell:has(> .household-banner) > .settings-main {
+  grid-row: 3;
+}
+
+.admin-shell:has(> .household-banner) > .app-footer,
+.settings-shell:has(> .household-banner) > .app-footer {
+  grid-row: 4;
+}
+
+@media (max-width: 700px) {
+  .household-banner {
+    padding: 0 16px;
+    align-items: flex-start;
+  }
+
+  .household-banner-icon {
+    margin-top: 12px;
+  }
+}
+
+@media print {
+  .household-banner {
+    display: none;
+  }
+}

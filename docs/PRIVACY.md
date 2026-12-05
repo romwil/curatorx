@@ -255,6 +255,7 @@ Account removal runs as one database transaction, so a failure part-way leaves t
 | Invites you sent (who sent them) | No | No | Name removed | `invites` |
 | Problems you reported about a title (your name is removed, the note stays) | Yes | No | Name removed | `media_issues` |
 | Notes other members got from you (your name is removed) | No | No | Name removed | `user_notifications` |
+| Household messages you sent (your name is removed, the note stays until it expires) | Yes | No | Name removed | `household_messages` |
 | Curator voices you shared with the household (your name is removed) | Yes | No | Name removed | `persona_templates` |
 | Library clean-up actions you ran (who ran them) | No | No | Name removed | `grooming_action_log` |
 | Temporary Plex collections you made (who made them) | No | No | Name removed | `ephemeral_plex_collections` |
@@ -290,6 +291,7 @@ Account removal runs as one database transaction, so a failure part-way leaves t
 | Paired Apple TV companions | Yes | Yes | Deleted | `paired_devices` |
 | Browsers that have signed in to your account | Yes | Yes | Deleted | `sign_in_clients` |
 | Inbox: newsletters, nudges, whispers, and alerts | Yes | Yes | Deleted | `user_notifications` |
+| Household message banners you closed | Yes | Yes | Deleted | `household_message_dismissals` |
 | Titles someone recommended to you, and ones you recommended | Yes | Yes | Deleted | `user_recommendations` |
 | Taste profile | Yes | Yes | Deleted | `user_taste_profile` |
 | Weekly picks rail | Yes | Yes | Deleted | `user_weekly_rails` |
