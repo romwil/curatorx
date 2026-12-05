@@ -24,7 +24,7 @@ import time
 from dataclasses import dataclass
 from urllib.parse import quote, urlencode
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Literal, Optional
+from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
 
 import httpx
 from fastapi import Depends, HTTPException, Request, Response
@@ -57,6 +57,7 @@ PUBLIC_HANDSHAKE_EXACT = frozenset(
     {
         ("GET", "/api/health"),
         ("GET", "/api/features"),
+        ("GET", "/api/curators"),
         ("POST", "/api/access-requests"),
         ("GET", "/api/invites/validate"),
         ("POST", "/api/invites/redeem/local"),
@@ -807,6 +808,25 @@ def _presented_pin_nonce(request: Request) -> str:
     return header or cookie
 
 
+def _clean_join_prefs(
+    *,
+    preferred_name: Optional[str] = None,
+    curator_id: Optional[str] = None,
+    ui_theme: Optional[str] = None,
+) -> Dict[str, str]:
+    prefs: Dict[str, str] = {}
+    pref = str(preferred_name or "").strip()[:80]
+    if pref:
+        prefs["preferred_name"] = pref
+    cur = str(curator_id or "").strip()[:64]
+    if cur:
+        prefs["curator_id"] = cur
+    theme = str(ui_theme or "").strip().lower()
+    if theme in {"lights_up", "lights_down", "system"}:
+        prefs["ui_theme"] = theme
+    return prefs
+
+
 def _bind_pin_nonce(
     pin_id: int,
     response: Response,
@@ -814,6 +834,7 @@ def _bind_pin_nonce(
     *,
     invite_token: Optional[str] = None,
     native: Optional[Dict[str, str]] = None,
+    join_prefs: Optional[Dict[str, str]] = None,
 ) -> str:
     """Bind a server-generated nonce. Native callers get it back in the body, not a cookie."""
     _purge_expired_pin_bindings()
@@ -826,6 +847,8 @@ def _bind_pin_nonce(
     cleaned_invite = str(invite_token or "").strip()
     if cleaned_invite:
         binding["invite_token"] = cleaned_invite
+    if join_prefs:
+        binding["join_prefs"] = dict(join_prefs)
     if native is not None:
         binding["native"] = {"kind": native["kind"], "label": native["label"]}
     with _pin_bindings_lock:
@@ -844,8 +867,10 @@ def _bind_pin_nonce(
     return nonce
 
 
-def _require_pin_nonce(pin_id: int, request: Request, *, consume: bool = False) -> Optional[str]:
-    """Validate PIN nonce; return optional invite_token stored on the binding."""
+def _require_pin_binding(
+    pin_id: int, request: Request, *, consume: bool = False
+) -> Tuple[Optional[str], Dict[str, str]]:
+    """Validate PIN nonce; return optional (invite_token, join_prefs) stored on the binding."""
     nonce = _presented_pin_nonce(request)
     if not nonce:
         raise HTTPException(status_code=401, detail="Plex PIN session cookie missing")
@@ -859,8 +884,16 @@ def _require_pin_nonce(pin_id: int, request: Request, *, consume: bool = False) 
         if binding.get("consumed"):
             raise HTTPException(status_code=409, detail="Plex PIN already consumed")
         invite_token = str(binding.get("invite_token") or "").strip() or None
+        raw_prefs = binding.get("join_prefs")
+        join_prefs = dict(raw_prefs) if isinstance(raw_prefs, dict) else {}
         if consume:
             binding["consumed"] = True
+    return invite_token, join_prefs
+
+
+def _require_pin_nonce(pin_id: int, request: Request, *, consume: bool = False) -> Optional[str]:
+    """Validate PIN nonce; return optional invite_token stored on the binding."""
+    invite_token, _prefs = _require_pin_binding(pin_id, request, consume=consume)
     return invite_token
 
 
@@ -903,6 +936,9 @@ def start_plex_pin_login(
     *,
     invite_token: Optional[str] = None,
     native: Optional[Dict[str, str]] = None,
+    preferred_name: Optional[str] = None,
+    curator_id: Optional[str] = None,
+    ui_theme: Optional[str] = None,
 ) -> dict[str, object]:
     """Create a plex.tv PIN and auth URL for Overseerr-style sign-in."""
     enforce_rate_limit(request, bucket="auth_plex_pin_start", limit=10, window_seconds=60)
@@ -913,8 +949,18 @@ def start_plex_pin_login(
         raise HTTPException(
             status_code=502, detail=f"Could not start Plex login: {error}"
         ) from error
+    join_prefs = _clean_join_prefs(
+        preferred_name=preferred_name,
+        curator_id=curator_id,
+        ui_theme=ui_theme,
+    )
     nonce = _bind_pin_nonce(
-        int(pin["id"]), response, request, invite_token=invite_token, native=native
+        int(pin["id"]),
+        response,
+        request,
+        invite_token=invite_token,
+        native=native,
+        join_prefs=join_prefs or None,
     )
     payload: Dict[str, object] = {
         "id": pin["id"],
@@ -1031,13 +1077,16 @@ def poll_plex_pin_login(pin_id: int, request: Request, db: Database) -> Optional
     auth_token = _pin_auth_token(pin)
     if not auth_token:
         return None
-    invite_token = _require_pin_nonce(pin_id, request, consume=True)
+    invite_token, join_prefs = _require_pin_binding(pin_id, request, consume=True)
     user = authenticate_plex_user(
         auth_token,
         db,
         invite_token=invite_token,
         defer_followups=True,
         request=request,
+        preferred_name=join_prefs.get("preferred_name"),
+        curator_id=join_prefs.get("curator_id"),
+        ui_theme=join_prefs.get("ui_theme"),
     )
     schedule_plex_login_followups(db, user.id)
     return user
@@ -1181,6 +1230,9 @@ def authenticate_plex_user(
     invite_token: Optional[str] = None,
     defer_followups: bool = False,
     request: Optional[Request] = None,
+    preferred_name: Optional[str] = None,
+    curator_id: Optional[str] = None,
+    ui_theme: Optional[str] = None,
 ) -> CurrentUser:
     settings = _ensure_plex_login_enabled()
 
@@ -1278,6 +1330,9 @@ def authenticate_plex_user(
                 avatar_url=stored_avatar,
                 seerr_user_id=seerr_user_id,
                 seerr_permissions=seerr_permissions,
+                preferred_name=preferred_name,
+                curator_id=curator_id,
+                ui_theme=ui_theme,
             )
             user_row = provisioned["user"]
         except ValueError as error:
@@ -1729,6 +1784,9 @@ def start_oidc_authorize(
     native: Optional[Dict[str, str]] = None,
     code_challenge: Optional[str] = None,
     code_challenge_method: Optional[str] = None,
+    preferred_name: Optional[str] = None,
+    curator_id: Optional[str] = None,
+    ui_theme: Optional[str] = None,
 ) -> dict[str, str]:
     """Build the OIDC authorization redirect URL with a CSRF state parameter."""
     enforce_rate_limit(request, bucket="auth_oidc_start", limit=10, window_seconds=60)
@@ -1757,6 +1815,13 @@ def start_oidc_authorize(
     cleaned_invite = str(invite_token or "").strip()
     if cleaned_invite:
         state_payload["invite_token"] = cleaned_invite
+    join_prefs = _clean_join_prefs(
+        preferred_name=preferred_name,
+        curator_id=curator_id,
+        ui_theme=ui_theme,
+    )
+    if join_prefs:
+        state_payload["join_prefs"] = join_prefs
     if native is not None:
         method = str(code_challenge_method or "").strip() or "S256"
         challenge = str(code_challenge or "").strip()
@@ -1957,6 +2022,8 @@ def _complete_oidc_login(
         raise HTTPException(status_code=403, detail=str(error)) from error
 
     if invite_for_new is not None:
+        raw_prefs = state_data.get("join_prefs")
+        join_prefs = raw_prefs if isinstance(raw_prefs, dict) else {}
         try:
             provisioned = provision_from_invite(
                 db,
@@ -1967,6 +2034,9 @@ def _complete_oidc_login(
                 display_name=display_name,
                 email=email_str,
                 oidc_sub=sub,
+                preferred_name=join_prefs.get("preferred_name"),
+                curator_id=join_prefs.get("curator_id"),
+                ui_theme=join_prefs.get("ui_theme"),
             )
             return row_to_current_user_from_dict(provisioned["user"])
         except ValueError as error:
