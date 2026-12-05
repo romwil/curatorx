@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import {
   changePassword,
   getAuthMe,
+  getCurators,
   getEngagementSummary,
   getFeatures,
   linkPlexAccount,
@@ -12,10 +13,12 @@ import {
   signOutEverywhere,
   startPlexPinLogin,
   uploadAuthAvatar,
+  type CuratorsRosterResponse,
 } from "../../api/client";
 import SettingsPageHeader from "../../components/settings/SettingsPageHeader";
 import SettingsPanel from "../../components/settings/SettingsPanel";
 import KitRow from "../../components/kit/KitRow";
+import { resolveProfileCuratorView } from "../../lib/curatorSettings";
 import { toast } from "../../lib/toast";
 import NewLookPanel from "../../components/settings/NewLookPanel";
 import { householdPlaybackRedirect } from "../../lib/householdPlaybackRedirect.js";
@@ -78,12 +81,18 @@ export default function ProfilePage() {
   const [llmConfigured, setLlmConfigured] = useState(true);
   const [engagement, setEngagement] = useState<any>({ loading: true, data: null, error: "" });
   const [curator, setCurator] = useState<{ curator_name?: string; persona_identity?: string } | null>(null);
+  const [curatorRoster, setCuratorRoster] = useState<CuratorsRosterResponse | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     getPersona()
       .then((row: any) => {
         if (!cancelled) setCurator(row || null);
+      })
+      .catch(() => {});
+    getCurators()
+      .then((roster) => {
+        if (!cancelled) setCuratorRoster(roster || null);
       })
       .catch(() => {});
     return () => {
@@ -354,6 +363,11 @@ export default function ProfilePage() {
 
   const roleLabel = user.role === "owner" ? "Owner" : user.is_youth ? "Youth" : "Member";
   const signInLabel = user.plex_linked || user.plex_username ? "Plex linked" : user.email || "";
+  const profileCurator = resolveProfileCuratorView({
+    user,
+    roster: curatorRoster,
+    householdPersona: curator,
+  });
 
   return (
     <div className="settings-stack" data-testid="settings-profile">
@@ -541,22 +555,27 @@ export default function ProfilePage() {
           <section className="kit-card profile-curator" data-testid="settings-profile-curator">
             <p className="profile-aside-label">Your curator</p>
             <div className="profile-curator-head">
-              <span className="profile-curator-initial" aria-hidden="true">
-                {(curator?.curator_name || "C").charAt(0).toUpperCase()}
+              <span
+                className={`profile-curator-initial cur-tone--${profileCurator.tone}`}
+                aria-hidden="true"
+              >
+                {profileCurator.initial}
               </span>
               <div>
-                <p className="profile-curator-name">{curator?.curator_name || "Your curator"}</p>
-                {curator?.persona_identity ? (
-                  <p className="kit-row-desc">{curator.persona_identity}</p>
+                <p className="profile-curator-name">{profileCurator.name}</p>
+                {profileCurator.subtitle ? (
+                  <p className="kit-row-desc">{profileCurator.subtitle}</p>
                 ) : null}
               </div>
             </div>
-            <p className="profile-curator-note">Writes your notes and your Sunday letter.</p>
-            {user.role === "owner" ? (
-              <Link to="/admin/persona" className="ghost profile-curator-change">
-                Change curator
-              </Link>
-            ) : null}
+            <p className="profile-curator-note">{profileCurator.note}</p>
+            <Link
+              to="/settings/curator"
+              className="ghost profile-curator-change"
+              data-testid="profile-curator-change"
+            >
+              {user.is_youth ? "View curator" : "Change curator"}
+            </Link>
           </section>
         </aside>
       </div>

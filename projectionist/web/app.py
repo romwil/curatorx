@@ -827,6 +827,8 @@ class AuthMeUpdatePayload(BaseModel):
     # The "New look" switch (redesigned UI). Owner-only for now.
     ui_new_look: Optional[bool] = None
     playback: Optional[PlaybackPrefsPayload] = None
+    curator_id: Optional[str] = Field(default=None, max_length=64)
+    default_persona_id: Optional[str] = Field(default=None, max_length=64)
 
 
 class RecommendPayload(BaseModel):

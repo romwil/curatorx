@@ -294,6 +294,103 @@ class CuratorsAndJoinOnboardingTests(unittest.TestCase):
         self.assertEqual(expired.status_code, 400)
         self.assertIn("expired", expired.json()["detail"].lower())
 
+    def test_auth_me_curator_read_update_and_isolation(self) -> None:
+        self.db.create_local_user(
+            user_id="member-a",
+            display_name="MemberA",
+            password_hash=_hash_password("correct-horse-11"),
+            role="member",
+            email="a@example.test",
+        )
+        self.db.create_local_user(
+            user_id="member-b",
+            display_name="MemberB",
+            password_hash=_hash_password("correct-horse-22"),
+            role="member",
+            email="b@example.test",
+        )
+        client_a = TestClient(self.app_mod.app)
+        client_a.cookies.set(SESSION_COOKIE_NAME, create_session_token("member-a"))
+        client_b = TestClient(self.app_mod.app)
+        client_b.cookies.set(SESSION_COOKIE_NAME, create_session_token("member-b"))
+
+        me_before = client_a.get("/api/auth/me")
+        self.assertEqual(me_before.status_code, 200, me_before.text)
+        self.assertIsNone(me_before.json()["user"]["curator_id"])
+        self.assertIsNone(me_before.json()["user"]["default_persona_id"])
+
+        # Unknown, empty, null, or conflicting values fail with 400.
+        for bad_body in (
+            {"curator_id": "not-a-curator"},
+            {"curator_id": ""},
+            {"curator_id": None},
+            {"default_persona_id": "private-secret-voice"},
+            {"curator_id": "night-owl-host", "default_persona_id": "blunt-archivist"},
+        ):
+            bad = client_a.patch("/api/auth/me", json=bad_body)
+            self.assertEqual(bad.status_code, 400, f"{bad_body} -> {bad.status_code} {bad.text}")
+
+        # Update via curator_id persists to GET /api/auth/me and DB.
+        patched = client_a.patch("/api/auth/me", json={"curator_id": "night-owl-host"})
+        self.assertEqual(patched.status_code, 200, patched.text)
+        self.assertEqual(patched.json()["user"]["curator_id"], "night-owl-host")
+        self.assertEqual(patched.json()["user"]["default_persona_id"], "night-owl-host")
+
+        reloaded = client_a.get("/api/auth/me")
+        self.assertEqual(reloaded.status_code, 200)
+        self.assertEqual(reloaded.json()["user"]["curator_id"], "night-owl-host")
+        self.assertEqual(reloaded.json()["user"]["default_persona_id"], "night-owl-host")
+        self.assertEqual(self.db.get_user_default_persona_id("member-a"), "night-owl-host")
+
+        # Alias default_persona_id also works.
+        alias_patch = client_a.patch("/api/auth/me", json={"default_persona_id": "academic-critic"})
+        self.assertEqual(alias_patch.status_code, 200, alias_patch.text)
+        self.assertEqual(alias_patch.json()["user"]["curator_id"], "academic-critic")
+        self.assertEqual(self.db.get_user_default_persona_id("member-a"), "academic-critic")
+
+        # Member B is untouched (per-member isolation).
+        me_b = client_b.get("/api/auth/me")
+        self.assertEqual(me_b.status_code, 200)
+        self.assertIsNone(me_b.json()["user"]["curator_id"])
+
+    def test_auth_me_youth_curator_is_locked(self) -> None:
+        self.db.create_local_user(
+            user_id="youth-locked",
+            display_name="YouthLocked",
+            password_hash=_hash_password("sunny-bicycle-88"),
+            role="member",
+            email="youth@example.test",
+        )
+        self.db.set_user_youth("youth-locked", True)
+        self.db.set_user_default_persona("youth-locked", DEFAULT_YOUTH_CURATOR_ID)
+
+        youth = TestClient(self.app_mod.app)
+        youth.cookies.set(SESSION_COOKIE_NAME, create_session_token("youth-locked"))
+
+        me = youth.get("/api/auth/me")
+        self.assertEqual(me.status_code, 200)
+        self.assertTrue(me.json()["user"]["is_youth"])
+        self.assertEqual(me.json()["user"]["curator_id"], DEFAULT_YOUTH_CURATOR_ID)
+
+        # Youth cannot change curator via PATCH /api/auth/me (even to another youth-friendly voice).
+        for payload in (
+            {"curator_id": "blunt-archivist"},
+            {"curator_id": "classic-curator"},
+            {"default_persona_id": "classic-curator"},
+        ):
+            denied = youth.patch("/api/auth/me", json=payload)
+            self.assertEqual(denied.status_code, 403, f"{payload} -> {denied.status_code}")
+
+        # Other self-service profile updates still work without touching curator_id.
+        ok = youth.patch("/api/auth/me", json={"preferred_name": "Riley"})
+        self.assertEqual(ok.status_code, 200, ok.text)
+        self.assertEqual(ok.json()["user"]["preferred_name"], "Riley")
+        self.assertEqual(ok.json()["user"]["curator_id"], DEFAULT_YOUTH_CURATOR_ID)
+        self.assertEqual(
+            self.db.get_user_default_persona_id("youth-locked"),
+            DEFAULT_YOUTH_CURATOR_ID,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

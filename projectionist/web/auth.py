@@ -147,12 +147,15 @@ class CurrentUser:
     play_through_just_for_me: bool = False
     ui_new_look: bool = False
     playback: Optional[Dict[str, Any]] = None
+    default_persona_id: Optional[str] = None
 
     def to_dict(self) -> dict[str, object]:
         return {
             "id": self.id,
             "display_name": self.display_name,
             "preferred_name": self.preferred_name,
+            "default_persona_id": self.default_persona_id,
+            "curator_id": self.default_persona_id,
             "role": self.role,
             "email": self.email,
             "plex_user_id": self.plex_user_id,
@@ -262,6 +265,9 @@ def row_to_current_user(row) -> CurrentUser:
         row["playback_prefs_json"] if "playback_prefs_json" in keys else None,
         is_youth=is_youth,
     )
+    default_persona_id = None
+    if "default_persona_id" in keys and row["default_persona_id"] is not None:
+        default_persona_id = str(row["default_persona_id"]).strip() or None
     user_id = str(row["id"])
     return CurrentUser(
         id=user_id,
@@ -291,6 +297,7 @@ def row_to_current_user(row) -> CurrentUser:
         play_through_just_for_me=play_through_just_for_me,
         ui_new_look=ui_new_look,
         playback=playback,
+        default_persona_id=default_persona_id,
     )
 
 
@@ -1381,6 +1388,7 @@ def authenticate_plex_user(
         seerr_user_id=user_row.get("seerr_user_id"),
         avatar_url=resolved_avatar,
         is_youth=bool(user_row.get("is_youth", False)),
+        default_persona_id=user_row.get("default_persona_id"),
     )
 
 
@@ -1699,6 +1707,9 @@ def row_to_current_user_from_dict(d: dict) -> CurrentUser:
             "chat"
             if str(d.get("default_page") or "").strip().lower() == "chat"
             else "explore"
+        ),
+        default_persona_id=(
+            str(d.get("default_persona_id") or d.get("curator_id") or "").strip() or None
         ),
     )
 

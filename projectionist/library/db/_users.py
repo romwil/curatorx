@@ -301,6 +301,7 @@ class UsersAuthMixin:
         play_through_just_for_me: Any = ...,
         ui_new_look: Any = ...,
         playback: Any = ...,
+        default_persona_id: Any = ...,
     ) -> Dict[str, Any]:
         with self.connect() as conn:
             existing = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -398,6 +399,10 @@ class UsersAuthMixin:
                 merged_pb = merge_playback_prefs(current_raw, playback or {})
                 updates.append("playback_prefs_json = ?")
                 params.append(json.dumps(merged_pb, sort_keys=True) if merged_pb else None)
+            if default_persona_id is not ... and "default_persona_id" in cols:
+                cleaned_persona = str(default_persona_id or "").strip() or None
+                updates.append("default_persona_id = ?")
+                params.append(cleaned_persona)
             if email_muted_kinds is not ... and "email_muted_kinds" in cols:
                 from projectionist.mail.unsubscribe import PROGRAM_LABELS
 
@@ -717,11 +722,16 @@ class UsersAuthMixin:
             row["playback_prefs_json"] if "playback_prefs_json" in keys else None,
             is_youth=is_youth,
         )
+        default_persona_id = None
+        if "default_persona_id" in keys and row["default_persona_id"] is not None:
+            default_persona_id = str(row["default_persona_id"]).strip() or None
 
         return {
             "id": str(row["id"]),
             "display_name": str(row["display_name"]),
             "preferred_name": preferred_name,
+            "default_persona_id": default_persona_id,
+            "curator_id": default_persona_id,
             "email_muted_kinds": sorted(email_muted_kinds(row if "email_muted_kinds" in keys else None)),
             "ui_font_size": ui_font_size,
             "ui_theme": ui_theme,
