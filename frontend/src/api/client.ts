@@ -1696,6 +1696,19 @@ export async function getPlaybackThumbs(sessionId: string) {
   return api(`/playback/${encodeURIComponent(sessionId)}/thumbs`);
 }
 
+/** Select an audio track on an active engine session (starts on-demand transcode if needed). */
+export async function setEnginePlaybackAudio(
+  sessionId: string,
+  { audioStreamId }: { audioStreamId: string },
+) {
+  return api(`/playback/sessions/${encodeURIComponent(sessionId)}/audio`, {
+    method: "POST",
+    body: JSON.stringify({
+      audio_stream_id: String(audioStreamId || "").trim(),
+    }),
+  });
+}
+
 export async function putPlayThroughProjectionist(enabled: boolean) {
   return api("/playback/engine-setting", {
     method: "PUT",
@@ -1802,6 +1815,20 @@ export async function setLibraryPlaybackSubtitles(
     method: "POST",
     body: JSON.stringify({
       subtitle_stream_id: raw || null,
+      offset_ms: Math.max(0, Math.floor(Number(offsetMs) || 0)),
+    }),
+  });
+}
+
+/** Switch Plex audio stream on the active media part and restart transcode at offsetMs. */
+export async function setLibraryPlaybackAudio(
+  sessionId: string,
+  { audioStreamId, offsetMs = 0 }: { audioStreamId: string; offsetMs?: number },
+) {
+  return api(`/library/playback/${encodeURIComponent(sessionId)}/audio`, {
+    method: "POST",
+    body: JSON.stringify({
+      audio_stream_id: String(audioStreamId || "").trim(),
       offset_ms: Math.max(0, Math.floor(Number(offsetMs) || 0)),
     }),
   });
@@ -2915,11 +2942,16 @@ export async function downloadLiveChannelSubtitles(channelId: string, body: Json
   });
 }
 
-export async function getLibraryItemSubtitles(ratingKey: string) {
+export async function getLibraryItemSubtitles(
+  ratingKey: string,
+): Promise<import("./types").LibrarySubtitlesResponse> {
   return api(`/library/items/${encodeURIComponent(ratingKey)}/subtitles`);
 }
 
-export async function downloadLibraryItemSubtitles(ratingKey: string, body: JsonObject = {}) {
+export async function downloadLibraryItemSubtitles(
+  ratingKey: string,
+  body: JsonObject = {},
+): Promise<import("./types").LibrarySubtitlesResponse> {
   return api(`/library/items/${encodeURIComponent(ratingKey)}/subtitles/download`, {
     method: "POST",
     body: JSON.stringify({
