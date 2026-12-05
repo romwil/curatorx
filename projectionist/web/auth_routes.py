@@ -468,6 +468,11 @@ def register_auth_routes(app):
     class PlexPinStartPayload(BaseModel):
         client: Optional[Dict[str, Any]] = None
         invite_token: Optional[str] = None
+        preferred_name: Optional[str] = Field(default=None, max_length=80)
+        curator_id: Optional[str] = Field(default=None, max_length=64)
+        ui_theme: Optional[str] = Field(
+            default=None, pattern="^(lights_up|lights_down|system)$"
+        )
 
     @router.post("/api/auth/plex/pin")
     def auth_plex_pin_start(
@@ -481,7 +486,13 @@ def register_auth_routes(app):
         native = _client_or_400(body.client)
         token = str(body.invite_token or invite_token or "").strip() or None
         started = start_plex_pin_login(
-            request, response, invite_token=token, native=native
+            request,
+            response,
+            invite_token=token,
+            native=native,
+            preferred_name=body.preferred_name,
+            curator_id=body.curator_id,
+            ui_theme=body.ui_theme,
         )
         if native is not None:
             response.headers["Cache-Control"] = "no-store"
@@ -679,9 +690,18 @@ def register_auth_routes(app):
     def auth_oidc_authorize(
         request: Request,
         invite_token: Optional[str] = None,
+        preferred_name: Optional[str] = None,
+        curator_id: Optional[str] = None,
+        ui_theme: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Start OIDC login — returns the provider authorization URL."""
-        return start_oidc_authorize(request, invite_token=invite_token)
+        return start_oidc_authorize(
+            request,
+            invite_token=invite_token,
+            preferred_name=preferred_name,
+            curator_id=curator_id,
+            ui_theme=ui_theme,
+        )
 
     class OidcNativeAuthorizePayload(BaseModel):
         client: Dict[str, Any]
@@ -881,6 +901,26 @@ def register_auth_routes(app):
         return {"request": {"id": row["id"], "status": row["status"], "created_at": row["created_at"]}}
 
 
+    @router.get("/api/curators")
+    def list_curators_endpoint(
+        request: Request,
+        youth_only: bool = Query(default=False),
+    ) -> Dict[str, Any]:
+        """Public: static built-in curator roster for invite onboarding (no private household data)."""
+        enforce_rate_limit(request, bucket="curators_list", limit=60, window_seconds=60)
+        from projectionist.persona.curators import (
+            DEFAULT_CURATOR_ID,
+            DEFAULT_YOUTH_CURATOR_ID,
+            list_public_curators,
+        )
+
+        return {
+            "curators": list_public_curators(youth_only=youth_only),
+            "default_curator_id": DEFAULT_CURATOR_ID,
+            "default_youth_curator_id": DEFAULT_YOUTH_CURATOR_ID,
+        }
+
+
     @router.get("/api/invites/validate")
     def validate_invite_endpoint(token: str, request: Request) -> Dict[str, Any]:
         """Public: validate a join token before redeem UI offers sign-in methods."""
@@ -890,6 +930,7 @@ def register_auth_routes(app):
             lookup_pending_invite,
             public_validate_view,
         )
+        from projectionist.youth.rating_gate import resolve_youth_max_rating
 
         try:
             invite = lookup_pending_invite(_db(), token)
@@ -899,6 +940,7 @@ def register_auth_routes(app):
             "invite": public_validate_view(
                 invite,
                 inviter_display_name=_inviter_name(_db(), str(invite.get("created_by") or "")),
+                youth_max_rating=resolve_youth_max_rating(_settings()),
             ),
             "valid": True,
         }
@@ -914,6 +956,7 @@ def register_auth_routes(app):
         enforce_rate_limit(request, bucket="invite_redeem_local", limit=10, window_seconds=60)
         native = _client_or_400(payload.client)
         from projectionist.invites import redeem_local_invite
+        from projectionist.persona.curators import CuratorSelectionError
         from projectionist.web.account_throttle import (
             GENERIC_INVITE_DETAIL,
             account_throttle,
@@ -933,8 +976,11 @@ def register_auth_routes(app):
                 raw_token=payload.token,
                 username=payload.username,
                 password=payload.password,
+                preferred_name=payload.preferred_name,
+                curator_id=payload.curator_id,
+                ui_theme=payload.ui_theme,
             )
-        except WeakPasswordError as error:
+        except (WeakPasswordError, CuratorSelectionError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
         except (InviteConflict, ValueError) as error:
             _note_invite_failure(_db(), key=token_key)
@@ -1070,6 +1116,7 @@ def register_auth_routes(app):
                 email=payload.email,
                 expected_plex_user_id=payload.expected_plex_user_id,
                 expected_oidc_sub=payload.expected_oidc_sub,
+                curator_id=payload.curator_id,
                 expires_in_seconds=payload.expires_in_seconds or (7 * 24 * 3600),
                 base_url=base_url,
                 send_email=True,

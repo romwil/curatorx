@@ -47,8 +47,9 @@ There is **no** `/api/auth/` prefix leak. Ingress matches **explicit method+path
 |--------|------|--------|
 | `GET` | `/api/health` | Liveness |
 | `GET` | `/api/features` | Stripped flags (no guest/tour). Also `api_contract` and `capabilities` — names and numbers only, no household secrets |
+| `GET` | `/api/curators` | Static built-in curator presets for invite onboarding (no database read, no household or member data). Rate limited |
 | `POST` | `/api/access-requests` | Queue only; **3 / IP / hour**; honeypot below |
-| `GET` | `/api/invites/validate` | HMAC-verified token; fail closed. Returns the inviter’s display name, role, expiry, Youth flag, and allowed methods — not another member’s email |
+| `GET` | `/api/invites/validate` | HMAC-verified token; fail closed. Returns the inviter’s display name, role, expiry, Youth flag, allowed methods, assigned curator, and Youth rating ceiling — not another member’s email |
 | `POST` | `/api/invites/redeem/local` | Local fallback on the same invite. A `client` object returns a device credential instead of a cookie |
 | `POST` | `/api/auth/local/login` | Existing local users only. A `client` object returns a device credential instead of a cookie |
 | `POST` | `/api/auth/plex/pin` | Start PIN. Browser gets a nonce cookie. A `client` object gets `pin_nonce` in the body and no cookie |

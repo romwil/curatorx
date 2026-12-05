@@ -440,6 +440,7 @@ class ApiAuthzTests(unittest.TestCase):
         documented = {
             ("GET", "/api/health"),
             ("GET", "/api/features"),
+            ("GET", "/api/curators"),
             ("POST", "/api/access-requests"),
             ("GET", "/api/invites/validate"),
             ("POST", "/api/invites/redeem/local"),

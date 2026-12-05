@@ -759,6 +759,7 @@ class InviteCreatePayload(BaseModel):
     email: Optional[str] = Field(default=None, max_length=320)
     expected_plex_user_id: Optional[str] = None
     expected_oidc_sub: Optional[str] = None
+    curator_id: Optional[str] = Field(default=None, max_length=64)
     expires_in_seconds: Optional[int] = Field(default=None, ge=3600, le=30 * 24 * 3600)
 
 
@@ -766,6 +767,11 @@ class InviteRedeemLocalPayload(BaseModel):
     token: str = Field(min_length=8)
     username: str = Field(min_length=2, max_length=120)
     password: str = Field(min_length=8, max_length=200)
+    preferred_name: Optional[str] = Field(default=None, max_length=80)
+    curator_id: Optional[str] = Field(default=None, max_length=64)
+    ui_theme: Optional[str] = Field(
+        default=None, pattern="^(lights_up|lights_down|system)$"
+    )
     client: Optional[Dict[str, Any]] = None
 
 
@@ -1965,7 +1971,14 @@ def set_default_persona(
     user=Depends(get_current_user_dep),
 ) -> Dict[str, Any]:
     """Set a persona template as the user's default for new conversations."""
+    from projectionist.persona.curators import is_youth_friendly_curator
+
     db = _db()
+    if getattr(user, "is_youth", False) and not is_youth_friendly_curator(persona_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Youth accounts use a youth-friendly curator set by the household owner.",
+        )
     template = db.get_persona_template(persona_id)
     if template is None:
         raise HTTPException(status_code=404, detail="Persona not found")

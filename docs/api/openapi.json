@@ -341,16 +341,52 @@
             ],
             "title": "Client"
           },
+          "curator_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curator Id"
+          },
           "password": {
             "maxLength": 200,
             "minLength": 8,
             "title": "Password",
             "type": "string"
           },
+          "preferred_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Name"
+          },
           "token": {
             "minLength": 8,
             "title": "Token",
             "type": "string"
+          },
+          "ui_theme": {
+            "anyOf": [
+              {
+                "pattern": "^(lights_up|lights_down|system)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ui Theme"
           },
           "username": {
             "maxLength": 120,
@@ -883,6 +919,18 @@
             ],
             "title": "Client"
           },
+          "curator_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curator Id"
+          },
           "invite_token": {
             "anyOf": [
               {
@@ -893,6 +941,30 @@
               }
             ],
             "title": "Invite Token"
+          },
+          "preferred_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Name"
+          },
+          "ui_theme": {
+            "anyOf": [
+              {
+                "pattern": "^(lights_up|lights_down|system)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ui Theme"
           }
         },
         "title": "PlexPinStartPayload",
@@ -1230,6 +1302,54 @@
                 }
               ],
               "title": "Invite Token"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preferred_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Preferred Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "curator_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Curator Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ui_theme",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ui Theme"
             }
           }
         ],
