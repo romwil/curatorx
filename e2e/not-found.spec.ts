@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-async function stubSignedInShell(page: Page) {
+async function stubSignedInShell(page: Page, { newLook = true } = {}) {
   await page.addInitScript(() => {
     window.sessionStorage.clear();
   });
@@ -17,7 +17,7 @@ async function stubSignedInShell(page: Page) {
           id: "member-42",
           display_name: "Owner Member",
           role: "owner",
-          ui_new_look: true,
+          ui_new_look: newLook,
           auto_confirm_adds: true,
         },
         features: {
@@ -43,7 +43,7 @@ async function stubSignedInShell(page: Page) {
           id: "member-42",
           display_name: "Owner Member",
           role: "owner",
-          ui_new_look: true,
+          ui_new_look: newLook,
           auto_confirm_adds: true,
         },
         capabilities: {},
@@ -170,5 +170,16 @@ test.describe("404 page and offline bar", () => {
 
     await context.setOffline(false);
     await expect(offlineBar).toHaveCount(0);
+  });
+
+  test("the classic look shows the offline bar too", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await stubSignedInShell(page, { newLook: false });
+    await page.goto("/missing-reel-route");
+    await expect(page.getByTestId("primary-topbar")).toBeVisible();
+    await context.setOffline(true);
+    await expect(page.getByTestId("offline-bar")).toBeVisible();
+    await context.setOffline(false);
+    await expect(page.getByTestId("offline-bar")).toHaveCount(0);
   });
 });

@@ -29,6 +29,12 @@
   color: var(--warning);
 }
 
+/* The classic top bar scrolls with the page, so the bar simply follows it. */
+.offline-bar.offline-bar--classic {
+  position: relative;
+  top: auto;
+}
+
 /* Admin and Settings shells pin explicit grid rows (1: topbar, 2: rail/main,
    3: footer); fix the offline bar under the top bar so it never creates a row. */
 .admin-shell > .offline-bar,
