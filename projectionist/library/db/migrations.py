@@ -389,6 +389,29 @@ def _household_messages(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -
     _widen_notification_kind(conn, "household-message")
 
 
+def _user_notification_prefs(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
+    """Per-member notification matrix (design/specs/settings-admin.md)."""
+    del db
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_notification_prefs (
+            user_id TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            app INTEGER NOT NULL DEFAULT 1,
+            email INTEGER NOT NULL DEFAULT 0,
+            push INTEGER NOT NULL DEFAULT 0,
+            updated_at REAL NOT NULL,
+            PRIMARY KEY (user_id, kind),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_user_notification_prefs_user "
+        "ON user_notification_prefs(user_id)"
+    )
+
+
 def _ui_new_look(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
     """Per-profile "New look" switch for the redesigned UI. Off by default."""
     del db
@@ -682,6 +705,7 @@ def _build_migrations() -> List[Migration]:
         (75, "ui_new_look", _ui_new_look),
         (76, "user_title_progress", _user_title_progress),
         (77, "household_messages", _household_messages),
+        (78, "user_notification_prefs", _user_notification_prefs),
     ]
 
 

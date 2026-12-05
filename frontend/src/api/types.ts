@@ -194,3 +194,44 @@ export type ApiError = Error & {
   conflict?: unknown;
   body?: unknown;
 };
+
+export type NotificationPrefKind =
+  | "curator_note"
+  | "weekly_letter"
+  | "arrival"
+  | "new_in_collection"
+  | "household_message"
+  | "security";
+
+export type NotificationPrefChannel = "app" | "email" | "push";
+
+export type NotificationChannelRow = Record<NotificationPrefChannel, boolean>;
+
+export type NotificationPrefsMatrix = Record<NotificationPrefKind, NotificationChannelRow>;
+
+export type NotificationPrefsResponse = {
+  prefs: NotificationPrefsMatrix;
+  locked: Partial<Record<NotificationPrefKind, NotificationPrefChannel[]>>;
+  channels: {
+    email_configured: boolean;
+    push_configured: boolean;
+  };
+};
+
+export type TestPushResponse = {
+  ok: boolean;
+  status: "sent" | "not_configured" | "unavailable";
+  notified?: number;
+  detail: string;
+};
+
+export type WeeklyLetterPreviewResponse = {
+  empty?: boolean;
+  message?: string;
+  layout?: string;
+  label?: string;
+  subject?: string;
+  preheader?: string;
+  html?: string;
+  text?: string;
+};
