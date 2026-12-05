@@ -27,6 +27,12 @@ from projectionist.connectors.plex import (
     parse_plex_markers,
     serialize_markers_json,
 )
+from projectionist.engine.quality import (
+    ORIGINAL_QUALITY,
+    build_quality_metadata,
+    effective_quality_step,
+    parse_playback_quality,
+)
 from projectionist.library.cached_art import art_route
 from projectionist.library.watch_state import resolve_plex_watch_token
 from projectionist.youth.rating_gate import (
@@ -97,6 +103,7 @@ FetchFn = Callable[..., Tuple[bytes, str, int, str]]
 
 # Sentinel: regular seeks keep the current burn-in stream (or none).
 _KEEP_SUBTITLES = object()
+_KEEP_QUALITY = object()
 
 
 def normalize_burn_in_stream_id(raw: Any) -> Optional[str]:
@@ -207,11 +214,14 @@ class PlaybackSession:
     video_bit_depth: int = 0
     video_width: int = 0
     video_height: int = 0
+    video_hdr: str = ""
     # Codecs the browser said it can play, sent to Plex on the library path.
     # Empty keeps Plex's own profile. ``copy_video`` asks for a direct stream
     # of the picture instead of a video transcode.
     video_codecs: str = ""
     copy_video: bool = False
+    # Current playback quality step for this session ("original", "1080p", "720p", "480p").
+    quality: str = ORIGINAL_QUALITY
 
 
 def plex_transcode_id(session: "PlaybackSession") -> str:
@@ -634,6 +644,8 @@ def universal_start_url(
     subtitle_stream_id: Optional[str] = None,
     video_codecs: str = "",
     copy_video: bool = False,
+    max_video_bitrate: Optional[int] = None,
+    video_resolution: str = "",
 ) -> str:
     base = str(plex_base or "").strip().rstrip("/")
     burn_id = normalize_burn_in_stream_id(subtitle_stream_id)
@@ -664,7 +676,19 @@ def universal_start_url(
     codecs = str(video_codecs or "").strip()
     if codecs:
         params["videoCodec"] = codecs
-    if copy_video:
+    capped_bitrate = 0
+    if max_video_bitrate is not None:
+        try:
+            capped_bitrate = int(max_video_bitrate)
+        except (TypeError, ValueError):
+            capped_bitrate = 0
+    capped_resolution = str(video_resolution or "").strip()
+    if capped_bitrate > 0:
+        params["maxVideoBitrate"] = str(capped_bitrate)
+        params["autoAdjustQuality"] = "0"
+        if capped_resolution:
+            params["videoResolution"] = capped_resolution
+    elif copy_video:
         # A high ceiling keeps Plex from transcoding a 4K picture the browser
         # can already decode. Audio still transcodes when directStreamAudio
         # cannot copy it.
@@ -730,6 +754,7 @@ def _apply_video_facts(session: PlaybackSession, facts: Mapping[str, Any]) -> No
     session.video_codec = str(facts.get("codec") or "")
     session.video_profile = str(facts.get("profile") or "")
     session.video_level = str(facts.get("level") or "")
+    session.video_hdr = str(facts.get("hdr") or "")
     try:
         session.video_bit_depth = int(facts.get("bit_depth") or 0)
         session.video_width = int(facts.get("width") or 0)
@@ -1433,6 +1458,35 @@ def ping_plex_session(session: PlaybackSession, *, fetch: Optional[FetchFn] = No
         logger.debug("Plex universal/ping failed for %s", session.session_id, exc_info=True)
 
 
+def _session_quality_params(session: PlaybackSession) -> Tuple[Optional[int], str, bool]:
+    """Return ``(max_video_bitrate, video_resolution, copy_video)`` for this session."""
+    step = effective_quality_step(
+        session.quality,
+        source_width=session.video_width,
+        source_height=session.video_height,
+    )
+    if step is not None:
+        return step.bitrate_kbps, step.resolution, False
+    return None, "", bool(session.copy_video)
+
+
+def session_quality_payload(session: PlaybackSession) -> Dict[str, Any]:
+    """Shared quality metadata for a Plex playback session."""
+    step = effective_quality_step(
+        session.quality,
+        source_width=session.video_width,
+        source_height=session.video_height,
+    )
+    delivery = "transcode" if step is not None else ("remux" if session.copy_video else "transcode")
+    return build_quality_metadata(
+        current=session.quality,
+        source_width=session.video_width,
+        source_height=session.video_height,
+        source_hdr=session.video_hdr,
+        delivery=delivery,
+    )
+
+
 def start_plex_hls(
     session: PlaybackSession,
     *,
@@ -1440,6 +1494,7 @@ def start_plex_hls(
     fetch: Optional[FetchFn] = None,
 ) -> None:
     fetch = fetch or fetch_plex_bytes
+    max_bitrate, resolution, copy_video = _session_quality_params(session)
     url = universal_start_url(
         session.plex_base,
         session.rating_key,
@@ -1447,7 +1502,9 @@ def start_plex_hls(
         offset_seconds=offset_seconds,
         subtitle_stream_id=session.subtitle_stream_id,
         video_codecs=session.video_codecs,
-        copy_video=session.copy_video,
+        copy_video=copy_video,
+        max_video_bitrate=max_bitrate,
+        video_resolution=resolution,
     )
     fetch(
         url,
@@ -1478,6 +1535,7 @@ def session_public_payload(session: PlaybackSession, *, can_resume: Optional[boo
         "show_rating_key": session.show_rating_key,
         "plex_watch_url": session.plex_watch_url,
         "subtitle_stream_id": session.subtitle_stream_id or "",
+        "quality": session_quality_payload(session),
         "audio_tracks": [dict(track) for track in session.audio_tracks],
         "selected_audio_stream_id": session.selected_audio_stream_id or "",
     }
@@ -1662,25 +1720,42 @@ def seek_playback(
     fetch: Optional[FetchFn] = None,
     db: Any = None,
     subtitle_stream_id: Any = _KEEP_SUBTITLES,
+    quality: Any = _KEEP_QUALITY,
     on_before_restore: Optional[Callable[[], None]] = None,
 ) -> Dict[str, Any]:
     """Stop the current transcode and open a new one at ``offset_ms``.
 
     The public playlist URL does not change (same session id). Callers must
-    reload that URL. If the new transcode fails, the previous offset (and
-    burn-in stream) is started again so the session is still playable.
+    reload that URL. If the new transcode fails, the previous offset,
+    quality step, and burn-in stream are started again so the session is
+    still playable.
 
     Pass ``subtitle_stream_id`` to burn that Plex stream into the new
     transcode, or ``None`` to restore ``subtitles=none``. Omit it to keep
-    the current burn-in setting through a seek.
+    the current burn-in setting through a seek. Pass ``quality`` to switch
+    between ``original`` and a capped step below the source resolution.
     """
     fetch = fetch or fetch_plex_bytes
     offset = max(0, int(offset_ms or 0))
     previous_ms = int(session.view_offset_ms or 0)
     previous_s = float(session.last_offset_s or 0.0)
     previous_sub = session.subtitle_stream_id
+    previous_quality = session.quality
+    next_quality = previous_quality
+    if quality is not _KEEP_QUALITY:
+        try:
+            parsed_quality = parse_playback_quality(quality)
+        except ValueError as err:
+            raise PlaybackError(str(err), status_code=400) from err
+        step = effective_quality_step(
+            parsed_quality,
+            source_width=session.video_width,
+            source_height=session.video_height,
+        )
+        next_quality = step.id if step is not None else ORIGINAL_QUALITY
     if subtitle_stream_id is not _KEEP_SUBTITLES:
         session.subtitle_stream_id = normalize_burn_in_stream_id(subtitle_stream_id)
+    session.quality = next_quality
     stop_plex_session(session, fetch=fetch)
     session.plex_session_id = str(uuid.uuid4())
     session.view_offset_ms = offset
@@ -1689,6 +1764,7 @@ def seek_playback(
     except Exception:
         session.view_offset_ms = previous_ms
         session.subtitle_stream_id = previous_sub
+        session.quality = previous_quality
         if on_before_restore is not None:
             try:
                 on_before_restore()
@@ -1713,6 +1789,25 @@ def seek_playback(
     if db is not None:
         update_local_view_offset(db, session.rating_key, offset, int(session.duration_ms or 0), user_id=session.user_id)
     return session_public_payload(session, can_resume=False)
+
+
+def change_playback_quality(
+    session: PlaybackSession,
+    quality: str,
+    offset_ms: int,
+    *,
+    fetch: Optional[FetchFn] = None,
+    db: Any = None,
+) -> Dict[str, Any]:
+    """Switch quality step at ``offset_ms`` while preserving subtitles, audio, and session ownership."""
+    return seek_playback(
+        session,
+        offset_ms,
+        fetch=fetch,
+        db=db,
+        subtitle_stream_id=_KEEP_SUBTITLES,
+        quality=quality,
+    )
 
 
 def switch_playback_audio(
@@ -1755,7 +1850,7 @@ def switch_playback_audio(
             set_plex_part_audio_stream(session, previous_audio_id, fetch=fetch)
 
     # Step 2: restart via the existing fresh-session-per-seek path (preserving
-    # subtitle_stream_id and keeping only one Plex transcode open).
+    # subtitle_stream_id, quality, and keeping only one Plex transcode open).
     seek_playback(
         session,
         offset_ms,
@@ -1883,6 +1978,7 @@ def proxy_session_asset(
     variant_bandwidth = None
     variant_average = None
     if path in {"index.m3u8", "master.m3u8"}:
+        max_bitrate, resolution, copy_video = _session_quality_params(session)
         url = universal_start_url(
             session.plex_base,
             session.rating_key,
@@ -1890,19 +1986,22 @@ def proxy_session_asset(
             offset_seconds=session.last_offset_s,
             subtitle_stream_id=session.subtitle_stream_id,
             video_codecs=session.video_codecs,
-            copy_video=session.copy_video,
+            copy_video=copy_video,
+            max_video_bitrate=max_bitrate,
+            video_resolution=resolution,
         )
         rewrite_base = UNIVERSAL_HLS_MASTER
-        variant_average = variant_average_bps(session.file_size, session.duration_ms)
-        measured = _master_peak_bps(session, fetch)
-        if measured is None:
-            # The probe found nothing ready. Publish the container average
-            # rather than leaving Plex's own tag in place.
-            variant_bandwidth = variant_average
-        elif variant_average is None:
-            variant_bandwidth = measured
-        else:
-            variant_bandwidth = max(measured, variant_average)
+        if max_bitrate is None:
+            variant_average = variant_average_bps(session.file_size, session.duration_ms)
+            measured = _master_peak_bps(session, fetch)
+            if measured is None:
+                # The probe found nothing ready. Publish the container average
+                # rather than leaving Plex's own tag in place.
+                variant_bandwidth = variant_average
+            elif variant_average is None:
+                variant_bandwidth = measured
+            else:
+                variant_bandwidth = max(measured, variant_average)
     else:
         base = session.plex_base.rstrip("/")
         upstream = plex_fetch_path(path)

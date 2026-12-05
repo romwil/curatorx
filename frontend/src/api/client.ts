@@ -1696,6 +1696,20 @@ export async function getPlaybackThumbs(sessionId: string) {
   return api(`/playback/${encodeURIComponent(sessionId)}/thumbs`);
 }
 
+/** Switch playback quality on an engine session at the current playhead offset. */
+export async function setEnginePlaybackQuality(
+  sessionId: string,
+  { quality = "original", offsetMs = 0 }: { quality?: string; offsetMs?: number } = {},
+) {
+  return api(`/playback/sessions/${encodeURIComponent(sessionId)}/quality`, {
+    method: "POST",
+    body: JSON.stringify({
+      quality: String(quality || "original"),
+      offset_ms: Math.max(0, Math.floor(Number(offsetMs) || 0)),
+    }),
+  });
+}
+
 /** Select an audio track on an active engine session (starts on-demand transcode if needed). */
 export async function setEnginePlaybackAudio(
   sessionId: string,
@@ -1803,6 +1817,20 @@ export async function seekLibraryPlayback(sessionId: string, offsetMs: number) {
 
 export async function pingLibraryPlayback(sessionId: string) {
   return api(`/library/playback/${encodeURIComponent(sessionId)}/ping`, { method: "POST" });
+}
+
+/** Restart the Plex transcode with a chosen quality ceiling at the current offset. */
+export async function setLibraryPlaybackQuality(
+  sessionId: string,
+  { quality = "original", offsetMs = 0 }: { quality?: string; offsetMs?: number } = {},
+) {
+  return api(`/library/playback/${encodeURIComponent(sessionId)}/quality`, {
+    method: "POST",
+    body: JSON.stringify({
+      quality: String(quality || "original"),
+      offset_ms: Math.max(0, Math.floor(Number(offsetMs) || 0)),
+    }),
+  });
 }
 
 /** Restart the Plex transcode with a burn-in stream, or Off (`subtitles=none`). */

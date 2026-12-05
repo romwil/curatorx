@@ -547,6 +547,12 @@ class StopSessionBody(BaseModel):
     reason: str = Field(default="", max_length=500)
 
 
+class PlaybackQualityBody(BaseModel):
+    quality: str = "original"
+    offset_ms: Optional[int] = Field(default=None, ge=0)
+    offset_sec: Optional[float] = Field(default=None, ge=0)
+
+
 class EngineAudioPayload(BaseModel):
     audio_stream_id: str = Field(default="", min_length=1, max_length=64)
 
@@ -596,6 +602,36 @@ def close_playback_session(
         )
     _stop_library_fallback(session, user)
     return stop_engine_session(session)
+
+
+@router.post("/api/playback/sessions/{session_id}/quality")
+def switch_playback_session_quality(
+    session_id: str,
+    payload: PlaybackQualityBody,
+    user=Depends(get_current_user_dep),
+) -> dict[str, Any]:
+    """Switch an engine session's quality ceiling (or back to Original) at the current offset."""
+    from projectionist.engine.session import (
+        get_engine_session,
+        switch_engine_session_quality,
+    )
+
+    try:
+        session = get_engine_session(session_id, user_id=str(getattr(user, "id", "") or ""))
+        if payload.offset_ms is not None:
+            offset_ms: Optional[int] = int(payload.offset_ms)
+        elif payload.offset_sec is not None:
+            offset_ms = max(0, int(round(float(payload.offset_sec) * 1000)))
+        else:
+            offset_ms = None
+        switch_engine_session_quality(
+            session,
+            quality=payload.quality,
+            offset_ms=offset_ms,
+        )
+    except PlaybackError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error
+    return _session_body(session, user)
 
 
 @router.get("/api/playback/sessions/{session_id}/{token}/{asset_path:path}")

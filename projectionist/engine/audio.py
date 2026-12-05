@@ -270,6 +270,7 @@ def audio_transcode_command(
     channels: int = 0,
     max_channels: int = 0,
     output: str = "hls",
+    offset_s: float = 0.0,
 ) -> list[str]:
     """Copy video, encode audio, package fMP4 HLS. Never a video encoder.
 
@@ -278,9 +279,11 @@ def audio_transcode_command(
     segments and no playlist.
     """
     encoder = _ENCODERS[audio_codec]
+    seek_args = ["-ss", f"{float(offset_s):.3f}"] if float(offset_s or 0.0) > 0 else []
     command = [
         ffmpeg,
         "-y",
+        *seek_args,
         "-i",
         str(source),
         "-map",
@@ -352,6 +355,7 @@ def start_audio_transcode(
     still_wanted: Optional[Callable[[], bool]] = None,
     attach: Optional[Callable[..., bool]] = None,
     max_channels: int = 0,
+    offset_s: float = 0.0,
 ) -> None:
     """Write the master playlist and start the audio transcode.
 
@@ -387,6 +391,7 @@ def start_audio_transcode(
         audio_codec,
         channels=source_channels,
         max_channels=max_channels,
+        offset_s=offset_s,
     )
     if runner is not None:
         from projectionist.engine.media_slot import run_media_tool
@@ -413,6 +418,7 @@ def start_audio_transcode(
             channels=source_channels,
             max_channels=max_channels,
             video_codec=video_codec,
+            offset_s=offset_s,
         ),
         cwd=str(av),
         still_wanted=still_wanted or (lambda: True),
@@ -426,14 +432,17 @@ def audio_rendition_command(
     rendition: AudioRendition,
     *,
     max_channels: int = 0,
+    offset_s: float = 0.0,
 ) -> list[str]:
     """Package one audio stream into audio-only fMP4 HLS (copy or on-demand encode)."""
+    seek_args = ["-ss", f"{float(offset_s):.3f}"] if float(offset_s or 0.0) > 0 else []
     command = [
         ffmpeg,
         "-nostats",
         "-loglevel",
         "error",
         "-y",
+        *seek_args,
         "-i",
         str(source),
         "-map",
@@ -479,6 +488,7 @@ def start_audio_rendition(
     still_wanted: Optional[Callable[[], bool]] = None,
     attach: Optional[Callable[..., bool]] = None,
     max_channels: int = 0,
+    offset_s: float = 0.0,
 ) -> Optional[subprocess.Popen]:
     """Start one audio-only HLS rendition on demand under ``directory/audio/{track_id}``."""
     out_dir = directory / "audio" / rendition.track_id
@@ -493,6 +503,7 @@ def start_audio_rendition(
         source,
         rendition,
         max_channels=max_channels,
+        offset_s=offset_s,
     )
     if runner is not None:
         if rendition.needs_transcode:

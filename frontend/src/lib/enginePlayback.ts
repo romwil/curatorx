@@ -253,16 +253,18 @@ export function playThroughProjectionist(features: any) {
 }
 
 export function engineSessionForPlayer(session: any) {
-  if (!session?.playable || !session.master_url) return null;
+  const url = session?.playlist_url || session?.master_url;
+  if (!session?.playable || !url) return null;
   if (
     session.plan !== "remux" &&
     session.plan !== "direct" &&
     session.plan !== "audio" &&
-    session.plan !== "try"
+    session.plan !== "try" &&
+    session.plan !== "transcode"
   ) {
     return null;
   }
-  return { ...session, engine: true, stream_url: session.master_url };
+  return { ...session, engine: true, stream_url: url };
 }
 
 /**

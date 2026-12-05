@@ -831,6 +831,23 @@
         "title": "PlaybackProgressPayload",
         "type": "object"
       },
+      "PlaybackQualityPayload": {
+        "properties": {
+          "offset_ms": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Offset Ms",
+            "type": "integer"
+          },
+          "quality": {
+            "default": "original",
+            "title": "Quality",
+            "type": "string"
+          }
+        },
+        "title": "PlaybackQualityPayload",
+        "type": "object"
+      },
       "PlaybackSeekPayload": {
         "properties": {
           "offset_ms": {
@@ -2456,6 +2473,62 @@
           }
         },
         "summary": "Library Playback Progress",
+        "tags": [
+          "client",
+          "library-playback"
+        ]
+      }
+    },
+    "/api/library/playback/{session_id}/quality": {
+      "post": {
+        "description": "Restart the Plex transcode at ``offset_ms`` with a chosen quality ceiling.",
+        "operationId": "library_playback_quality_api_library_playback__session_id__quality_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackQualityPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Library Playback Quality Api Library Playback  Session Id  Quality Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Library Playback Quality",
         "tags": [
           "client",
           "library-playback"

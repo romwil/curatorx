@@ -55,20 +55,30 @@ def _codec_token(name: str) -> str:
     return _CODECS.get(aliases.get(text, text), "")
 
 
-def _codecs(probe: Optional[ProbeResult], *, audio_codec: str = "") -> str:
+def _codecs(
+    probe: Optional[ProbeResult],
+    *,
+    video_codec: str = "",
+    audio_codec: str = "",
+) -> str:
     """Playlist codec string. ``audio_codec`` is the stream the player will decode.
 
     A remux advertises the file's audio. An audio-only transcode advertises the
     encoded audio, so the player does not try to decode E-AC-3 or DTS.
     """
     names: list[str] = []
-    video = next(
-        (item for item in (probe.streams if probe else []) if item.codec_type == "video"), None
-    )
-    if video is not None:
-        token = _codec_token(video.codec)
+    if video_codec:
+        token = _codec_token(video_codec)
         if token:
             names.append(token)
+    else:
+        video = next(
+            (item for item in (probe.streams if probe else []) if item.codec_type == "video"), None
+        )
+        if video is not None:
+            token = _codec_token(video.codec)
+            if token:
+                names.append(token)
     if audio_codec:
         token = _codec_token(audio_codec)
         if token:
@@ -211,8 +221,11 @@ def write_master(
     file_size: int,
     duration_ms: int,
     captions: Optional[Sequence[CaptionRendition]] = None,
+    video_codec: str = "",
     audio_codec: str = "",
     audio_channels: int = 0,
+    resolution: str = "",
+    override_bandwidth_bps: Optional[int] = None,
     audio_renditions: Optional[Sequence[Any]] = None,
     default_audio_id: str = "",
 ) -> Path:
@@ -238,18 +251,25 @@ def write_master(
                     is_default=(track_id == selected_id),
                 )
             )
-    bandwidth = bandwidth_bps(probe, file_size=file_size, duration_ms=duration_ms)
+    if override_bandwidth_bps is not None and int(override_bandwidth_bps) > 0:
+        bandwidth = int(override_bandwidth_bps)
+    else:
+        bandwidth = bandwidth_bps(probe, file_size=file_size, duration_ms=duration_ms)
     extras = [f"BANDWIDTH={bandwidth}", f"AVERAGE-BANDWIDTH={bandwidth}"]
-    codecs = _codecs(probe, audio_codec=audio_codec)
+    codecs = _codecs(probe, video_codec=video_codec, audio_codec=audio_codec)
     if codecs:
         extras.append(f'CODECS="{codecs}"')
     if int(audio_channels or 0) > 0:
         extras.append(f'CHANNELS="{int(audio_channels)}"')
-    video = next(
-        (item for item in (probe.streams if probe else []) if item.codec_type == "video"), None
-    )
-    if video and video.width and video.height:
-        extras.append(f"RESOLUTION={video.width}x{video.height}")
+    clean_resolution = str(resolution or "").strip()
+    if clean_resolution:
+        extras.append(f"RESOLUTION={clean_resolution}")
+    else:
+        video = next(
+            (item for item in (probe.streams if probe else []) if item.codec_type == "video"), None
+        )
+        if video and video.width and video.height:
+            extras.append(f"RESOLUTION={video.width}x{video.height}")
     if multi_audio:
         extras.append('AUDIO="audio"')
     if any("TYPE=SUBTITLES" in item for item in media_lines):
@@ -272,19 +292,21 @@ def write_master(
     return path
 
 
-def remux_command(ffmpeg: str, source: Path) -> list[str]:
+def remux_command(ffmpeg: str, source: Path, *, offset_s: float = 0.0) -> list[str]:
     """Copy the picture and sound into fMP4 HLS.
 
     ``event`` writes ``stream.m3u8`` as each segment lands. ``vod`` waits
     until ffmpeg exits, so a feature-length copy has no media playlist and
     the player gets 404 for ``av/stream.m3u8``.
     """
+    seek_args = ["-ss", f"{float(offset_s):.3f}"] if float(offset_s or 0.0) > 0 else []
     return [
         ffmpeg,
         "-nostats",
         "-loglevel",
         "error",
         "-y",
+        *seek_args,
         "-i",
         str(source),
         "-map",
@@ -309,14 +331,16 @@ def remux_command(ffmpeg: str, source: Path) -> list[str]:
     ]
 
 
-def video_only_remux_command(ffmpeg: str, source: Path) -> list[str]:
+def video_only_remux_command(ffmpeg: str, source: Path, *, offset_s: float = 0.0) -> list[str]:
     """Copy video only into fMP4 HLS when alternate audio renditions carry sound."""
+    seek_args = ["-ss", f"{float(offset_s):.3f}"] if float(offset_s or 0.0) > 0 else []
     return [
         ffmpeg,
         "-nostats",
         "-loglevel",
         "error",
         "-y",
+        *seek_args,
         "-i",
         str(source),
         "-map",
@@ -350,6 +374,7 @@ def start_remux(
     runner: Optional[Runner] = None,
     ffmpeg: Optional[str] = None,
     captions: Optional[Sequence[CaptionRendition]] = None,
+    offset_s: float = 0.0,
     audio_codec: str = "",
     audio_channels: int = 0,
     audio_renditions: Optional[Sequence[Any]] = None,
@@ -378,13 +403,179 @@ def start_remux(
         binary = resolve_ffmpeg()
     cmd_builder = video_only_remux_command if multi_audio else remux_command
     if runner is not None:
-        runner(cmd_builder(binary or "ffmpeg", source), cwd=av)
+        runner(cmd_builder(binary or "ffmpeg", source, offset_s=offset_s), cwd=av)
         return None
     if not binary:
         raise FileNotFoundError("ffmpeg is not available")
     log = open(av / "ffmpeg.log", "ab")
     process = subprocess.Popen(
-        cmd_builder(binary, source),
+        cmd_builder(binary, source, offset_s=offset_s),
+        cwd=av,
+        stdout=subprocess.DEVNULL,
+        stderr=log,
+    )
+    log.close()
+    return process
+
+
+def quality_transcode_command(
+    ffmpeg: str,
+    source: Path,
+    *,
+    max_width: int,
+    max_height: int,
+    max_bitrate_kbps: int,
+    audio_codec: str = "aac",
+    audio_channels: int = 0,
+    max_channels: int = 0,
+    offset_s: float = 0.0,
+    video_only: bool = False,
+) -> list[str]:
+    """Transcode picture to a capped H.264 fMP4 HLS step at ``offset_s``."""
+    from projectionist.engine.audio import _ENCODERS, _aac_layout_flags
+
+    seek_args = ["-ss", f"{float(offset_s):.3f}"] if float(offset_s or 0.0) > 0 else []
+    scale_filter = (
+        f"scale=w='min(iw,{int(max_width)})':h='min(ih,{int(max_height)})'"
+        ":force_original_aspect_ratio=decrease:force_divisible_by=2"
+    )
+    bitrate = max(250, int(max_bitrate_kbps or 4000))
+    command = [
+        ffmpeg,
+        "-nostats",
+        "-loglevel",
+        "error",
+        "-y",
+        *seek_args,
+        "-i",
+        str(source),
+        "-map",
+        "0:v:0",
+    ]
+    if video_only:
+        command.append("-an")
+    else:
+        command.extend(["-map", "0:a:0?"])
+    command.extend(
+        [
+            "-vf",
+            scale_filter,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-pix_fmt",
+            "yuv420p",
+            "-b:v",
+            f"{bitrate}k",
+            "-maxrate",
+            f"{bitrate}k",
+            "-bufsize",
+            f"{bitrate * 2}k",
+        ]
+    )
+    if not video_only:
+        chosen_audio = audio_codec if audio_codec in _ENCODERS else "aac"
+        encoder = _ENCODERS[chosen_audio]
+        command.extend(["-c:a", *encoder])
+        if chosen_audio == "aac":
+            command.extend(_aac_layout_flags(audio_channels, max_channels=max_channels))
+    command.extend(
+        [
+            "-f",
+            "hls",
+            "-hls_time",
+            "6",
+            "-hls_playlist_type",
+            "event",
+            "-hls_segment_type",
+            "fmp4",
+            "-hls_fmp4_init_filename",
+            "init.mp4",
+            "-hls_segment_filename",
+            "seg_%04d.m4s",
+            "stream.m3u8",
+        ]
+    )
+    return command
+
+
+def start_quality_transcode(
+    source: Path,
+    directory: Path,
+    *,
+    probe: Optional[ProbeResult],
+    file_size: int,
+    duration_ms: int,
+    max_width: int,
+    max_height: int,
+    max_bitrate_kbps: int,
+    audio_codec: str = "aac",
+    max_channels: int = 0,
+    offset_s: float = 0.0,
+    runner: Optional[Runner] = None,
+    ffmpeg: Optional[str] = None,
+    captions: Optional[Sequence[CaptionRendition]] = None,
+    audio_renditions: Optional[Sequence[Any]] = None,
+    default_audio_id: str = "",
+) -> Optional[subprocess.Popen]:
+    """Write the master playlist and start a quality-capped fMP4 HLS transcode."""
+    from projectionist.engine.audio import aac_channel_count
+
+    av = directory / "av"
+    av.mkdir(parents=True, exist_ok=True)
+    renditions = list(audio_renditions or [])
+    multi_audio = len(renditions) > 1
+    source_channels = 0
+    if probe is not None:
+        for stream in probe.streams:
+            if stream.codec_type == "audio":
+                source_channels = int(stream.channels or 0)
+                break
+    output_channels = (
+        aac_channel_count(source_channels, max_channels=max_channels)
+        if audio_codec == "aac"
+        else 0
+    )
+    write_master(
+        directory,
+        probe,
+        file_size=file_size,
+        duration_ms=duration_ms,
+        captions=captions,
+        video_codec="h264",
+        audio_codec=audio_codec,
+        audio_channels=output_channels,
+        resolution=f"{int(max_width)}x{int(max_height)}",
+        override_bandwidth_bps=max(250_000, int(max_bitrate_kbps or 4000) * 1000),
+        audio_renditions=renditions if multi_audio else None,
+        default_audio_id=default_audio_id,
+    )
+    binary = ffmpeg
+    if not binary and runner is None:
+        from projectionist.library.episode_investigate.capabilities import resolve_ffmpeg
+
+        binary = resolve_ffmpeg()
+    argv = quality_transcode_command(
+        binary or "ffmpeg",
+        source,
+        max_width=max_width,
+        max_height=max_height,
+        max_bitrate_kbps=max_bitrate_kbps,
+        audio_codec=audio_codec,
+        audio_channels=source_channels,
+        max_channels=max_channels,
+        offset_s=offset_s,
+        video_only=multi_audio,
+    )
+    if runner is not None:
+        runner(argv, cwd=av)
+        return None
+    if not binary:
+        raise FileNotFoundError("ffmpeg is not available")
+    log = open(av / "ffmpeg.log", "ab")
+    process = subprocess.Popen(
+        argv,
         cwd=av,
         stdout=subprocess.DEVNULL,
         stderr=log,

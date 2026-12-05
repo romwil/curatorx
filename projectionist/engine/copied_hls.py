@@ -49,9 +49,10 @@ def copied_hls_command(
     channels: int = 0,
     max_channels: int = 0,
     video_codec: str = "h264",
+    offset_s: float = 0.0,
 ) -> list[str]:
     """Argv spawn_heavy runs. ffmpeg itself is the child of this module."""
-    return [
+    cmd = [
         sys.executable,
         "-m",
         "projectionist.engine.copied_hls",
@@ -68,6 +69,9 @@ def copied_hls_command(
         "--video-codec",
         str(video_codec or "h264"),
     ]
+    if float(offset_s or 0.0) > 0:
+        cmd.extend(["--offset-s", f"{float(offset_s):.3f}"])
+    return cmd
 
 
 def fragment_starts_on_idr(payload: bytes, codec: str = "h264") -> bool:
@@ -267,6 +271,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--channels", type=int, default=0)
     parser.add_argument("--max-channels", type=int, default=0)
     parser.add_argument("--video-codec", default="h264")
+    parser.add_argument("--offset-s", type=float, default=0.0)
     args = parser.parse_args(argv)
     from projectionist.engine.audio import audio_transcode_command
 
@@ -277,6 +282,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         channels=args.channels,
         max_channels=args.max_channels,
         output="frag",
+        offset_s=args.offset_s,
     )
     if command:
         command = [command[0], "-nostats"] + list(command[1:])

@@ -145,6 +145,25 @@ export type ChatPageContext = {
   position_s?: number;
 };
 
+export type PlaybackQualityId = "original" | "1080p" | "720p" | "480p";
+
+export type PlaybackQualityStep = {
+  id: PlaybackQualityId | string;
+  label: string;
+  short_label: string;
+  height?: number | null;
+  bitrate_kbps?: number | null;
+  resolution?: string | null;
+};
+
+export type PlaybackQualityMetadata = {
+  current: string;
+  source_summary: string;
+  delivery: "remux" | "direct" | "transcode" | string;
+  summary: string;
+  available: PlaybackQualityStep[];
+};
+
 export type PlaybackSubtitlePosition = "bottom" | "top";
 export type PlaybackSubtitleSize = "small" | "medium" | "large";
 export type PlaybackDefaultQuality = "auto" | "original" | "2160p" | "1080p" | "720p" | "480p";
