@@ -173,6 +173,7 @@ def sample_one_title(*, whisper: bool = False) -> RenderedEmail:
                 item=item,
                 footer=sample_footer(why="You are getting this because a member of your household sent it to you."),
                 quote="You have to see this one.",
+                lead="Ada thought you'd like this.",
                 images=[image],
                 from_person="Ada",
             )
