@@ -95,12 +95,17 @@ import useSubtitleCues from "./useSubtitleCues.js";
 import { normalizePrerollPayload, shouldPlayMoviePreroll } from "../../lib/prerollClient.js";
 import TheaterPlayer from "./TheaterPlayer";
 import LibraryPlayerOsd from "./LibraryPlayerOsd";
-import LibraryPlayerOsdNew from "./LibraryPlayerOsdNew";
+import LibraryPlayerOsdNew, { type WatchOsdPanel } from "./LibraryPlayerOsdNew";
 import ReportMediaIssueModal from "../ReportMediaIssueModal";
 import { useNewLook } from "../../hooks/useNewLook";
 import { loadAuthSnapshot, peekAuthSnapshot } from "../../lib/authGate.js";
 import { isEditableShortcutTarget } from "../../lib/shortcutsKeymap";
 import { libraryEpisodePath, titleDetailPath } from "../../lib/titleLinks";
+import {
+  buildWatchCuratorContext,
+  isWatchCuratorSheetViewport,
+  watchCuratorPlaybackDecision,
+} from "../../lib/watchCurator";
 import {
   UP_NEXT_COUNTDOWN_S,
   WATCH_LONG_SKIP_SECONDS,
@@ -281,6 +286,10 @@ export default function LibraryPlayer({
   // New look (design/specs/watch.md): the Watch controls redo, behind the switch.
   const newLook = useNewLook();
   const [topMoreOpen, setTopMoreOpen] = useState(false);
+  const [curatorOpen, setCuratorOpen] = useState(false);
+  const [curatorSheet, setCuratorSheet] = useState(() => isWatchCuratorSheetViewport());
+  const curatorAutoPausedRef = useRef(false);
+  const [llmConfigured, setLlmConfigured] = useState(true);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -556,6 +565,7 @@ export default function LibraryPlayer({
     const syncViewport = () => {
       setPhone(isPhonePlayViewport());
       setCompact(isCompactPlayViewport());
+      setCuratorSheet(isWatchCuratorSheetViewport());
       setLongSkip(longSkipFits({ width: window.innerWidth, height: window.innerHeight }));
     };
     const onResize = () => syncViewport();
@@ -1151,8 +1161,12 @@ export default function LibraryPlayer({
           }
           sessionRef.current = null;
         }
+        const featuresData = await getFeatures().catch(() => null);
+        if (typeof featuresData?.features?.llm_configured === "boolean") {
+          setLlmConfigured(featuresData.features.llm_configured);
+        }
         const payload = await chooseWebPlayback({
-          features: await getFeatures().catch(() => null),
+          features: featuresData,
           openEngine: async () =>
             openEnginePlayback(key, {
               profile: await detectBrowserPlaybackProfile(),
@@ -1206,8 +1220,12 @@ export default function LibraryPlayer({
     (async () => {
       if (cancelled) return;
       try {
+        const featuresData = await getFeatures().catch(() => null);
+        if (!cancelled && typeof featuresData?.features?.llm_configured === "boolean") {
+          setLlmConfigured(featuresData.features.llm_configured);
+        }
         const payload = await chooseWebPlayback({
-          features: await getFeatures().catch(() => null),
+          features: featuresData,
           openEngine: async () =>
             openEnginePlayback(key, {
               profile: await detectBrowserPlaybackProfile(),
@@ -2028,10 +2046,8 @@ export default function LibraryPlayer({
   }
 
   function closeNewLookPanel() {
-    if (topMoreOpen || moreOpen || ccOpen) {
-      setTopMoreOpen(false);
-      setMoreOpen(false);
-      setCcOpen(false);
+    if (curatorOpen || topMoreOpen || moreOpen || ccOpen) {
+      setWatchPanel("");
       return true;
     }
     return false;
@@ -2157,7 +2173,7 @@ export default function LibraryPlayer({
   const sliderPct = scrubPct != null ? scrubPct : playheadPct;
   const headline = displayHeadline(session);
   const metaLine = displayMeta(session);
-  const forceOsd = moreOpen || ccOpen || topMoreOpen;
+  const forceOsd = moreOpen || ccOpen || topMoreOpen || curatorOpen;
   const introMarker = session?.markers?.intro ?? null;
   const creditsMs = upNextCreditsMs(session?.markers);
   const upNext = newLook
@@ -2184,17 +2200,72 @@ export default function LibraryPlayer({
   const nextRuntime = formatWatchDuration(nextEp?.duration_ms);
   const nextSummary = String(nextEp?.summary || "").trim();
   const nextThumb = !upNextStillFailed ? String(nextEp?.thumb || "").trim() : "";
-  const watchPanel = ccOpen ? "subs" : moreOpen ? "settings" : topMoreOpen ? "more" : "";
+  const watchPanel: WatchOsdPanel = curatorOpen
+    ? "curator"
+    : ccOpen
+      ? "subs"
+      : moreOpen
+        ? "settings"
+        : topMoreOpen
+          ? "more"
+          : "";
   const titleHref = !session?.rating_key
     ? ""
     : session.media_type === "episode"
       ? libraryEpisodePath(String(session.rating_key))
       : titleDetailPath({ media_type: "movie", rating_key: session.rating_key, tmdb_id: session.tmdb_id }) || "";
 
-  function setWatchPanel(next: "" | "subs" | "settings" | "more") {
+  function setWatchPanel(next: WatchOsdPanel) {
+    const openingCurator = next === "curator" && !curatorOpen;
+    const closingCurator = curatorOpen && next !== "curator";
+    if (openingCurator) {
+      const video = videoRef.current;
+      const wasPlaying = Boolean(video ? !video.paused : status === "playing");
+      const decision = watchCuratorPlaybackDecision({
+        opening: true,
+        isSheet: curatorSheet,
+        wasPlaying,
+      });
+      curatorAutoPausedRef.current = decision.rememberPlaying;
+      if (decision.action === "pause") {
+        if (video && !video.paused) {
+          video.pause();
+          sendProgress("paused", video);
+        }
+        setStatus("paused");
+      }
+    } else if (closingCurator) {
+      const video = videoRef.current;
+      const decision = watchCuratorPlaybackDecision({
+        opening: false,
+        isSheet: curatorSheet,
+        wasPlaying: curatorAutoPausedRef.current,
+      });
+      curatorAutoPausedRef.current = decision.rememberPlaying;
+      if (decision.action === "resume" && video && video.paused) {
+        if (isHoldingResume(sessionRef.current?.session_id)) {
+          releaseResumeHold();
+        }
+        video
+          .play?.()
+          .then(() => setStatus("playing"))
+          .catch(() => {});
+      }
+    }
     setCcOpen(next === "subs");
     setMoreOpen(next === "settings");
     setTopMoreOpen(next === "more");
+    setCuratorOpen(next === "curator");
+  }
+
+  function leaveWatchTo(href: string) {
+    curatorAutoPausedRef.current = false;
+    setCuratorOpen(false);
+    setCcOpen(false);
+    setMoreOpen(false);
+    setTopMoreOpen(false);
+    stopSession();
+    navigate(href);
   }
 
   async function findMoreSubtitles() {
@@ -2323,6 +2394,10 @@ export default function LibraryPlayer({
       playing={playing}
       panel={watchPanel}
       onPanel={setWatchPanel}
+      curatorSheet={curatorSheet}
+      curatorContext={buildWatchCuratorContext(session, nowMs)}
+      llmConfigured={llmConfigured}
+      onNavigateHref={leaveWatchTo}
       volume={volume}
       muted={muted}
       onVolume={setPlayerVolume}
@@ -2447,7 +2522,9 @@ export default function LibraryPlayer({
       onEnd: () => setShiftHeld(false),
     });
     const onDown = (event: KeyboardEvent) => {
-      if (isPlayShortcutBlockedTarget(event.target)) return;
+      if (isPlayShortcutBlockedTarget(event.target) || isEditableShortcutTarget(event.target)) {
+        return;
+      }
       hold.keyDown(event);
     };
     const onUp = (event: KeyboardEvent) => hold.keyUp(event);
@@ -2595,6 +2672,8 @@ export default function LibraryPlayer({
         onEnded={() => {
           setEnded(true);
           setMoreOpen(false);
+          setCuratorOpen(false);
+          curatorAutoPausedRef.current = false;
           sendProgress("stopped", videoRef.current);
         }}
         onStageActivate={handleStageActivate}
