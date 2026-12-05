@@ -242,10 +242,14 @@
 :where(:root[data-look="new"]) .pp-poster {
   position: relative;
   display: block;
+  aspect-ratio: 2 / 3;
 }
 
 :where(:root[data-look="new"]) .pp-poster .poster {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
 }
 
 :where(:root[data-look="new"]) .pp-watched {
@@ -453,4 +457,40 @@
     margin-left: 0;
     width: 100%;
   }
+}
+
+/* Curator card, per design/boards/person: monogram on its own line, filled card, no ask link. */
+:where(:root[data-look="new"]) .pp-curator.td-curator-card {
+  padding: var(--space-5) var(--space-6);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+:where(:root[data-look="new"]) .pp-curator .td-curator-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+:where(:root[data-look="new"]) .pp-curator .td-curator-monogram {
+  width: 40px;
+  height: 40px;
+  font-size: 19px;
+}
+
+:where(:root[data-look="new"]) .pp-curator .td-curator-byline {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .pp-curator .td-curator-sentence {
+  font-size: var(--text-lg);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+:where(:root[data-look="new"]) .pp-curator .td-curator-footer {
+  display: none;
 }
