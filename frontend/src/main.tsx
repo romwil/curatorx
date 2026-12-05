@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import AppRoutes from "./AppRoutes";
 import { BulkActionProgressProvider } from "./components/BulkActionProgress";
 import { TitleDetailOverlayProvider } from "./components/TitleDetailOverlayProvider";
+import ToastStack from "./components/ToastStack";
 import WhatsNewGate from "./components/WhatsNewGate";
 import LiveStickyOsd from "./components/LiveStickyOsd";
 import InAppPlaybackHost from "./components/theater/InAppPlaybackHost";
@@ -40,6 +41,7 @@ createRoot(rootEl).render(
           <LiveStickyOsd />
           <AppRoutes />
           <InAppPlaybackHost />
+          <ToastStack />
         </TitleDetailOverlayProvider>
       </BulkActionProgressProvider>
     </BrowserRouter>

@@ -16,6 +16,7 @@
   --scrim-3: rgba(0, 0, 0, 0.75);
   --z-nav: 40;
   --z-overlay: 60;
+  --z-toast: 1200;
   /* App shell (design/specs/app-shell.md). */
   --shell-bar-h: 64px;
   --shell-bar-h-phone: 52px;
