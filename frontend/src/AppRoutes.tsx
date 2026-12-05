@@ -159,7 +159,7 @@ export default function AppRoutes() {
       <Route path="/library/shelves/:listId" element={<ListsPage />} />
       <Route path="/library/collections/:listId" element={<CollectionsPage />} />
       <Route path="/library/:pageId" element={<RedirectLegacyLibraryPage />} />
-      <Route path="/lists" element={<Navigate to="/library" replace />} />
+      <Route path="/lists" element={<Navigate to="/library?tab=shelves" replace />} />
       <Route path="/lists/:listId" element={<RedirectLegacyListDetail />} />
       <Route path="/collections" element={<Navigate to="/library?tab=collections" replace />} />
       <Route path="/collections/:listId" element={<RedirectLegacyCollectionDetail />} />

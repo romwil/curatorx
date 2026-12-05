@@ -63,6 +63,7 @@ ICONS = sorted(
         "explore",
         "forum",
         "group",
+        "group_add",
         "groups",
         "help",
         "ios_share",

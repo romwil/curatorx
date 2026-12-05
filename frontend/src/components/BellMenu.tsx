@@ -36,6 +36,7 @@ import { formatSyncJobStatus } from "../lib/jobProgress.js";
 import { formatUnreadBadge } from "../lib/recommendationInbox.js";
 import { isSyncChimeMuted, setSyncChimeMuted } from "../lib/syncChime";
 import { ROUTES } from "../lib/backNav.js";
+import { useSetupReminder } from "../hooks/useSetupReminder";
 
 const POLL_MS = 5000;
 const INBOX_ROUTE = ROUTES.inbox;
@@ -96,6 +97,10 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
   const [error, setError] = useState("");
   const bulk = useBulkProgressState();
   const [chimeMuted, setChimeMuted] = useState(() => isSyncChimeMuted());
+  const { reminder: setupReminder, dismiss: dismissSetupReminder } = useSetupReminder({
+    enabled: isOwner,
+    isOwner,
+  });
   const { items: householdMessages, dismiss: dismissHousehold } = useHouseholdMessages();
 
   useEffect(() => setUnread(unreadCount), [unreadCount]);
@@ -237,6 +242,7 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
     [items, pinnedMessages, unread, itemsLoaded],
   );
   const badge = formatUnreadBadge(bellUnread);
+  const showDot = Boolean(badge || (isOwner && setupReminder));
 
   return (
     <div className="bell-root" ref={rootRef}>
@@ -245,7 +251,9 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
         type="button"
         className={`${className}${open ? " is-active" : ""}`}
         data-testid="topbar-inbox-button"
-        aria-label={badge ? `Inbox, ${bellUnread} unread` : "Inbox"}
+        aria-label={
+          badge ? `Inbox, ${bellUnread} unread` : isOwner && setupReminder ? "Inbox, setup reminder" : "Inbox"
+        }
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
@@ -254,7 +262,7 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
         <span className="material-symbols-outlined" aria-hidden="true">
           notifications
         </span>
-        {badge ? <span className="shell-dot" data-testid="topbar-inbox-badge" aria-hidden="true" /> : null}
+        {showDot ? <span className="shell-dot" data-testid="topbar-inbox-badge" aria-hidden="true" /> : null}
       </button>
       {open ? (
         <>
@@ -330,8 +338,42 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
                 </ul>
               ) : null}
               {tab === "for-you" ? (
-                pinnedMessages.length || visibleItems.length ? (
+                (isOwner && setupReminder) || pinnedMessages.length || visibleItems.length ? (
                   <>
+                    {isOwner && setupReminder ? (
+                      <div className="bell-setup-card" data-testid="bell-setup-reminder">
+                        <div className="bell-setup-head">
+                          <span className="material-symbols-outlined" aria-hidden="true">
+                            checklist
+                          </span>
+                          <span>Finish setting up</span>
+                        </div>
+                        <p className="bell-setup-body">
+                          Pick your libraries or invite your household when you’re ready.
+                        </p>
+                        <div className="bell-setup-actions">
+                          <button
+                            type="button"
+                            className="bell-setup-primary"
+                            data-testid="bell-setup-continue"
+                            onClick={() => {
+                              setOpen(false);
+                              navigate("/setup");
+                            }}
+                          >
+                            Continue setup
+                          </button>
+                          <button
+                            type="button"
+                            className="bell-setup-dismiss"
+                            data-testid="bell-setup-dismiss"
+                            onClick={() => void dismissSetupReminder()}
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                     {pinnedMessages.length ? (
                       <div className="bp-msg-stack" data-testid="bell-pinned-messages">
                         {pinnedMessages.map((msg) => (

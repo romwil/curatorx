@@ -1064,6 +1064,10 @@ type MockFeaturesOptions = FeatureFlags & {
   auth_mode?: string;
   /** Top-level `/api/features` capabilities map (e.g. `{ device_code: 1 }`). */
   capabilities?: Record<string, number>;
+  /** Top-level `/api/features` setup_state (`active` | `setup`). */
+  setup_state?: string;
+  /** Top-level `/api/features` setup_reminder flag for unfinished owner setups. */
+  setup_reminder?: boolean;
   /** The signed-in profile as /api/features reports it (e.g. `{ ui_new_look: true }`). */
   user?: Record<string, unknown>;
 };
@@ -1077,6 +1081,8 @@ export async function mockFeatures(page: Page, features: MockFeaturesOptions = {
     oidc_provider_name: oidcProviderName,
     auth_mode: authModeOverride,
     capabilities: capabilitiesOverride,
+    setup_state: setupStateOverride,
+    setup_reminder: setupReminderOverride,
     user: featuresUser,
     ...featureFlags
   } = features;
@@ -1117,6 +1123,8 @@ export async function mockFeatures(page: Page, features: MockFeaturesOptions = {
         },
         seerr: { link_on_login: true, require_linked_user_for_requests: false },
         ...(capabilitiesOverride ? { capabilities: capabilitiesOverride } : {}),
+        ...(setupStateOverride ? { setup_state: setupStateOverride } : {}),
+        ...(setupReminderOverride !== undefined ? { setup_reminder: setupReminderOverride } : {}),
         ...(featuresUser ? { user: featuresUser } : {}),
       }),
     });
