@@ -438,6 +438,37 @@ def _playback_prefs(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> No
         conn.execute("ALTER TABLE users ADD COLUMN playback_prefs_json TEXT")
 
 
+def _curated_list_sharing(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
+    """11j Lists & Watchlist: sharing, curator attribution, copy-on-edit, item author."""
+    del db
+    list_cols = {str(row[1]) for row in conn.execute("PRAGMA table_info(curated_lists)")}
+    if "curator_name" not in list_cols:
+        conn.execute(
+            "ALTER TABLE curated_lists ADD COLUMN curator_name TEXT NOT NULL DEFAULT ''"
+        )
+    if "copied_from_list_id" not in list_cols:
+        conn.execute("ALTER TABLE curated_lists ADD COLUMN copied_from_list_id TEXT")
+    item_cols = {str(row[1]) for row in conn.execute("PRAGMA table_info(curated_list_items)")}
+    if "added_by_user_id" not in item_cols:
+        conn.execute("ALTER TABLE curated_list_items ADD COLUMN added_by_user_id TEXT")
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS curated_list_shares (
+            id TEXT NOT NULL DEFAULT '',
+            list_id TEXT NOT NULL,
+            member_id TEXT NOT NULL,
+            can_edit INTEGER NOT NULL DEFAULT 0,
+            created_at REAL NOT NULL,
+            PRIMARY KEY (list_id, member_id),
+            FOREIGN KEY (list_id) REFERENCES curated_lists(id) ON DELETE CASCADE,
+            FOREIGN KEY (member_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_curated_list_shares_member
+            ON curated_list_shares(member_id);
+        """
+    )
+
+
 def _subtitle_state(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
     """Per-title household subtitle ledger so a backfill resumes after a restart."""
     del db
@@ -730,6 +761,7 @@ def _build_migrations() -> List[Migration]:
         (78, "device_code_sign_in", _device_code_sign_in),
         (79, "user_notification_prefs", _user_notification_prefs),
         (80, "playback_prefs", _playback_prefs),
+        (81, "curated_list_sharing", _curated_list_sharing),
     ]
 
 

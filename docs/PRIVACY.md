@@ -279,7 +279,9 @@ Account removal runs as one database transaction, so a failure part-way leaves t
 | Activity counts (chat turns and plays, never your words) | Yes | Yes | Deleted | `system_telemetry_stream` |
 | Memory audit trail (when notes were added, exported, or purged) | Yes | Yes | Deleted | `user_memory_events` |
 | Watchlist | Yes | Yes | Deleted | `watchlist_pins` |
+| Lists shared with you or from your lists | Yes | Yes | Deleted | `curated_list_shares` |
 | Titles on your lists | Yes | Yes | Deleted | `curated_list_items` |
+| Titles you added to shared lists (your name is removed) | No | No | Name removed | `curated_list_items` |
 | Lists you made, private or published | Yes | Yes | Deleted | `curated_lists` |
 | Course progress | Yes | Yes | Deleted | `user_course_progress` |
 | Course sessions | Yes | Yes | Deleted | `user_syllabus_sessions` |
