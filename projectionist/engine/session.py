@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
+from projectionist.connectors.plex import empty_markers, parse_plex_markers
 from projectionist.engine.captions import CaptionRendition
 from projectionist.engine.planner import plan_playback
 from projectionist.engine.profiles import DeviceProfile
@@ -91,6 +92,7 @@ class EngineSession:
     season: Optional[int] = None
     episode: Optional[int] = None
     next_episode: Optional[dict[str, Any]] = None
+    markers: dict[str, Optional[dict[str, int]]] = field(default_factory=empty_markers)
     show_rating_key: str = ""
     source_reason: str = ""
     provider: str = ""
@@ -154,6 +156,7 @@ class EngineSession:
             "season": self.season,
             "episode": self.episode,
             "next_episode": self.next_episode,
+            "markers": self.markers,
             "show_rating_key": self.show_rating_key or "",
             "profile": self.profile_id,
             "source_reason": self.source_reason,
@@ -414,6 +417,7 @@ def open_engine_session(
     season: Optional[int] = None,
     episode: Optional[int] = None,
     next_episode: Optional[dict[str, Any]] = None,
+    markers: Optional[dict[str, Optional[dict[str, int]]]] = None,
     show_rating_key: str = "",
 ) -> EngineSession:
     planned = plan_playback(
@@ -473,6 +477,7 @@ def open_engine_session(
         season=season,
         episode=episode,
         next_episode=next_episode,
+        markers=parse_plex_markers(markers) if markers is not None else empty_markers(),
         show_rating_key=str(show_rating_key or ""),
         source_reason=source_reason if plan == "source-transcode" else "",
         provider=provider if plan == "source-transcode" else "",

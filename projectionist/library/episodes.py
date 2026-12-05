@@ -8,7 +8,14 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
-from projectionist.connectors.plex import PlexClient, PlexEpisode, PlexLibraryItem, PlexSeason
+from projectionist.connectors.plex import (
+    PlexClient,
+    PlexEpisode,
+    PlexLibraryItem,
+    PlexSeason,
+    parse_markers_json,
+    serialize_markers_json,
+)
 from projectionist.library.db import Database
 
 logger = logging.getLogger(__name__)
@@ -243,6 +250,10 @@ def _episode_row(
         "view_offset_ms": episode.view_offset_ms,
         "duration_ms": episode.duration_ms,
         "plex_user_rating_stars": episode.user_rating_stars,
+        "thumb_url": str(episode.thumb or "").strip(),
+        "markers_json": serialize_markers_json(episode.markers)
+        if episode.markers is not None
+        else "",
     }
 
 
@@ -657,13 +668,17 @@ def get_episode_detail(db: Database, rating_key: str) -> Dict[str, Any]:
         episode = int(row["episode_number"]) if row["episode_number"] is not None else None
         neighbors = conn.execute(
             """
-            SELECT rating_key, title, season_number, episode_number
+            SELECT rating_key, title, season_number, episode_number,
+                   duration_ms, runtime_minutes, summary
             FROM library_episodes
             WHERE show_item_id = ?
             ORDER BY season_number ASC, episode_number ASC
             """,
             (show_item_id,),
         ).fetchall()
+
+    from projectionist.library.cached_art import art_route
+    from projectionist.library.playback import first_sentence_summary
 
     show_title = str(row["show_title"] or "")
     item = _episode_api_item(show_title, row)
@@ -683,11 +698,22 @@ def get_episode_detail(db: Database, rating_key: str) -> Dict[str, Any]:
             }
         if index + 1 < len(neighbors):
             following = neighbors[index + 1]
+            next_key = str(following["rating_key"] or "").strip()
+            next_season = int(following["season_number"]) if following["season_number"] is not None else None
+            next_episode_num = int(following["episode_number"]) if following["episode_number"] is not None else None
+            next_dur = int(following["duration_ms"]) if following["duration_ms"] else None
+            if not next_dur and following["runtime_minutes"]:
+                next_dur = int(following["runtime_minutes"]) * 60 * 1000
             next_ep = {
-                "rating_key": str(following["rating_key"] or "").strip() or None,
+                "rating_key": next_key or None,
                 "title": str(following["title"] or ""),
-                "season_number": int(following["season_number"]) if following["season_number"] is not None else None,
-                "episode_number": int(following["episode_number"]) if following["episode_number"] is not None else None,
+                "season_number": next_season,
+                "episode_number": next_episode_num,
+                "season": next_season,
+                "episode": next_episode_num,
+                "thumb": art_route("episode", "rating_key", next_key, "thumb") if next_key else None,
+                "duration_ms": next_dur,
+                "summary": first_sentence_summary(following["summary"] if "summary" in following.keys() else ""),
             }
         break
 
@@ -704,6 +730,7 @@ def get_episode_detail(db: Database, rating_key: str) -> Dict[str, Any]:
         },
         "prev_episode": prev_ep,
         "next_episode": next_ep,
+        "markers": parse_markers_json(row["markers_json"] if "markers_json" in row.keys() else ""),
         "season_number": season,
         "episode_number": episode,
     }

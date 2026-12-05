@@ -108,6 +108,7 @@ import {
   WATCH_SKIP_SECONDS,
   clampVolume,
   createShiftHold,
+  formatWatchDuration,
   isStillWatchingContinueKey,
   loadAutoplayStreak,
   loadSubtitleStyle,
@@ -115,9 +116,12 @@ import {
   persistSubtitleStyle,
   resolveAutoplayCountdownSeconds,
   shouldPromptStillWatching,
+  skipIntroVisible,
   speedLabel,
   stepPlaybackSpeed,
   toggleDoubleSpeed,
+  upNextCreditsMs,
+  upNextEpisodeCode,
   upNextState,
   watchKeyAction,
   watchTitleBlock,
@@ -307,6 +311,7 @@ export default function LibraryPlayer({
   const [markedWatched, setMarkedWatched] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [upNextDismissed, setUpNextDismissed] = useState(false);
+  const [upNextStillFailed, setUpNextStillFailed] = useState(false);
   const [upNextSince, setUpNextSince] = useState(0);
   const [upNextTick, setUpNextTick] = useState(0);
   const [stillWatchingOpen, setStillWatchingOpen] = useState(false);
@@ -375,6 +380,7 @@ export default function LibraryPlayer({
     setTopMoreOpen(false);
     setMarkedWatched(false);
     setUpNextDismissed(false);
+    setUpNextStillFailed(false);
     setUpNextSince(0);
     upNextFiredRef.current = false;
     setStillWatchingOpen(false);
@@ -2273,8 +2279,15 @@ export default function LibraryPlayer({
   const forceOsd = moreOpen || ccOpen || topMoreOpen;
   const autoplayEnabled = playbackPrefs.autoplay_next;
   const countdownSeconds = resolveAutoplayCountdownSeconds(playbackPrefs.autoplay_countdown_s);
+  const introMarker = session?.markers?.intro ?? null;
+  const creditsMs = upNextCreditsMs(session?.markers);
   const upNext = newLook
-    ? upNextState({ nowMs, durationMs, hasNext: nextDecision.action === "play" })
+    ? upNextState({
+        nowMs,
+        durationMs,
+        hasNext: nextDecision.action === "play",
+        creditsMs,
+      })
     : { pill: false, card: false };
   const willPromptStillWatching =
     playbackPrefsLoaded &&
@@ -2301,12 +2314,22 @@ export default function LibraryPlayer({
     !stillWatchingOpen &&
     !stillWatchingTriggeredRef.current &&
     willPromptStillWatching;
+  const showSkipIntro =
+    newLook &&
+    !ended &&
+    !resumeOpen &&
+    !error &&
+    !upNextCard &&
+    !stillWatchingOpen &&
+    skipIntroVisible({ nowMs, intro: introMarker });
   const upNextLeft = upNextSince
     ? Math.max(0, countdownSeconds - Math.floor((Date.now() - upNextSince + upNextTick * 0) / 1000))
     : countdownSeconds;
   const nextEp = next && typeof next === "object" ? next : null;
-  const nextNumber =
-    nextEp && nextEp.season != null && nextEp.episode != null ? `S${nextEp.season} E${nextEp.episode}` : "";
+  const nextNumber = upNextEpisodeCode(nextEp);
+  const nextRuntime = formatWatchDuration(nextEp?.duration_ms);
+  const nextSummary = String(nextEp?.summary || "").trim();
+  const nextThumb = !upNextStillFailed ? String(nextEp?.thumb || "").trim() : "";
   const watchPanel = ccOpen ? "subs" : moreOpen ? "settings" : topMoreOpen ? "more" : "";
   const titleHref = !session?.rating_key
     ? ""
@@ -2387,6 +2410,69 @@ export default function LibraryPlayer({
       return;
     }
     leaveWatch();
+  }
+
+  function skipIntro() {
+    const endMs = Number(introMarker?.end_ms);
+    if (!Number.isFinite(endMs) || !(endMs > 0)) return;
+    const video = videoRef.current;
+    const titleDurationS = durationMs > 0 ? durationMs / 1000 : video?.duration || 0;
+    const targetSec = titleDurationS > 0 ? clampTime(endMs / 1000, titleDurationS) : endMs / 1000;
+    const targetMs = Math.round(targetSec * 1000);
+    if (sessionRef.current?.engine && video) {
+      releaseResumeHold();
+      try {
+        video.currentTime = targetSec;
+      } catch {
+        // Metadata may not be ready yet.
+      }
+      setNowMs(
+        playheadMsFromMedia({
+          currentTimeSec: targetSec,
+          originMs: seekTimelineOriginRef.current,
+        }),
+      );
+      return;
+    }
+    const originSec = seekTimelineOriginRef.current / 1000;
+    const targetMedia = Math.max(0, targetSec - originSec);
+    if (video && canLocalSeekTo(video, targetMedia) && !seekReloadArmedRef.current) {
+      if (seekRestartTimerRef.current) {
+        window.clearTimeout(seekRestartTimerRef.current);
+        seekRestartTimerRef.current = null;
+        seekRestartPendingMsRef.current = null;
+      }
+      if (pictureHoldRef.current) {
+        releaseSeekPicture();
+        setSeeking(false);
+      }
+      try {
+        video.currentTime = targetMedia;
+      } catch {
+        // Some browsers reject currentTime before metadata.
+      }
+      setNowMs(
+        playheadMsFromMedia({
+          currentTimeSec: targetMedia,
+          originMs: seekTimelineOriginRef.current,
+        }),
+      );
+      return;
+    }
+    if (seekRestartTimerRef.current) {
+      window.clearTimeout(seekRestartTimerRef.current);
+      seekRestartTimerRef.current = null;
+      seekRestartPendingMsRef.current = null;
+    }
+    if (!pictureHoldRef.current) {
+      const playingMs = displayedPlayheadMs();
+      seekRestoreMsRef.current = playingMs > 0 ? playingMs : Math.max(0, Math.round(nowMs));
+      seekRestoreAttemptedRef.current = false;
+      seekFailedRef.current = false;
+      seekReloadArmedRef.current = false;
+      holdSeekPicture();
+    }
+    void applySeekRestartNow(targetMs);
   }
 
   function pictureInPictureOrShrink() {
@@ -2855,9 +2941,35 @@ export default function LibraryPlayer({
           </div>
         ) : null}
 
+        {showSkipIntro ? (
+          <button
+            type="button"
+            className="pl-skip-intro"
+            onClick={skipIntro}
+            data-testid="pl-skip-intro"
+            data-theater-chrome="true"
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              skip_next
+            </span>
+            Skip intro
+          </button>
+        ) : null}
+
         {upNextCard ? (
           <aside className="pl-upnext" data-testid="pl-up-next" data-theater-chrome="true">
-            <div className="pl-upnext-still">
+            <div className={`pl-upnext-still${nextThumb ? " pl-upnext-still--has-img" : ""}`}>
+              {nextThumb ? (
+                <img
+                  className="pl-upnext-still-img"
+                  src={nextThumb}
+                  alt=""
+                  loading="eager"
+                  decoding="async"
+                  onError={() => setUpNextStillFailed(true)}
+                  data-testid="pl-up-next-still"
+                />
+              ) : null}
               {autoplayEnabled && playbackPrefsLoaded ? (
                 <span
                   className="pl-ring"
@@ -2874,8 +2986,22 @@ export default function LibraryPlayer({
               )}
             </div>
             <div className="pl-upnext-body">
-              <p className="pl-upnext-kicker">Up next{nextNumber ? ` · ${nextNumber}` : ""}</p>
+              <div className="pl-upnext-kicker-row">
+                <p className="pl-upnext-kicker" data-testid="pl-up-next-kicker">
+                  Up next{nextNumber ? ` · ${nextNumber}` : ""}
+                </p>
+                {nextRuntime ? (
+                  <span className="pl-upnext-runtime" data-testid="pl-up-next-runtime">
+                    {nextRuntime}
+                  </span>
+                ) : null}
+              </div>
               <p className="pl-upnext-title">{String(nextEp?.title || "Next episode")}</p>
+              {nextSummary ? (
+                <p className="pl-upnext-summary" data-testid="pl-up-next-summary">
+                  {nextSummary}
+                </p>
+              ) : null}
               <div className="pl-upnext-actions">
                 <button type="button" className="td-btn-primary" onClick={playNextNow} data-testid="pl-play-now">
                   <span className="material-symbols-outlined" aria-hidden="true">
