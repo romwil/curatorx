@@ -115,6 +115,18 @@ ICONS = sorted(
         "grid_view",
         "keyboard_arrow_down",
         "keyboard_arrow_up",
+        "campaign",
+        "sync",
+        "error",
+        "link",
+        "flag",
+        "cloud_off",
+        "arrow_upward",
+        "tv",
+        "block",
+        "send",
+        "drag_indicator",
+        "logout",
     }
 )
 
