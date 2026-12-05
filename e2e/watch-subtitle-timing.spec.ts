@@ -224,17 +224,15 @@ test.describe("Watch subtitle timing (0.1 s steps)", () => {
 
     const value = page.getByTestId("pl-sync-value");
     const later = page.getByTestId("library-cc-picker-sync-later");
-    const box = await later.boundingBox();
-    expect(box).not.toBeNull();
-
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await later.hover();
     await page.mouse.down();
-    await page.waitForTimeout(720);
+    await expect
+      .poll(async () => parseDisplayedDelay((await value.textContent()) || ""), { timeout: 3000 })
+      .toBeGreaterThanOrEqual(0.3);
     await page.mouse.up();
 
     const afterReleaseText = (await value.textContent()) || "";
     const afterRelease = parseDisplayedDelay(afterReleaseText);
-    // Immediate step (0.1) + after 400 ms delay + several 80 ms repeats => >= +0.3 s.
     expect(afterRelease).toBeGreaterThanOrEqual(0.3);
     expect(afterReleaseText).toMatch(/^\+\d+\.\d s$/);
 
@@ -249,12 +247,14 @@ test.describe("Watch subtitle timing (0.1 s steps)", () => {
 
     const value = page.getByTestId("pl-sync-value");
     const earlier = page.getByTestId("library-cc-picker-sync-earlier");
+    await earlier.hover();
     const box = await earlier.boundingBox();
     expect(box).not.toBeNull();
 
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await page.mouse.down();
-    await page.waitForTimeout(600);
+    await expect
+      .poll(async () => parseDisplayedDelay((await value.textContent()) || ""), { timeout: 3000 })
+      .toBeLessThanOrEqual(-0.2);
     // Drag off the button while still holding mouse button down.
     await page.mouse.move(box!.x - 60, box!.y - 60);
     const onLeaveText = (await value.textContent()) || "";
@@ -350,7 +350,7 @@ test.describe("Watch subtitle timing (0.1 s steps)", () => {
   test("? keyboard shortcuts dialog lists [ / ] subtitle timing", async ({ page }) => {
     await stubWatchWithSubtitles(page);
     await page.goto("/chat");
-    await expect(page.getByPlaceholder(/Describe what/)).toBeVisible();
+    await expect(page.getByTestId("composer-input")).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("?");
     await expect(page.getByTestId("keyboard-help-player")).toContainText("Subtitle timing");
