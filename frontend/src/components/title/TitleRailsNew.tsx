@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { getTitleRelations } from "../../api/client";
 import { hasSpecificStoryLink } from "../../lib/relationUx.js";
 import { titleDetailPath } from "../../lib/titleLinks.js";
+import { isRelatedRailHash } from "../../lib/watchNew";
 import Poster from "../Poster";
 import TitleDetailLink from "../TitleDetailLink";
 
@@ -95,6 +97,8 @@ export default function TitleRailsNew({
   detail,
 }: TitleRailsNewProps) {
   const [relations, setRelations] = useState<any[]>([]);
+  const railsRef = useRef<HTMLDivElement | null>(null);
+  const { hash } = useLocation();
 
   const inLibrary = Boolean(detail?.in_library);
   const collectionName = String(detail?.collection_name || "").trim();
@@ -140,10 +144,23 @@ export default function TitleRailsNew({
         .filter(Boolean)
     : [];
 
-  if (!moreLike.length && !sharedCrew.length && !collectionItems.length) return null;
+  const hasRails = moreLike.length > 0 || sharedCrew.length > 0 || collectionItems.length > 0;
+
+  useEffect(() => {
+    if (!hasRails || !isRelatedRailHash(hash)) return;
+    const node = railsRef.current;
+    if (!node || typeof node.scrollIntoView !== "function") return;
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    node.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+  }, [hasRails, hash]);
+
+  if (!hasRails) return null;
 
   return (
-    <div className="td-rails" data-testid="td-rails">
+    <div id="related" ref={railsRef} className="td-rails" data-testid="td-rails">
       <RailPosterStrip
         heading="More like this"
         subtitle="· connected by story, crew and era"

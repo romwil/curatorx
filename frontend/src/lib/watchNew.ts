@@ -5,6 +5,7 @@
  */
 import { formatClockMs } from "./theaterPlayer";
 import { SUBTITLE_DELAY_STEP_SEC } from "./subtitleCues";
+import { titleDetailPath } from "./titleLinks";
 import {
   WATCH_KEY_SETS,
   WATCH_LONG_SKIP_SECONDS,
@@ -422,4 +423,56 @@ export function watchTitleBlock(
   }
   const year = session?.year ? String(session.year) : "";
   return { kicker: "", title: title || "Play", year, meta: runtime };
+}
+
+export const TITLE_RELATED_HASH = "#related";
+
+export function isRelatedRailHash(hash: unknown): boolean {
+  return (
+    String(hash ?? "")
+      .trim()
+      .toLowerCase() === TITLE_RELATED_HASH
+  );
+}
+
+export function movieEndCardHeading(title: unknown): string {
+  const clean = String(title ?? "").trim();
+  return clean ? `You finished ${clean}` : "You finished this title";
+}
+
+export function movieEndCardDestinations(
+  item:
+    | {
+        tmdb_id?: string | number | null;
+        rating_key?: string | number | null;
+        plex_rating_key?: string | number | null;
+      }
+    | null
+    | undefined,
+): { titlePath: string; moreLikeThisPath: string } {
+  const titlePath =
+    titleDetailPath({
+      media_type: "movie",
+      tmdb_id: item?.tmdb_id ?? undefined,
+      rating_key: item?.rating_key != null ? String(item.rating_key) : undefined,
+      plex_rating_key: item?.plex_rating_key != null ? String(item.plex_rating_key) : undefined,
+    }) || "";
+  return {
+    titlePath,
+    moreLikeThisPath: titlePath ? `${titlePath}${TITLE_RELATED_HASH}` : "",
+  };
+}
+
+export function shouldShowNewMovieEndCard({
+  newLook,
+  ended,
+  mediaType,
+  hasError = false,
+}: {
+  newLook: boolean;
+  ended: boolean;
+  mediaType?: string | null;
+  hasError?: boolean;
+}): boolean {
+  return Boolean(newLook && ended && mediaType === "movie" && !hasError);
 }

@@ -474,15 +474,11 @@
   line-height: 1;
 }
 
-:where(:root[data-look="new"])
-  .library-watch:has(.theater-osd.is-visible)
-  .pl-skip-intro {
+:where(:root[data-look="new"]) .library-watch:has(.theater-osd.is-visible) .pl-skip-intro {
   bottom: 184px;
 }
 
-:where(:root[data-look="new"])
-  .library-watch:has(.pl-osd--phone)
-  .pl-skip-intro {
+:where(:root[data-look="new"]) .library-watch:has(.pl-osd--phone) .pl-skip-intro {
   left: 16px;
   bottom: 16px;
   height: 40px;
@@ -757,13 +753,24 @@
   bottom: auto;
 }
 
-/* ---- Up next & Still watching? ------------------------------------------ */
+/* ---- Up next, Still watching? & Movie end card -------------------------- */
 :where(:root[data-look="new"]) .library-watch[data-up-next="card"] video,
-:where(:root[data-look="new"]) .library-watch[data-up-next="still-watching"] video {
+:where(:root[data-look="new"]) .library-watch[data-up-next="still-watching"] video,
+:where(:root[data-look="new"]) .library-watch[data-end-card="movie"] video {
   transform: translate(32px, 96px) scale(0.5);
   transform-origin: 0 0;
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  background: var(--picture-black);
   transition: transform 400ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(:root[data-look="new"]) .library-watch[data-up-next="card"] video,
+  :where(:root[data-look="new"]) .library-watch[data-up-next="still-watching"] video,
+  :where(:root[data-look="new"]) .library-watch[data-end-card="movie"] video {
+    transition: none;
+  }
 }
 
 :where(:root[data-look="new"]) .pl-upnext {
@@ -898,6 +905,193 @@
   flex: 1;
 }
 
+/* ---- Movie end card (same family as Up next) --------------------------- */
+:where(:root[data-look="new"]) .pl-endcard {
+  position: absolute;
+  right: 32px;
+  bottom: 32px;
+  z-index: 6;
+  width: 420px;
+  max-width: calc(100% - 64px);
+  padding: 20px;
+  box-sizing: border-box;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-3);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+:where(:root[data-look="new"]) .pl-endcard-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+:where(:root[data-look="new"]) .pl-endcard-poster {
+  position: relative;
+  flex: none;
+  width: 84px;
+  aspect-ratio: 2 / 3;
+}
+
+:where(:root[data-look="new"]) .pl-endcard-poster .poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius);
+}
+
+:where(:root[data-look="new"]) .pl-endcard-poster .poster-lockup-title {
+  font-size: var(--text-xs);
+}
+
+:where(:root[data-look="new"]) .pl-endcard-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+:where(:root[data-look="new"]) .pl-endcard-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .pl-endcard-meta {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+:where(:root[data-look="new"]) .pl-endcard-rating {
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+:where(:root[data-look="new"]) .pl-endcard-rating-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+:where(:root[data-look="new"]) .pl-endcard .review-star-picker {
+  margin-bottom: 0;
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .pl-endcard .review-star-glyph {
+  color: var(--border-field);
+}
+
+:where(:root[data-look="new"]) .pl-endcard .review-star-glyph.full {
+  color: var(--accent-line);
+}
+
+:where(:root[data-look="new"]) .pl-endcard .review-star-glyph.half {
+  background: linear-gradient(90deg, var(--accent-line) 50%, var(--border-field) 50%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+:where(:root[data-look="new"]) .pl-endcard .review-star-picker:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+:where(:root[data-look="new"]) .pl-endcard .review-star-value {
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .pl-endcard-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-field);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .pl-endcard-save:not(:disabled):hover {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: transparent;
+}
+
+:where(:root[data-look="new"]) .pl-endcard-save:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:where(:root[data-look="new"]) .pl-endcard-save:focus-visible,
+:where(:root[data-look="new"]) .pl-endcard-actions button:focus-visible,
+:where(:root[data-look="new"]) .pl-endcard-conflict-actions button:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+:where(:root[data-look="new"]) .pl-endcard-saved {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--success);
+}
+
+:where(:root[data-look="new"]) .pl-endcard-error {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--danger);
+}
+
+:where(:root[data-look="new"]) .pl-endcard-conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+:where(:root[data-look="new"]) .pl-endcard-conflict-copy {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+:where(:root[data-look="new"]) .pl-endcard-conflict-actions,
+:where(:root[data-look="new"]) .pl-endcard-actions {
+  display: flex;
+  gap: 12px;
+}
+
+:where(:root[data-look="new"]) .pl-endcard-actions .td-btn-primary,
+:where(:root[data-look="new"]) .pl-endcard-actions .td-btn-ghost,
+:where(:root[data-look="new"]) .pl-endcard-conflict-actions .td-btn-primary,
+:where(:root[data-look="new"]) .pl-endcard-conflict-actions .td-btn-ghost {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: var(--text-sm);
+}
+
 :where(:root[data-look="new"]) .pl-upnext-static-badge,
 :where(:root[data-look="new"]) .pl-still-watching-badge {
   display: flex;
@@ -981,11 +1175,17 @@
 }
 
 @media (max-width: 720px) {
-  :where(:root[data-look="new"]) .pl-upnext {
+  :where(:root[data-look="new"]) .pl-upnext,
+  :where(:root[data-look="new"]) .pl-endcard {
     left: 16px;
     right: 16px;
     bottom: 16px;
     width: auto;
+    max-width: none;
+  }
+
+  :where(:root[data-look="new"]) .library-watch[data-end-card="movie"] video {
+    transform: translate(16px, 24px) scale(0.45);
   }
 
   :where(:root[data-look="new"]) .pl-upnext-still {

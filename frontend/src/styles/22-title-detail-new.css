@@ -947,6 +947,7 @@
   flex-direction: column;
   gap: 32px;
   padding-top: 8px;
+  scroll-margin-top: calc(var(--shell-bar-h, 64px) + var(--space-4, 16px));
 }
 
 :where(:root[data-look="new"]) .td-rail-head {
@@ -1168,8 +1169,18 @@
  * (17-poster-depth.css), and the whole card lifts the poster on hover/focus. */
 @media (hover: hover) {
   :where(:root[data-look="new"])
-    :is(.td-rail-card-link, .sr-card__link, .ex-poster-link, .ex-rediscover-card, a):is(:hover, :focus-visible)
-    :is(.td-rail-poster, .sr-card__poster-wrap, .ex-poster-120, .ex-poster-140, .ex-poster-150, .ex-rediscover-poster)
+    :is(.td-rail-card-link, .sr-card__link, .ex-poster-link, .ex-rediscover-card, a):is(
+      :hover,
+      :focus-visible
+    )
+    :is(
+      .td-rail-poster,
+      .sr-card__poster-wrap,
+      .ex-poster-120,
+      .ex-poster-140,
+      .ex-poster-150,
+      .ex-rediscover-poster
+    )
     > .poster {
     transform: translateY(-4px) scale(1.04);
     box-shadow:
@@ -1179,13 +1190,36 @@
   }
 }
 
-:where(:root[data-look="new"]) :is(.td-rail-card-link, .sr-card__link, .ex-poster-link, .ex-rediscover-card, a):focus-visible :is(.td-rail-poster, .sr-card__poster-wrap, .ex-poster-120, .ex-poster-140, .ex-poster-150, .ex-rediscover-poster) > .poster {
+:where(:root[data-look="new"])
+  :is(.td-rail-card-link, .sr-card__link, .ex-poster-link, .ex-rediscover-card, a):focus-visible
+  :is(
+    .td-rail-poster,
+    .sr-card__poster-wrap,
+    .ex-poster-120,
+    .ex-poster-140,
+    .ex-poster-150,
+    .ex-rediscover-poster
+  )
+  > .poster {
   outline: 2px solid var(--accent-line);
   outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(:root[data-look="new"]) :is(.td-rail-card-link, .sr-card__link, .ex-poster-link, .ex-rediscover-card, a):is(:hover, :focus-visible) :is(.td-rail-poster, .sr-card__poster-wrap, .ex-poster-120, .ex-poster-140, .ex-poster-150, .ex-rediscover-poster) > .poster {
+  :where(:root[data-look="new"])
+    :is(.td-rail-card-link, .sr-card__link, .ex-poster-link, .ex-rediscover-card, a):is(
+      :hover,
+      :focus-visible
+    )
+    :is(
+      .td-rail-poster,
+      .sr-card__poster-wrap,
+      .ex-poster-120,
+      .ex-poster-140,
+      .ex-poster-150,
+      .ex-rediscover-poster
+    )
+    > .poster {
     transform: none;
   }
 }
