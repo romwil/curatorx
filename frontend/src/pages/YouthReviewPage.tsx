@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getUserMemory, listUsers } from "../api/client";
+import SettingsPageHeader from "../components/settings/SettingsPageHeader";
+import SettingsPanel from "../components/settings/SettingsPanel";
 
 /**
  * Owner Youth moderation dashboard. Reviews the private memory notes Projectionist
@@ -63,71 +65,72 @@ export default function YouthReviewPage() {
   }, []);
 
   return (
-    <div className="dash-page" data-testid="youth-review-page">
-      <header className="dash-header">
-        <div>
-          <p className="eyebrow">Owner tools</p>
-          <h2 className="dash-title">Youth moderation</h2>
-        </div>
-      </header>
+    <div className="dash-page settings-stack" data-testid="youth-review-page">
+      <SettingsPageHeader title="Youth" testId="youth-review-header">
+        Review curator notes saved for Youth-flagged accounts since Youth mode started.
+      </SettingsPageHeader>
 
-      <p className="youth-review-guard" data-testid="youth-review-guard">
-        Review is limited to accounts flagged as <strong>Youth</strong>, and only shows curator
-        notes saved after the account entered Youth mode. Turning Youth mode on never opens memory
-        from before. Curator memory for Youth accounts is off unless you turn it on in{" "}
-        <strong>Members</strong>, so this list is usually empty. In the app, adult members&rsquo;
-        private memory is not shown to owners. A full household backup, or access to the server
-        itself, does contain everyone&rsquo;s data. Set an account to Youth mode from{" "}
-        <strong>Members</strong>.
-      </p>
-
-      {loading ? (
-        <p className="status status-secondary">Loading accounts…</p>
-      ) : error ? (
-        <p className="dash-panel-error">{error}</p>
-      ) : !users.length ? (
-        <p className="dash-empty" data-testid="youth-review-empty">
-          No Youth-flagged accounts yet. Flag an account as Youth in Household to review its memory here.
+      <SettingsPanel>
+        <p className="youth-review-guard" data-testid="youth-review-guard">
+          Review is limited to accounts flagged as <strong>Youth</strong>, and only shows curator
+          notes saved after the account entered Youth mode. Turning Youth mode on never opens memory
+          from before. Curator memory for Youth accounts is off unless you turn it on in{" "}
+          <strong>Members</strong>, so this list is usually empty. In the app, adult members&rsquo;
+          private memory is not shown to owners. A full household backup, or access to the server
+          itself, does contain everyone&rsquo;s data. Set an account to Youth mode from{" "}
+          <strong>Members</strong>.
         </p>
-      ) : (
-        <div className="youth-review">
-          <nav aria-label="Youth accounts">
-            {users.map((user) => (
-              <button
-                key={user.id}
-                type="button"
-                className={`youth-review-user ${selected?.id === user.id ? "is-active" : ""}`}
-                data-testid={`youth-review-user-${user.id}`}
-                onClick={() => loadNotes(user)}
-              >
-                <strong>{user.display_name || user.preferred_name || user.id}</strong>
-              </button>
-            ))}
-          </nav>
-          <section data-testid="youth-review-notes">
-            {!selected ? (
-              <p className="status status-secondary">Select a Youth account to review its memory.</p>
-            ) : notesLoading ? (
-              <p className="status status-secondary">Loading memory…</p>
-            ) : notesError ? (
-              <p className="dash-panel-error">{notesError}</p>
-            ) : !notes.length ? (
-              <p className="dash-empty" data-testid="youth-review-notes-empty">
-                No memory notes saved for {selected.display_name || "this account"} since Youth mode
-                started.
-                {memoryEnabled === false ? " Curator memory is off for Youth accounts." : ""}
-              </p>
-            ) : (
-              notes.map((note) => (
-                <article key={note.id} className="youth-review-note">
-                  <p className="youth-review-note-kind">{note.kind || "note"}</p>
-                  <p>{note.text}</p>
-                </article>
-              ))
-            )}
-          </section>
-        </div>
-      )}
+      </SettingsPanel>
+
+      <SettingsPanel title="Youth accounts">
+        {loading ? (
+          <p className="status status-secondary">Loading accounts…</p>
+        ) : error ? (
+          <p className="dash-panel-error">{error}</p>
+        ) : !users.length ? (
+          <p className="dash-empty" data-testid="youth-review-empty">
+            No Youth-flagged accounts yet. Flag an account as Youth in Household to review its memory here.
+          </p>
+        ) : (
+          <div className="youth-review">
+            <nav aria-label="Youth accounts">
+              {users.map((user) => (
+                <button
+                  key={user.id}
+                  type="button"
+                  className={`youth-review-user ${selected?.id === user.id ? "is-active" : ""}`}
+                  data-testid={`youth-review-user-${user.id}`}
+                  onClick={() => loadNotes(user)}
+                >
+                  <strong>{user.display_name || user.preferred_name || user.id}</strong>
+                </button>
+              ))}
+            </nav>
+            <section data-testid="youth-review-notes">
+              {!selected ? (
+                <p className="status status-secondary">Select a Youth account to review its memory.</p>
+              ) : notesLoading ? (
+                <p className="status status-secondary">Loading memory…</p>
+              ) : notesError ? (
+                <p className="dash-panel-error">{notesError}</p>
+              ) : !notes.length ? (
+                <p className="dash-empty" data-testid="youth-review-notes-empty">
+                  No memory notes saved for {selected.display_name || "this account"} since Youth mode
+                  started.
+                  {memoryEnabled === false ? " Curator memory is off for Youth accounts." : ""}
+                </p>
+              ) : (
+                notes.map((note) => (
+                  <article key={note.id} className="youth-review-note">
+                    <p className="youth-review-note-kind">{note.kind || "note"}</p>
+                    <p>{note.text}</p>
+                  </article>
+                ))
+              )}
+            </section>
+          </div>
+        )}
+      </SettingsPanel>
     </div>
   );
 }

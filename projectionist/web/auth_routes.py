@@ -332,6 +332,19 @@ def register_auth_routes(app):
             updates["ui_new_look"] = bool(payload.ui_new_look)
         if "play_through_just_for_me" in fields_set:
             updates["play_through_just_for_me"] = bool(payload.play_through_just_for_me)
+        if "playback" in fields_set and payload.playback is not None:
+            pb_fields = (
+                getattr(payload.playback, "model_fields_set", None)
+                or getattr(payload.playback, "__fields_set__", None)
+                or set()
+            )
+            pb_patch = {
+                key: getattr(payload.playback, key)
+                for key in pb_fields
+                if getattr(payload.playback, key) is not None
+            }
+            if pb_patch:
+                updates["playback"] = pb_patch
         if payload.clear_weather_location:
             updates["weather_location"] = None
         elif any(key in fields_set for key in ("weather_place", "weather_lat", "weather_lon")):

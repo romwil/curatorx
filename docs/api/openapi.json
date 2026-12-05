@@ -182,6 +182,16 @@
             ],
             "title": "Play Through Just For Me"
           },
+          "playback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaybackPrefsPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "preferred_name": {
             "anyOf": [
               {
@@ -621,6 +631,122 @@
           }
         },
         "title": "PairRotatePayload",
+        "type": "object"
+      },
+      "PlaybackPrefsPayload": {
+        "description": "Partial patch for a member's playback defaults via ``PATCH /api/auth/me``.",
+        "properties": {
+          "audio_language": {
+            "anyOf": [
+              {
+                "pattern": "^(original|[a-z]{2,3})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Language"
+          },
+          "autoplay_next": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autoplay Next"
+          },
+          "default_quality": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "original",
+                  "2160p",
+                  "1080p",
+                  "720p",
+                  "480p"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Quality"
+          },
+          "still_watching_after": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Watching After"
+          },
+          "subtitle_language": {
+            "anyOf": [
+              {
+                "pattern": "^(auto|[a-z]{2,3})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle Language"
+          },
+          "subtitle_position": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bottom",
+                  "top"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle Position"
+          },
+          "subtitle_size": {
+            "anyOf": [
+              {
+                "enum": [
+                  "small",
+                  "medium",
+                  "large"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle Size"
+          },
+          "subtitles_default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitles Default"
+          }
+        },
+        "title": "PlaybackPrefsPayload",
         "type": "object"
       },
       "PlaybackProgressPayload": {

@@ -77,6 +77,7 @@ from projectionist.library.search import row_to_title_card
 from projectionist.library.titles import get_title_detail
 from projectionist.watch_tracker.api import register_watch_tracker_routes
 from projectionist.watch_tracker.live_sessions import LiveSessionPoller
+from projectionist.web.playback_prefs import PlaybackPrefsPayload
 from projectionist.models.schemas import (
     ActionConfirmRequest,
     ActiveLensPayload,
@@ -825,6 +826,7 @@ class AuthMeUpdatePayload(BaseModel):
     play_through_just_for_me: Optional[bool] = None
     # The "New look" switch (redesigned UI). Owner-only for now.
     ui_new_look: Optional[bool] = None
+    playback: Optional[PlaybackPrefsPayload] = None
 
 
 class RecommendPayload(BaseModel):

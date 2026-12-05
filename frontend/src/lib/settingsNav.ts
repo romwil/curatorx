@@ -1,7 +1,7 @@
 /**
  * Settings rail destinations — desktop rail + mobile drawer on `/settings/*`,
  * grouped as design/specs/settings-admin.md draws them: You · Lists · Devices ·
- * Privacy. ("Playback" and "Your curator" join the You group when their pages land.)
+ * Privacy. ("Your curator" joins the You group when its page lands.)
  */
 
 export type SettingsNavLink = { to: string; id: string; label: string; end?: boolean };
@@ -13,6 +13,7 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
     label: "You",
     links: [
       { to: "/settings/profile", id: "profile", label: "Profile" },
+      { to: "/settings/playback", id: "playback", label: "Playback" },
       { to: "/settings/notifications", id: "notifications", label: "Notifications" },
       { to: "/settings/taste", id: "taste", label: "Taste" },
     ],

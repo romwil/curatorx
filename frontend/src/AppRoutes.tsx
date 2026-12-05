@@ -20,6 +20,7 @@ const HelpPage = lazy(() => import("./pages/HelpPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 const SettingsLayout = lazy(() => import("./layouts/SettingsLayout"));
 const ProfilePage = lazy(() => import("./pages/settings/ProfilePage"));
+const PlaybackSettingsPage = lazy(() => import("./pages/settings/PlaybackSettingsPage"));
 const VoicePage = lazy(() => import("./pages/settings/VoicePage"));
 const WatchlistSettingsPage = lazy(() => import("./pages/settings/WatchlistSettingsPage"));
 const ListsSettingsPage = lazy(() => import("./pages/settings/ListsSettingsPage"));
@@ -172,7 +173,7 @@ export default function AppRoutes() {
       <Route path="/settings" element={<SettingsLayout />}>
         <Route index element={<Navigate to="profile" replace />} />
         <Route path="profile" element={<ProfilePage />} />
-        <Route path="playback" element={<Navigate to="/admin/playback" replace />} />
+        <Route path="playback" element={<PlaybackSettingsPage />} />
         <Route path="profile/playback" element={<Navigate to="/admin/playback" replace />} />
         <Route path="voice" element={<VoicePage />} />
         <Route path="taste" element={<TasteSettingsPage />} />

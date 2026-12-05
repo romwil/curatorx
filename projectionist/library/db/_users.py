@@ -300,9 +300,10 @@ class UsersAuthMixin:
         email_muted_kinds: Any = ...,
         play_through_just_for_me: Any = ...,
         ui_new_look: Any = ...,
+        playback: Any = ...,
     ) -> Dict[str, Any]:
         with self.connect() as conn:
-            existing = conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+            existing = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
             if existing is None:
                 raise ValueError("User not found")
             cols = self._table_columns(conn, "users")
@@ -387,6 +388,16 @@ class UsersAuthMixin:
             if ui_new_look is not ... and "ui_new_look" in cols:
                 updates.append("ui_new_look = ?")
                 params.append(1 if ui_new_look else 0)
+            if playback is not ... and "playback_prefs_json" in cols:
+                from projectionist.web.playback_prefs import merge_playback_prefs
+
+                existing_keys = set(existing.keys()) if hasattr(existing, "keys") else set()
+                current_raw = (
+                    existing["playback_prefs_json"] if "playback_prefs_json" in existing_keys else None
+                )
+                merged_pb = merge_playback_prefs(current_raw, playback or {})
+                updates.append("playback_prefs_json = ?")
+                params.append(json.dumps(merged_pb, sort_keys=True) if merged_pb else None)
             if email_muted_kinds is not ... and "email_muted_kinds" in cols:
                 from projectionist.mail.unsubscribe import PROGRAM_LABELS
 
@@ -700,6 +711,12 @@ class UsersAuthMixin:
             elif cleaned_default_page in {"auto", "explore"}:
                 default_page = "explore"
         from projectionist.mail.unsubscribe import email_muted_kinds
+        from projectionist.web.playback_prefs import resolve_playback_prefs
+
+        playback = resolve_playback_prefs(
+            row["playback_prefs_json"] if "playback_prefs_json" in keys else None,
+            is_youth=is_youth,
+        )
 
         return {
             "id": str(row["id"]),
@@ -738,6 +755,7 @@ class UsersAuthMixin:
                 "play_through_just_for_me" in keys and bool(int(row["play_through_just_for_me"] or 0))
             ),
             "ui_new_look": "ui_new_look" in keys and bool(int(row["ui_new_look"] or 0)),
+            "playback": playback,
             "session_epoch": (
                 int(row["session_epoch"])
                 if "session_epoch" in keys and row["session_epoch"] is not None

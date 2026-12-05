@@ -23,6 +23,8 @@ import threading
 import time
 from dataclasses import dataclass
 from urllib.parse import quote, urlencode
+
+from projectionist.web.playback_prefs import default_playback_prefs, resolve_playback_prefs
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
 
@@ -144,6 +146,7 @@ class CurrentUser:
     default_page: str = "explore"
     play_through_just_for_me: bool = False
     ui_new_look: bool = False
+    playback: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -173,6 +176,11 @@ class CurrentUser:
             "default_page": self.default_page,
             "play_through_just_for_me": self.play_through_just_for_me,
             "ui_new_look": self.ui_new_look,
+            "playback": (
+                dict(self.playback)
+                if self.playback is not None
+                else default_playback_prefs(is_youth=self.is_youth)
+            ),
         }
 
 
@@ -250,6 +258,10 @@ def row_to_current_user(row) -> CurrentUser:
         "play_through_just_for_me" in keys and bool(int(row["play_through_just_for_me"] or 0))
     )
     ui_new_look = "ui_new_look" in keys and bool(int(row["ui_new_look"] or 0))
+    playback = resolve_playback_prefs(
+        row["playback_prefs_json"] if "playback_prefs_json" in keys else None,
+        is_youth=is_youth,
+    )
     user_id = str(row["id"])
     return CurrentUser(
         id=user_id,
@@ -278,6 +290,7 @@ def row_to_current_user(row) -> CurrentUser:
         weather_lon=weather_lon,
         play_through_just_for_me=play_through_just_for_me,
         ui_new_look=ui_new_look,
+        playback=playback,
     )
 
 

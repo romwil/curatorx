@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getAdminLogs } from "../api/client";
+import StatusPill from "../components/kit/StatusPill";
 
 const LEVELS = [
   { value: "", label: "All levels" },
@@ -231,11 +232,10 @@ export default function LogsPage() {
 
   return (
     <div className="logs-page" data-testid="logs-page">
-      <header className="dash-header">
+      <header className="dash-header settings-page-header" data-testid="logs-header">
         <div>
-          <p className="eyebrow">Owner tools</p>
-          <h2 className="dash-title">Application logs</h2>
-          <p className="dash-subtitle">
+          <h1 className="settings-page-title">Logs</h1>
+          <p className="settings-page-lead">
             Live tail of the durable app log. Filter by level or logger; auto-scroll pauses when you
             scroll up.
           </p>
@@ -324,8 +324,7 @@ export default function LogsPage() {
           </button>
         </form>
         <p className="logs-meta" data-testid="logs-meta">
-          <span className={streaming ? "logs-live-dot logs-live-dot-on" : "logs-live-dot"} />
-          {streaming ? "Live" : "Idle"}
+          <StatusPill tone={streaming ? "ok" : "mut"}>{streaming ? "Live" : "Idle"}</StatusPill>
           {path ? (
             <>
               {" · "}

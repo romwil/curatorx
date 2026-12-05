@@ -430,6 +430,14 @@ def _play_through_just_for_me(db: "SchemaMigrationsMixin", conn: sqlite3.Connect
         )
 
 
+def _playback_prefs(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
+    """Per-member playback defaults (Settings -> Playback)."""
+    del db
+    columns = {str(row[1]) for row in conn.execute("PRAGMA table_info(users)")}
+    if "playback_prefs_json" not in columns:
+        conn.execute("ALTER TABLE users ADD COLUMN playback_prefs_json TEXT")
+
+
 def _subtitle_state(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
     """Per-title household subtitle ledger so a backfill resumes after a restart."""
     del db
@@ -729,7 +737,8 @@ def _build_migrations() -> List[Migration]:
         (77, "household_messages", _household_messages),
         (78, "device_code_sign_in", _device_code_sign_in),
         (79, "user_notification_prefs", _user_notification_prefs),
-        (80, "invite_curator", _invite_curator),
+        (80, "playback_prefs", _playback_prefs),
+        (81, "invite_curator", _invite_curator),
     ]
 
 
