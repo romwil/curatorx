@@ -113,6 +113,9 @@ class EngineSession:
     library_fallback: bool = False
     library_session_id: str = ""
     prepare_frozen_ms: Optional[int] = None
+    # Last playlist, segment or progress request: the Health page counts a
+    # play as "playing now" while this is recent.
+    last_activity_at: float = 0.0
     clock: Any = field(default=time.time, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -168,6 +171,20 @@ def reset_engine_sessions() -> None:
         _SESSIONS.clear()
 
 
+def active_engine_sessions(*, now: Optional[float] = None, window_s: float = 120.0) -> list[EngineSession]:
+    """Engine plays that fetched media or reported progress in the last ``window_s``."""
+    now = time.time() if now is None else float(now)
+    with _LOCK:
+        sessions = list(_SESSIONS.values())
+    return [
+        session
+        for session in sessions
+        if session.playable
+        and not session.cancelled
+        and max(float(session.last_activity_at or 0.0), float(session.created_at or 0.0)) >= now - window_s
+    ]
+
+
 def get_engine_session(session_id: str, *, user_id: str = "") -> EngineSession:
     with _LOCK:
         session = _SESSIONS.get(str(session_id or "").strip())
@@ -189,7 +206,9 @@ def renew_media_token(session: EngineSession) -> None:
     """Keep the same path token alive while this play is still moving."""
     if session.cancelled:
         return
-    session.token_expires_at = float(session.clock()) + float(session.token_ttl_s)
+    now = float(session.clock())
+    session.token_expires_at = now + float(session.token_ttl_s)
+    session.last_activity_at = now
 
 
 def session_for_token(session_id: str, token: str) -> EngineSession:
