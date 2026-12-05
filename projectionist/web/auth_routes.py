@@ -345,6 +345,37 @@ def register_auth_routes(app):
             }
             if pb_patch:
                 updates["playback"] = pb_patch
+        if "curator_id" in fields_set or "default_persona_id" in fields_set:
+            if (
+                "curator_id" in fields_set
+                and "default_persona_id" in fields_set
+                and str(payload.curator_id or "").strip()
+                != str(payload.default_persona_id or "").strip()
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Conflicting curator_id and default_persona_id values.",
+                )
+            requested_curator = (
+                payload.curator_id
+                if "curator_id" in fields_set
+                else payload.default_persona_id
+            )
+            from projectionist.persona.curators import (
+                CuratorLockedError,
+                CuratorSelectionError,
+                validate_member_curator_update,
+            )
+
+            try:
+                updates["default_persona_id"] = validate_member_curator_update(
+                    requested_curator,
+                    is_youth=bool(user.is_youth),
+                )
+            except CuratorLockedError as error:
+                raise HTTPException(status_code=403, detail=str(error)) from error
+            except CuratorSelectionError as error:
+                raise HTTPException(status_code=400, detail=str(error)) from error
         if payload.clear_weather_location:
             updates["weather_location"] = None
         elif any(key in fields_set for key in ("weather_place", "weather_lat", "weather_lon")):

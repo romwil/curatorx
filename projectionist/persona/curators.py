@@ -55,6 +55,10 @@ class CuratorSelectionError(ValueError):
     """Raised when a requested curator is unknown or disallowed for an invite."""
 
 
+class CuratorLockedError(CuratorSelectionError):
+    """Raised when a Youth member attempts to change their owner-assigned curator."""
+
+
 def _avatar_initial(name: str) -> str:
     cleaned = str(name or "").strip()
     if cleaned.lower().startswith("the "):
@@ -166,3 +170,25 @@ def resolve_curator_id_for_invite(
     if owner_choice and is_known_curator(owner_choice):
         return owner_choice
     return DEFAULT_CURATOR_ID
+
+
+def validate_member_curator_update(
+    curator_id: Optional[str],
+    *,
+    is_youth: bool,
+) -> str:
+    """Validate a member's self-service curator update via ``PATCH /api/auth/me``.
+
+    Youth accounts use the curator set by the household owner and cannot switch
+    curators themselves. Adult/owner accounts may choose any built-in curator
+    from the public roster exposed by ``GET /api/curators``.
+    """
+    if is_youth:
+        raise CuratorLockedError(
+            "Youth accounts use the curator set by the household owner."
+        )
+    cleaned = str(curator_id or "").strip()
+    if not is_known_curator(cleaned):
+        raise CuratorSelectionError("Unknown curator selection")
+    return cleaned
+

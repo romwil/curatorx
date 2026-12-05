@@ -11,8 +11,13 @@ describe("settingsNav", () => {
     const labels = Object.fromEntries(SETTINGS_NAV.map((item) => [item.id, item.label]));
     assert.equal(labels.profile, "Profile");
     assert.equal(labels.playback, "Playback");
-    assert.equal(labels.taste, "Taste");
     assert.equal(labels.notifications, "Notifications");
+    assert.equal(labels.curator, "Your curator");
+    assert.equal(labels.taste, "Taste");
+    assert.deepEqual(
+      SETTINGS_NAV_GROUPS[0].links.map((item) => item.id),
+      ["profile", "playback", "notifications", "curator", "taste"],
+    );
     assert.equal(labels.watchlist, "Watchlist");
     assert.equal(labels.lists, "Lists");
     assert.equal(labels.privacy, "Privacy & data");
