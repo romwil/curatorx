@@ -33,6 +33,11 @@ OUT = ROOT / "frontend/src/assets/fonts/material-symbols-outlined-subset.woff2"
 ICONS = sorted(
     {
         "add_circle",
+        # Bell panel (design/specs/system.md §1)
+        "person_add",
+        "shield_person",
+        "thumb_up",
+        "calendar_month",
         "admin_panel_settings",
         "archive",
         "arrow_forward",
