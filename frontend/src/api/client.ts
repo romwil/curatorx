@@ -2927,11 +2927,16 @@ export async function downloadLiveChannelSubtitles(channelId: string, body: Json
   });
 }
 
-export async function getLibraryItemSubtitles(ratingKey: string) {
+export async function getLibraryItemSubtitles(
+  ratingKey: string,
+): Promise<import("./types").LibrarySubtitlesResponse> {
   return api(`/library/items/${encodeURIComponent(ratingKey)}/subtitles`);
 }
 
-export async function downloadLibraryItemSubtitles(ratingKey: string, body: JsonObject = {}) {
+export async function downloadLibraryItemSubtitles(
+  ratingKey: string,
+  body: JsonObject = {},
+): Promise<import("./types").LibrarySubtitlesResponse> {
   return api(`/library/items/${encodeURIComponent(ratingKey)}/subtitles/download`, {
     method: "POST",
     body: JSON.stringify({

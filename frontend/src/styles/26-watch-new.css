@@ -584,8 +584,17 @@
 }
 
 :where(:root[data-look="new"]) .pl-row-source {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.3;
+}
+
+:where(:root[data-look="new"]) .pl-row-source-note {
+  font-size: 11px;
 }
 
 :where(:root[data-look="new"]) .pl-note {

@@ -69,6 +69,7 @@ def declined_engine_session(rating_key: str) -> dict[str, Any]:
         "profile": "",
         "source_reason": "",
         "provider": "",
+        "subtitle_tracks": [],
     }
 
 
@@ -118,6 +119,7 @@ class EngineSession:
     # Last playlist, segment or progress request: the Health page counts a
     # play as "playing now" while this is recent.
     last_activity_at: float = 0.0
+    subtitle_tracks: list[dict[str, Any]] = field(default_factory=list)
     clock: Any = field(default=time.time, repr=False, compare=False)
     # Multi-audio alternate renditions (on-demand copy or audio-only transcode).
     source_path: Optional[Path] = field(default=None, repr=False, compare=False)
@@ -193,6 +195,7 @@ class EngineSession:
             "provider": self.provider,
             "audio_tracks": audio_tracks,
             "selected_audio_stream_id": self.selected_audio_stream_id or "",
+            "subtitle_tracks": list(self.subtitle_tracks),
         }
         if self.library_session_id:
             body["library_session_id"] = self.library_session_id
@@ -686,6 +689,11 @@ def open_engine_session(
         selected_audio_stream_id=initial_audio.track_id if initial_audio else "",
         audio_runner=runner,
         audio_ffmpeg=ffmpeg,
+        subtitle_tracks=[
+            caption.to_public_dict()
+            for caption in (captions or [])
+            if hasattr(caption, "to_public_dict")
+        ],
     )
     if playable:
         directory = Path(data_dir) / "engine" / "sessions" / session.session_id
