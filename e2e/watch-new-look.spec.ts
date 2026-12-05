@@ -289,7 +289,7 @@ test.describe("Watch controls, New look", () => {
   test("the ? sheet lists the Player keys", async ({ page }) => {
     await stubWatch(page);
     await page.goto("/chat");
-    await expect(page.getByPlaceholder(/Describe what/)).toBeVisible();
+    await expect(page.getByTestId("composer-input")).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("?");
     await expect(page.getByTestId("keyboard-help-player")).toContainText("Hold Shift");
