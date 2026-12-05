@@ -1,8 +1,9 @@
 import { Link, useLocation } from "react-router-dom";
 import AppNav, { AppNavToggle } from "../AppNav";
 import ProjectionistBrand from "./ProjectionistBrand";
-import InboxBadgeButton from "./InboxBadgeButton";
+import BellMenu from "../BellMenu";
 import UserMenu from "../UserMenu";
+import OfflineBar from "../OfflineBar";
 import { ROUTES } from "../../lib/backNav.js";
 import {
   buildPrimaryNavItems,
@@ -131,12 +132,11 @@ export default function PrimaryTopbar({
               const classNames = `app-topbar-icon${active ? " is-active" : ""}`;
               if ((item as any).kind === "inbox") {
                 return (
-                  <InboxBadgeButton
+                  <BellMenu
                     key={(item as any).id}
                     unreadCount={inboxUnreadCount}
-                    to={(item as any).to}
+                    isOwner={isOwner}
                     className={classNames}
-                    active={active}
                   />
                 );
               }
@@ -176,6 +176,7 @@ export default function PrimaryTopbar({
           </div>
         </div>
       </header>
+      <OfflineBar classic />
     </>
   );
 }

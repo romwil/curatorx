@@ -1,39 +1,43 @@
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { dismissToast, toast } from "../lib/toast";
+
 type UndoToastProps = {
-  message?: React.ReactNode;
+  message?: ReactNode;
   undoLabel?: string;
-  onUndo?: (...args: any[]) => void;
-  onDismiss?: (...args: any[]) => void;
+  onUndo?: () => void;
+  onDismiss?: () => void;
 };
 
-/** Short-lived undo toast (e.g. after deleting a chat thread). */
-export default function UndoToast({
-  message,
-  undoLabel = "Undo",
-  onUndo,
-  onDismiss,
-}: UndoToastProps) {
-  if (!message) return null;
-  return (
-    <div
-      className="undo-toast"
-      data-testid="undo-toast"
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-    >
-      <span className="undo-toast-message">{message}</span>
-      <div className="undo-toast-actions">
-        {onUndo ? (
-          <button type="button" className="ghost" data-testid="undo-toast-undo" onClick={onUndo}>
-            {undoLabel}
-          </button>
-        ) : null}
-        {onDismiss ? (
-          <button type="button" className="ghost" data-testid="undo-toast-dismiss" onClick={onDismiss}>
-            Dismiss
-          </button>
-        ) : null}
-      </div>
-    </div>
-  );
+const UNDO_TOAST_ID = "undo-toast";
+
+/**
+ * Short-lived undo (e.g. after deleting a chat thread), shown in the one toast
+ * stack. The caller owns the timing, so the toast stays until it is cleared.
+ */
+export default function UndoToast({ message, undoLabel = "Undo", onUndo, onDismiss }: UndoToastProps) {
+  const undoRef = useRef(onUndo);
+  const dismissRef = useRef(onDismiss);
+  useLayoutEffect(() => {
+    undoRef.current = onUndo;
+    dismissRef.current = onDismiss;
+  });
+  const hasUndo = Boolean(onUndo);
+
+  useEffect(() => {
+    if (!message) return undefined;
+    toast({
+      id: UNDO_TOAST_ID,
+      text: message,
+      sticky: true,
+      actionLabel: hasUndo ? undoLabel : undefined,
+      onAction: () => undoRef.current?.(),
+      onClose: () => dismissRef.current?.(),
+      testId: "undo-toast",
+      actionTestId: "undo-toast-undo",
+      closeTestId: "undo-toast-dismiss",
+    });
+    return () => dismissToast(UNDO_TOAST_ID);
+  }, [message, undoLabel, hasUndo]);
+
+  return null;
 }

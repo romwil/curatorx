@@ -51,15 +51,15 @@ describe("poster trailer lookup", () => {
     );
   });
 
-  it("poster control uses the shared menu-action-flash toast in both themes", () => {
+  it("poster control uses the shared toast in both themes", () => {
     const overlay = readFileSync(join(root, "components/PosterOverlayControls.tsx"), "utf8");
-    const css = readFileSync(join(root, "styles/07-persona-editorial.css"), "utf8");
+    const css = readFileSync(join(root, "styles/30-toast.css"), "utf8");
     const tokens = readFileSync(join(root, "styles/01-tokens.css"), "utf8");
     assert.match(overlay, /trailerLookupOutcome/);
     assert.match(overlay, /setTrailerLoading\(false\)/);
-    assert.match(overlay, /className="menu-action-flash"/);
-    assert.match(css, /\.menu-action-flash\s*\{[^}]*color:\s*var\(--text\)/s);
-    assert.match(css, /\.menu-action-flash\s*\{[^}]*background:\s*var\(--surface-raised/s);
+    assert.match(overlay, /toast\(\{ id: `\$\{testPrefix\}-trailer-flash`/);
+    assert.match(css, /\.toast\s*\{[^}]*color:\s*var\(--text\)/s);
+    assert.match(css, /\.toast\s*\{[^}]*background:\s*var\(--surface-raised/s);
     assert.match(tokens, /html\[data-theme="lights-down"\][\s\S]*?--text:\s*#f2eae3/);
     assert.match(tokens, /html\[data-theme="lights-up"\][\s\S]*?--text:\s*#1f1a17/);
     assert.match(tokens, /html\[data-theme="lights-down"\][\s\S]*?--surface-raised:\s*#24201e/);
