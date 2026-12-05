@@ -201,6 +201,79 @@
   border-color: var(--accent-line);
 }
 
+:where(:root[data-look="new"]) .pl-settings-panel {
+  min-width: 268px;
+  max-height: min(74vh, 520px);
+  overflow-y: auto;
+}
+
+:where(:root[data-look="new"]) .pl-quality-section {
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+:where(:root[data-look="new"]) .pl-quality-summary {
+  margin: 0 12px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+:where(:root[data-look="new"]) .pl-quality-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:where(:root[data-look="new"]) .pl-quality-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .pl-quality-option:hover:not(:disabled),
+:where(:root[data-look="new"]) .pl-quality-option.is-selected {
+  background: var(--surface-2);
+}
+
+:where(:root[data-look="new"]) .pl-quality-option:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+:where(:root[data-look="new"]) .pl-quality-option-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:where(:root[data-look="new"]) .pl-quality-option-meta {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+:where(:root[data-look="new"]) .pl-quality-error {
+  margin: 6px 10px 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface-2));
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 /* ---- Speed chip and skip flash ----------------------------------------- */
 :where(:root[data-look="new"]) .pl-speed-chip {
   position: absolute;

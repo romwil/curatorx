@@ -20,6 +20,7 @@ import {
 } from "../../lib/watchNew";
 import type { CuratorPanelContext } from "../../lib/curatorPanel";
 import type { SubtitleStyle, WatchTitleBlock } from "../../lib/watchNew";
+import type { PlaybackQualityMetadata } from "../../api/types";
 import { formatAudioTrackLabel } from "../../lib/audioTracks";
 import type { AudioTrack } from "../../lib/audioTracks";
 import type { SubtitleTrack } from "./SubtitlePicker";
@@ -90,6 +91,12 @@ export type LibraryPlayerOsdNewProps = {
   onToggleBlackFrame?: () => void;
   onSelectSubtitle: (track: Pick<SubtitleTrack, "index"> | SubtitleTrack) => void;
   onDelayChange?: (value: number) => void;
+  quality?: PlaybackQualityMetadata | null;
+  autoQuality?: boolean;
+  qualitySwitching?: boolean;
+  qualityError?: string;
+  onSelectQuality?: (qualityId: string) => void;
+  onSelectAutoQuality?: () => void;
 };
 
 function Icon({ name }: { name: string }) {
@@ -168,6 +175,12 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
     onToggleBlackFrame,
     onSelectSubtitle,
     onDelayChange,
+    quality,
+    autoQuality = false,
+    qualitySwitching = false,
+    qualityError = "",
+    onSelectQuality,
+    onSelectAutoQuality,
   } = props;
   const trackRef = useRef<HTMLLabelElement | null>(null);
   const [hover, setHover] = useState<{ ms: number; pct: number } | null>(null);
@@ -667,13 +680,89 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
                 onClick={() => toggle("settings")}
                 aria-label="Settings"
                 aria-expanded={panel === "settings"}
-                aria-haspopup="menu"
+                aria-haspopup="true"
                 data-testid="pl-settings"
               >
                 <Icon name="settings" />
               </button>
               {panel === "settings" ? (
-                <div className="pl-menu pl-menu--up" role="menu" data-testid="pl-settings-menu">
+                <section
+                  className="pl-menu pl-menu--up pl-settings-panel"
+                  aria-label="Playback settings"
+                  data-testid="pl-settings-menu"
+                >
+                  {quality && onSelectQuality ? (
+                    <div className="pl-quality-section" data-testid="pl-quality-section">
+                      <p className="pl-menu-label">Quality</p>
+                      <p className="pl-quality-summary" data-testid="pl-quality-summary">
+                        {qualitySwitching ? "Switching quality…" : quality.summary}
+                      </p>
+                      <div
+                        className="pl-quality-list"
+                        role="radiogroup"
+                        aria-label="Playback quality"
+                        aria-busy={qualitySwitching ? "true" : undefined}
+                        data-testid="pl-quality-list"
+                      >
+                        {onSelectAutoQuality ? (
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={autoQuality}
+                            className={`pl-quality-option${autoQuality ? " is-selected" : ""}`}
+                            disabled={qualitySwitching}
+                            onClick={onSelectAutoQuality}
+                            data-testid="pl-quality-auto"
+                          >
+                            <span className="pl-row-check">
+                              {autoQuality ? <Icon name="check" /> : null}
+                            </span>
+                            <span className="pl-quality-option-label">Auto</span>
+                            <span className="pl-quality-option-meta">
+                              {autoQuality && quality.current !== "original"
+                                ? quality.available.find((s) => s.id === quality.current)
+                                    ?.short_label || quality.current
+                                : "Adapts on stalls"}
+                            </span>
+                          </button>
+                        ) : null}
+                        {quality.available.map((step) => {
+                          const selected = !autoQuality && quality.current === step.id;
+                          return (
+                            <button
+                              key={step.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              className={`pl-quality-option${selected ? " is-selected" : ""}`}
+                              disabled={qualitySwitching}
+                              onClick={() => onSelectQuality(step.id)}
+                              data-testid={`pl-quality-${step.id}`}
+                            >
+                              <span className="pl-row-check">
+                                {selected ? <Icon name="check" /> : null}
+                              </span>
+                              <span className="pl-quality-option-label">{step.label}</span>
+                              {step.id === "original" && quality.source_summary ? (
+                                <span className="pl-quality-option-meta">
+                                  {quality.source_summary}
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {qualityError ? (
+                        <p
+                          className="pl-quality-error"
+                          role="alert"
+                          data-testid="pl-quality-error"
+                        >
+                          {qualityError}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <p className="pl-menu-label">Playback speed</p>
                   <div className="pl-speeds" role="radiogroup" aria-label="Playback speed">
                     {PLAYBACK_SPEEDS.map((rate) => (
@@ -692,7 +781,6 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
                   </div>
                   <button
                     type="button"
-                    role="menuitem"
                     onClick={onToggleBlackFrame}
                     data-testid="library-black-frame"
                   >
@@ -701,7 +789,6 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
                   {popOutOfWindow ? (
                     <button
                       type="button"
-                      role="menuitem"
                       onClick={() => {
                         onOpenPopout?.();
                         onPanel("");
@@ -712,7 +799,6 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
                   ) : null}
                   {plexHref ? (
                     <a
-                      role="menuitem"
                       href={plexHref}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -721,7 +807,7 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
                       Open in Plex
                     </a>
                   ) : null}
-                </div>
+                </section>
               ) : null}
             </div>
             {showPip ? (

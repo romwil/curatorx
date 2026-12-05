@@ -14,7 +14,9 @@ import {
   progressLibraryPlayback,
   seekLibraryPlayback,
   setEnginePlaybackAudio,
+  setEnginePlaybackQuality,
   setLibraryPlaybackAudio,
+  setLibraryPlaybackQuality,
   setLibraryPlaybackSubtitles,
   requestPreparedCopy,
   setLibraryItemWatched,
@@ -27,9 +29,19 @@ import {
   chooseWebPlayback,
   detectBrowserPlaybackProfile,
   enginePlaybackClock,
+  engineSessionForPlayer,
   evaluateEngineResumeHold,
   settleEngineFirstFrame,
 } from "../../lib/enginePlayback";
+import {
+  createAutoStallTracker,
+  formatQualityStepDownToast,
+  nextLowerQualityStep,
+  normalizeQualityMetadata,
+  readAutoQualityPreference,
+  writeAutoQualityPreference,
+} from "../../lib/qualityMenu";
+import { toast } from "../../lib/toast";
 import { isCompactPlayViewport, isPhonePlayViewport } from "../../lib/chatLayout.js";
 import { useTitleDetail } from "../../hooks/useTitleDetail";
 import EndCardRatingPrompt from "./EndCardRatingPrompt";
@@ -294,8 +306,20 @@ export default function LibraryPlayer({
   /** Latest skip/toggle so the window key listener does not close over a stale render. */
   const playKeyRef = useRef<any>({ skipBy: () => {}, togglePlayback: () => {} });
   const [session, setSession] = useState<any>(null);
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
+  const [autoQuality, setAutoQuality] = useState<boolean>(() =>
+    readAutoQualityPreference({ phone: isPhonePlayViewport() }),
+  );
+  const [qualitySwitching, setQualitySwitching] = useState(false);
+  const [qualityError, setQualityError] = useState("");
+  const autoQualityRef = useRef(autoQuality);
+  autoQualityRef.current = autoQuality;
+  const qualitySwitchingRef = useRef(false);
+  const autoSteppedDownRef = useRef(false);
+  const stallTrackerRef = useRef(createAutoStallTracker());
+  const recordAutoStallRef = useRef<() => void>(() => {});
   const [resumeOpen, setResumeOpen] = useState(false);
   const [ended, setEnded] = useState(false);
   const [endNote, setEndNote] = useState("");
@@ -433,6 +457,12 @@ export default function LibraryPlayer({
     engineReadyAtRef.current = 0;
     engineClockSessionRef.current = "";
     seekTimelineOriginRef.current = 0;
+    setAutoQuality(readAutoQualityPreference({ phone: isPhonePlayViewport() }));
+    setQualitySwitching(false);
+    setQualityError("");
+    qualitySwitchingRef.current = false;
+    autoSteppedDownRef.current = false;
+    stallTrackerRef.current.reset();
   }
 
   // One subtitle model: real Plex tracks (embedded + sidecar) for the item being played,
@@ -1012,7 +1042,11 @@ export default function LibraryPlayer({
       polling = true;
       try {
         const current = sessionRef.current;
-        if (current?.engine && current.state === "preparing" && current.session_id) {
+        if (
+          current?.engine &&
+          (current.state === "preparing" || current.state === "starting") &&
+          current.session_id
+        ) {
           try {
             const fresh = await readEnginePlayback(current.session_id);
             const next = String(fresh?.state || "");
@@ -1021,9 +1055,22 @@ export default function LibraryPlayer({
               sessionRef.current?.session_id === current.session_id &&
               next !== current.state
             ) {
-              sessionRef.current = { ...sessionRef.current, state: next };
+              const nextStreamUrl = fresh.playlist_url || fresh.master_url || sessionRef.current.stream_url;
+              sessionRef.current = {
+                ...sessionRef.current,
+                state: next,
+                stream_url: nextStreamUrl,
+                quality: fresh.quality ?? sessionRef.current.quality,
+              };
               setSession((prev: any) =>
-                prev && prev.session_id === current.session_id ? { ...prev, state: next } : prev,
+                prev && prev.session_id === current.session_id
+                  ? {
+                      ...prev,
+                      state: next,
+                      stream_url: fresh.playlist_url || fresh.master_url || prev.stream_url,
+                      quality: fresh.quality ?? prev.quality,
+                    }
+                  : prev,
               );
             }
           } catch {
@@ -1242,6 +1289,7 @@ export default function LibraryPlayer({
 
   const handleVideoRef = useCallback((el: any) => {
     videoRef.current = el;
+    setVideoEl(el || null);
   }, []);
 
   const begin = useCallback(
@@ -1794,12 +1842,18 @@ export default function LibraryPlayer({
     clearSeekPaintTimer();
     const current = sessionRef.current;
     const restore = seekRestoreMsRef.current;
-    if (!seekRestoreAttemptedRef.current && current?.session_id && restore != null) {
+    if (
+      !seekRestoreAttemptedRef.current &&
+      current?.session_id &&
+      !current?.engine &&
+      restore != null
+    ) {
       seekRestoreAttemptedRef.current = true;
       try {
         const next = await seekLibraryPlayback(current.session_id, restore);
-        sessionRef.current = next;
-        setSession(next);
+        const merged = { ...current, ...next };
+        sessionRef.current = merged;
+        setSession(merged);
         setNowMs(restore);
         seekCommittedMsRef.current = restore;
         seekReloadArmedRef.current = true;
@@ -1870,6 +1924,9 @@ export default function LibraryPlayer({
 
   const handleHlsError = useCallback(
     (data: any) => {
+      if (data?.details === "bufferStalledError") {
+        recordAutoStallRef.current();
+      }
       if (handleEngineHlsError(data)) return true;
       const current = sessionRef.current;
       if (!data?.fatal || !current?.session_id || current.engine) return false;
@@ -1913,6 +1970,174 @@ export default function LibraryPlayer({
     }
   }
 
+  const qualityMetadata = session
+    ? normalizeQualityMetadata(session.quality, session.engine ? session.plan || "remux" : "remux")
+    : null;
+
+  /** Switch Plex or Engine quality at the current playhead, keeping subtitles and position intact. */
+  async function switchPlaybackQuality(
+    qualityId: string,
+    { fromAuto = false, offsetOverrideMs = null }: { fromAuto?: boolean; offsetOverrideMs?: number | null } = {},
+  ): Promise<boolean> {
+    const current = sessionRef.current;
+    if (!current?.session_id || qualitySwitchingRef.current) return false;
+    const target = Math.max(
+      0,
+      Math.floor(
+        offsetOverrideMs != null ? Number(offsetOverrideMs) || 0 : displayedPlayheadMs(),
+      ),
+    );
+    qualitySwitchingRef.current = true;
+    setQualitySwitching(true);
+    setQualityError("");
+    try {
+      let next: any;
+      if (current.engine) {
+        const raw = await setEnginePlaybackQuality(current.session_id, {
+          quality: qualityId,
+          offsetMs: target,
+        });
+        next = engineSessionForPlayer(raw) || {
+          ...current,
+          ...raw,
+          engine: true,
+          stream_url: raw?.playlist_url || raw?.master_url || current.stream_url,
+        };
+        next = {
+          ...current,
+          ...next,
+          engine: true,
+          view_offset_ms: 0,
+          start_offset_ms: Number(raw?.start_offset_ms ?? target),
+          stream_url: raw?.playlist_url || raw?.master_url || next.stream_url,
+        };
+      } else {
+        const raw = await setLibraryPlaybackQuality(current.session_id, {
+          quality: qualityId,
+          offsetMs: target,
+        });
+        next = { ...current, ...raw };
+      }
+
+      if (!pictureHoldRef.current) {
+        seekRestoreMsRef.current = target;
+        seekRestoreAttemptedRef.current = false;
+        seekFailedRef.current = false;
+        seekReloadArmedRef.current = false;
+        holdSeekPicture();
+      }
+      seekCommittedMsRef.current = target;
+      seekTimelineOriginRef.current = target;
+      setSeeking(true);
+      sessionRef.current = next;
+      setSession(next);
+      setNowMs(target);
+      seekReloadArmedRef.current = true;
+      setSeekEpoch((epoch) => epoch + 1);
+      armSeekPaintTimer();
+      stallTrackerRef.current.reset();
+
+      if (fromAuto) {
+        const nextMeta = normalizeQualityMetadata(next.quality, next.plan || "transcode");
+        const step =
+          nextMeta.available.find((s) => s.id === qualityId) || {
+            id: qualityId,
+            label: qualityId,
+            short_label: qualityId,
+          };
+        toast({
+          id: "watch-quality-stepdown",
+          text: formatQualityStepDownToast(step),
+          tone: "info",
+          testId: "pl-quality-toast",
+        });
+      }
+      return true;
+    } catch (err) {
+      if (fromAuto) {
+        autoSteppedDownRef.current = false;
+      }
+      setQualityError(
+        (err as any)?.message || "Could not change quality. Keeping current quality.",
+      );
+      return false;
+    } finally {
+      qualitySwitchingRef.current = false;
+      setQualitySwitching(false);
+    }
+  }
+
+  /** Manual quality selection lasts for this playback session only (does not overwrite Auto pref). */
+  function selectQualityOption(qualityId: string) {
+    const current = sessionRef.current;
+    if (!current?.session_id || qualitySwitchingRef.current) return;
+    setAutoQuality(false);
+    autoSteppedDownRef.current = false;
+    stallTrackerRef.current.reset();
+    const currentQuality = String(current.quality?.current || "original").toLowerCase();
+    if (currentQuality === qualityId) {
+      setQualityError("");
+      return;
+    }
+    void switchPlaybackQuality(qualityId, { fromAuto: false });
+  }
+
+  /** Selecting Auto persists across sessions and resets stall step-down state. */
+  function selectAutoQuality() {
+    if (qualitySwitchingRef.current) return;
+    writeAutoQualityPreference(true);
+    setAutoQuality(true);
+    autoSteppedDownRef.current = false;
+    stallTrackerRef.current.reset();
+    setQualityError("");
+    const current = sessionRef.current;
+    const currentQuality = String(current?.quality?.current || "original").toLowerCase();
+    if (current?.session_id && currentQuality !== "original") {
+      void switchPlaybackQuality("original", { fromAuto: false });
+    }
+  }
+
+  recordAutoStallRef.current = () => {
+    if (!autoQualityRef.current || autoSteppedDownRef.current || qualitySwitchingRef.current) {
+      return;
+    }
+    const current = sessionRef.current;
+    if (
+      !current?.session_id ||
+      !current.stream_url ||
+      pictureHoldRef.current ||
+      resumeOpenRef.current ||
+      ended ||
+      error ||
+      preroll
+    ) {
+      return;
+    }
+    const triggered = stallTrackerRef.current.recordStall(Date.now());
+    if (!triggered) return;
+    const meta = normalizeQualityMetadata(
+      current.quality,
+      current.engine ? current.plan || "remux" : "remux",
+    );
+    const lower = nextLowerQualityStep(meta);
+    if (!lower) return;
+    autoSteppedDownRef.current = true;
+    void switchPlaybackQuality(lower.id, { fromAuto: true });
+  };
+
+  useEffect(() => {
+    if (!videoEl || !autoQuality) return undefined;
+    const onStallEvent = () => {
+      recordAutoStallRef.current();
+    };
+    videoEl.addEventListener("waiting", onStallEvent);
+    videoEl.addEventListener("stalled", onStallEvent);
+    return () => {
+      videoEl.removeEventListener("waiting", onStallEvent);
+      videoEl.removeEventListener("stalled", onStallEvent);
+    };
+  }, [videoEl, autoQuality]);
+
   /** Switch audio track on Engine (hls.js without video restart) or Plex (fresh transcode at offset). */
   async function selectAudioTrack(track: AudioTrack, { persist = true }: { persist?: boolean } = {}) {
     const current = sessionRef.current;
@@ -1939,6 +2164,7 @@ export default function LibraryPlayer({
           ...sessionRef.current,
           ...freshSession,
           engine: true,
+          view_offset_ms: sessionRef.current?.view_offset_ms ?? freshSession?.view_offset_ms ?? 0,
           stream_url: sessionRef.current?.stream_url || freshSession?.master_url || "",
           selected_audio_stream_id: track.id,
         };
@@ -2043,6 +2269,7 @@ export default function LibraryPlayer({
         return;
       }
       const nextSession = {
+        ...current,
         ...next,
         selected_audio_stream_id: String(next?.selected_audio_stream_id || track.id),
       };
@@ -2099,14 +2326,21 @@ export default function LibraryPlayer({
     const targetMs = Math.round(target * 1000);
     if (sessionRef.current?.engine && video) {
       releaseResumeHold();
+      const originSec = seekTimelineOriginRef.current / 1000;
+      if (originSec > 0 && target < originSec) {
+        const currentQuality = String(sessionRef.current?.quality?.current || "original");
+        void switchPlaybackQuality(currentQuality, { fromAuto: false, offsetOverrideMs: targetMs });
+        return;
+      }
+      const mediaTarget = Math.max(0, target - originSec);
       try {
-        video.currentTime = target;
+        video.currentTime = mediaTarget;
       } catch {
         // Metadata may not be ready yet. The VOD playlist still seeks once it is.
       }
       setNowMs(
         playheadMsFromMedia({
-          currentTimeSec: target,
+          currentTimeSec: mediaTarget,
           originMs: seekTimelineOriginRef.current,
         }),
       );
@@ -2925,6 +3159,12 @@ export default function LibraryPlayer({
       onToggleBlackFrame={() => setBlackFrame(persistPlayBlackFrame(!blackFrame))}
       onSelectSubtitle={selectSubtitle}
       onDelayChange={handleSubDelayChange}
+      quality={qualityMetadata}
+      autoQuality={autoQuality}
+      qualitySwitching={qualitySwitching}
+      qualityError={qualityError}
+      onSelectQuality={selectQualityOption}
+      onSelectAutoQuality={selectAutoQuality}
     />
   ) : showOsd ? (
     <LibraryPlayerOsd

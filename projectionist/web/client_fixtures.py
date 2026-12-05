@@ -584,6 +584,15 @@ def collect_client_fixtures() -> dict[str, dict[str, Any]]:
                 example_path=f"/api/library/playback/{session_id}/audio",
             )
             keep(
+                "POST",
+                "/api/library/playback/{session_id}/quality",
+                client.post(
+                    f"/api/library/playback/{session_id}/quality",
+                    json={"quality": "720p", "offset_ms": 1000},
+                ),
+                example_path=f"/api/library/playback/{session_id}/quality",
+            )
+            keep(
                 "GET",
                 "/api/library/playback/{session_id}/index.m3u8",
                 client.get(f"/api/library/playback/{session_id}/index.m3u8"),

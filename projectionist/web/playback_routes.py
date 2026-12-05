@@ -13,6 +13,7 @@ from projectionist.config_store import Settings
 from projectionist.library.playback import (
     PlaybackError,
     YouthBlockedError,
+    change_playback_quality,
     get_session,
     iter_chunked,
     ping_plex_session,
@@ -101,6 +102,11 @@ class PlaybackSubtitlesPayload(BaseModel):
     offset_ms: int = Field(default=0, ge=0)
 
 
+class PlaybackQualityPayload(BaseModel):
+    quality: str = "original"
+    offset_ms: int = Field(default=0, ge=0)
+
+
 class PlaybackAudioPayload(BaseModel):
     audio_stream_id: str = Field(default="", min_length=1, max_length=64)
     offset_ms: int = Field(default=0, ge=0)
@@ -181,6 +187,29 @@ def library_playback_subtitles(
         raise
     except Exception as error:  # noqa: BLE001
         _raise_playback(error, "Could not change captions")
+        raise
+
+
+@router.post("/api/library/playback/{session_id}/quality")
+def library_playback_quality(
+    session_id: str,
+    payload: PlaybackQualityPayload,
+    user=Depends(get_current_user_dep),
+) -> Dict[str, Any]:
+    """Restart the Plex transcode at ``offset_ms`` with a chosen quality ceiling."""
+    try:
+        session = get_session(validate_session_id(session_id), user_id=_user_id(user))
+        return change_playback_quality(
+            session,
+            payload.quality,
+            int(payload.offset_ms or 0),
+            db=_db(),
+        )
+    except PlaybackError as error:
+        _raise_playback(error, "Could not change quality")
+        raise
+    except Exception as error:  # noqa: BLE001
+        _raise_playback(error, "Could not change quality")
         raise
 
 
