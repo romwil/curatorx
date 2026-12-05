@@ -244,7 +244,7 @@ const DOOR_PATHS = new Set(["/login", "/sign-in/code", "/link", "/join", "/setup
 
 export function isDoorPath(pathname: JsParam) {
   const path = String(pathname || "").replace(/\/+$/, "") || "/";
-  return DOOR_PATHS.has(path);
+  return DOOR_PATHS.has(path) || path === "/invite" || path.startsWith("/invite/");
 }
 
 /** True when pathname is the chat workspace (including legacy `/`). */

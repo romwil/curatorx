@@ -673,6 +673,14 @@ def _device_code_sign_in(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) 
         )
 
 
+def _invite_curator(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
+    """11h Join: optional curator preset stored on household invites (locks Youth invites)."""
+    del db
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(invites)")}
+    if "curator_id" not in cols:
+        conn.execute("ALTER TABLE invites ADD COLUMN curator_id TEXT")
+
+
 def _build_migrations() -> List[Migration]:
     def wrap(method_name: str) -> MigrationFn:
         def _run(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
@@ -761,7 +769,8 @@ def _build_migrations() -> List[Migration]:
         (78, "device_code_sign_in", _device_code_sign_in),
         (79, "user_notification_prefs", _user_notification_prefs),
         (80, "playback_prefs", _playback_prefs),
-        (81, "curated_list_sharing", _curated_list_sharing),
+        (81, "invite_curator", _invite_curator),
+        (82, "curated_list_sharing", _curated_list_sharing),
     ]
 
 

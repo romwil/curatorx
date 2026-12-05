@@ -163,6 +163,8 @@ export default function AppRoutes() {
       <Route path="/sign-in/code" element={<SignInCodePage />} />
       <Route path="/link" element={<DeviceLinkPage />} />
       <Route path="/join" element={<JoinPage />} />
+      <Route path="/invite" element={<JoinPage />} />
+      <Route path="/invite/:token" element={<JoinPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/about" element={<AboutPage />} />
       <Route path="/help" element={<HelpPage />} />

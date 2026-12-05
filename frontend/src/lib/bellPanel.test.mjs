@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { bellItemView, groupActivity, isUnread, ringShare, taskToJob } from "./bellPanel.ts";
+import {
+  activePinnedMessages,
+  bellItemView,
+  countBellUnread,
+  filterOutPinnedNotifications,
+  groupActivity,
+  isUnread,
+  ringShare,
+  taskToJob,
+} from "./bellPanel.ts";
 
 describe("bell panel: For you", () => {
   it("shows an access request with Approve / Decline for the owner only", () => {
@@ -25,6 +34,64 @@ describe("bell panel: For you", () => {
     assert.equal(isUnread({ seen_at: 1 }), false);
     assert.equal(bellItemView({ id: "c", kind: "account", payload: { path: "/settings/apple-tv" } }).href, "/settings/apple-tv");
     assert.equal(bellItemView({ id: "d", kind: "account", payload: { path: "https://example.com" } }).href, null);
+    assert.equal(bellItemView({ id: "e", kind: "household-message", title: "From Owner" }).icon, "campaign");
+  });
+
+  it("filters and sorts active pinned household messages newest first", () => {
+    const now = 2_000;
+    const msgs = [
+      { id: "old", notification_id: "n1", body: "First", from_name: "Owner", created_at: 1_000, expires_at: 5_000, read: false, banner: true },
+      { id: "expired", notification_id: "n2", body: "Gone", from_name: "Owner", created_at: 1_900, expires_at: 1_999, read: false, banner: true },
+      { id: "blank", notification_id: "n3", body: "   ", from_name: "Owner", created_at: 1_950, expires_at: 5_000, read: false, banner: true },
+      { id: "new", notification_id: "n4", body: "Latest", from_name: "Owner", created_at: 1_500, expires_at: 5_000, read: false, banner: false },
+    ];
+    assert.deepEqual(
+      activePinnedMessages(msgs, now).map((m) => m.id),
+      ["new", "old"],
+    );
+  });
+
+  it("omits regular inbox rows already shown as pinned household messages", () => {
+    const pinned = [
+      { id: "msg-1", notification_id: "n-msg-1" },
+      { id: "msg-2", notification_id: "n-msg-2" },
+    ];
+    const items = [
+      { id: "n-msg-1", kind: "household-message", related_id: "msg-1", title: "From Owner" },
+      { id: "n-other-id", kind: "household-message", related_id: "msg-2", title: "From Owner" },
+      { id: "n-expired", kind: "household-message", related_id: "msg-old", title: "From Owner" },
+      { id: "n-share", kind: "recommendation", title: "Avery recommends" },
+    ];
+    assert.deepEqual(
+      filterOutPinnedNotifications(items, pinned).map((i) => i.id),
+      ["n-expired", "n-share"],
+    );
+  });
+
+  it("counts unread pinned messages without double-counting inbox rows", () => {
+    const pinned = [
+      { id: "msg-1", notification_id: "n-msg-1", body: "Hi", from_name: "Owner", created_at: 100, expires_at: 9_999, read: false, banner: true },
+    ];
+    const items = [
+      { id: "n-msg-1", kind: "household-message", related_id: "msg-1" },
+      { id: "n-share", kind: "recommendation" },
+    ];
+    assert.deepEqual(
+      countBellUnread({ items, pinned, serverUnread: 2, itemsLoaded: true }),
+      { forYouUnread: 2, bellUnread: 2 },
+    );
+    assert.deepEqual(
+      countBellUnread({ items: [], pinned, serverUnread: 0, itemsLoaded: false }),
+      { forYouUnread: 1, bellUnread: 1 },
+    );
+    assert.deepEqual(
+      countBellUnread({ items: [], pinned: [{ ...pinned[0], read: true }], serverUnread: 0, itemsLoaded: true }),
+      { forYouUnread: 0, bellUnread: 0 },
+    );
+    assert.deepEqual(
+      countBellUnread({ items, pinned, serverUnread: 25, itemsLoaded: true }),
+      { forYouUnread: 2, bellUnread: 25 },
+    );
   });
 });
 
