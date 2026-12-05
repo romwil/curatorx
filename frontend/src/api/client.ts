@@ -272,7 +272,7 @@ export async function dismissHouseholdMessage(messageId: string) {
 
 /** Owner: messages sent before, newest first. */
 export async function listSentHouseholdMessages() {
-  return api<{ items: JsonObject[] }>("/admin/household-messages");
+  return api<{ items: SentHouseholdMessage[] }>("/admin/household-messages");
 }
 
 /** Owner: send a note to everyone, the adults, or chosen members. */
@@ -285,7 +285,7 @@ export async function sendHouseholdMessage(payload: {
   push?: boolean;
   days?: number;
 }) {
-  return api<{ message: JsonObject }>("/admin/household-messages", {
+  return api<{ message: SentHouseholdMessage }>("/admin/household-messages", {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -293,8 +293,28 @@ export async function sendHouseholdMessage(payload: {
 
 /** Owner: take a message back from every inbox, bell and banner. */
 export async function withdrawHouseholdMessage(messageId: string) {
-  return api(`/admin/household-messages/${encodeURIComponent(messageId)}/withdraw`, { method: "POST" });
+  return api<{ message: SentHouseholdMessage }>(
+    `/admin/household-messages/${encodeURIComponent(messageId)}/withdraw`,
+    { method: "POST" },
+  );
 }
+
+export type SentHouseholdMessage = {
+  id: string;
+  body: string;
+  from_user_id: string | null;
+  audience: "everyone" | "adults" | "members";
+  member_ids: string[];
+  banner: boolean;
+  email: boolean;
+  push: boolean;
+  created_at: number;
+  expires_at: number;
+  withdrawn_at: number | null;
+  recipients?: number;
+  read_count?: number;
+  status?: "live" | "expired" | "withdrawn";
+};
 
 export type HouseholdMessage = {
   id: string;
