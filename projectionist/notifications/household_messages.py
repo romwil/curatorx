@@ -95,8 +95,8 @@ def _row_to_message(row: Any) -> Dict[str, Any]:
         "audience": str(row["audience"] or "everyone"),
         "member_ids": [str(m) for m in member_ids],
         "banner": bool(row["banner"]),
-        "email": bool(row["email"]),
-        "push": bool(row["push"]),
+        "email": bool(row["via_mail"]),
+        "push": bool(row["via_push"]),
         "created_at": float(row["created_at"]),
         "expires_at": float(row["expires_at"]),
         "withdrawn_at": row["withdrawn_at"],
@@ -140,7 +140,7 @@ def send_household_message(
             """
             INSERT INTO household_messages (
                 id, body, from_user_id, audience, member_ids_json,
-                banner, email, push, created_at, expires_at, withdrawn_at
+                banner, via_mail, via_push, created_at, expires_at, withdrawn_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
             """,
             (
