@@ -1,0 +1,207 @@
+/* Recovery surfaces: offline bar and Not found (404) page
+   (design/boards/system/offline-not-found, design/specs/system.md §6).
+   Tokens only — zero colour literals so Lights Down and Lights Up both match. */
+
+/* ---- offline bar ---- */
+.offline-bar {
+  position: sticky;
+  top: var(--shell-bar-h);
+  z-index: calc(var(--z-nav) - 1);
+  flex-shrink: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  line-height: 1.35;
+  text-align: center;
+  background: color-mix(in srgb, var(--warning) 16%, var(--surface));
+  color: var(--text);
+  border-bottom: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+}
+
+.offline-bar-icon {
+  font-size: 18px;
+  color: var(--warning);
+}
+
+/* Admin and Settings shells pin explicit grid rows (1: topbar, 2: rail/main,
+   3: footer); fix the offline bar under the top bar so it never creates a row. */
+.admin-shell > .offline-bar,
+.settings-shell > .offline-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--shell-bar-h);
+}
+
+@media (max-width: 899.98px) {
+  .offline-bar,
+  .admin-shell > .offline-bar,
+  .settings-shell > .offline-bar {
+    top: calc(var(--shell-bar-h-phone) + env(safe-area-inset-top, 0px));
+  }
+}
+
+@media print {
+  .offline-bar {
+    display: none;
+  }
+}
+
+/* ---- not found (404) ---- */
+.not-found-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.not-found-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-7) clamp(var(--space-6), 8vw, 140px);
+  background: var(--bg);
+}
+
+.not-found-layout {
+  width: 100%;
+  max-width: 1160px;
+  display: flex;
+  align-items: center;
+  gap: 60px;
+}
+
+.not-found-art {
+  flex: 0 1 420px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.not-found-art .projector-illustration {
+  max-width: 100%;
+}
+
+.not-found-copy {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.not-found-kicker {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+
+.not-found-copy h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 52px;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.not-found-copy .not-found-lede {
+  margin: var(--space-4) 0 0;
+  font-size: 16px;
+  line-height: var(--leading-body);
+  color: var(--muted);
+  max-width: 46ch;
+}
+
+.not-found-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: var(--space-5);
+}
+
+.not-found-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 40px;
+  border-radius: var(--radius);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: filter 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.not-found-btn--primary {
+  padding: 0 18px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.not-found-btn--primary:hover {
+  filter: brightness(1.06);
+  color: var(--accent-text);
+}
+
+.not-found-btn--ghost {
+  padding: 0 var(--space-4);
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border);
+  font-weight: 500;
+}
+
+.not-found-btn--ghost:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.not-found-btn--ghost .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.not-found-btn:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+@media (max-width: 699.98px) {
+  .not-found-page {
+    padding: var(--space-6) var(--margin-mobile);
+  }
+
+  .not-found-layout {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-6);
+  }
+
+  .not-found-art {
+    flex: 0 0 auto;
+    width: min(280px, 100%);
+    align-self: center;
+  }
+
+  .not-found-copy h1 {
+    font-size: 36px;
+  }
+
+  .not-found-btn {
+    min-height: var(--tap-min);
+  }
+}
