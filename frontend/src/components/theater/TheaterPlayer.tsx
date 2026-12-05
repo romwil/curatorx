@@ -3,6 +3,7 @@ import Hls from "hls.js";
 import type { ErrorData } from "hls.js";
 import { LIVE_STALL_ESCALATE_MS, LIVE_STALL_NOTICE_MS } from "../../lib/liveChannels.js";
 import { FOCUSABLE_SELECTOR } from "../../lib/focusContract";
+import { isEditableShortcutTarget } from "../../lib/shortcutsKeymap";
 import BufferingIndicator from "./BufferingIndicator";
 import TuningInterstitial from "./TuningInterstitial";
 import {
@@ -786,6 +787,7 @@ export default function TheaterPlayer({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (isEditableShortcutTarget(event.target)) return;
     const key = event.key;
     if (key === "f" || key === "F") {
       event.preventDefault();

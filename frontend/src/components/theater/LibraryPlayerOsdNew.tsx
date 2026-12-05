@@ -18,12 +18,14 @@ import {
   speedLabel,
   WATCH_SKIP_SECONDS,
 } from "../../lib/watchNew";
+import type { CuratorPanelContext } from "../../lib/curatorPanel";
 import type { SubtitleStyle, WatchTitleBlock } from "../../lib/watchNew";
 import { formatAudioTrackLabel } from "../../lib/audioTracks";
 import type { AudioTrack } from "../../lib/audioTracks";
 import type { SubtitleTrack } from "./SubtitlePicker";
+import WatchCuratorPanel from "./WatchCuratorPanel";
 
-type Panel = "" | "subs" | "settings" | "more";
+export type WatchOsdPanel = "" | "subs" | "settings" | "more" | "curator";
 
 export type LibraryPlayerOsdNewProps = {
   title: WatchTitleBlock;
@@ -34,8 +36,12 @@ export type LibraryPlayerOsdNewProps = {
   bufferedPct: number;
   sliderPct: number;
   playing: boolean;
-  panel: Panel;
-  onPanel: (panel: Panel) => void;
+  panel: WatchOsdPanel;
+  onPanel: (panel: WatchOsdPanel) => void;
+  curatorSheet?: boolean;
+  curatorContext?: CuratorPanelContext | null;
+  llmConfigured?: boolean;
+  onNavigateHref?: (href: string) => void;
   volume: number;
   muted: boolean;
   onVolume: (value: number) => void;
@@ -110,6 +116,10 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
     playing,
     panel,
     onPanel,
+    curatorSheet,
+    curatorContext,
+    llmConfigured = true,
+    onNavigateHref,
     volume,
     muted,
     onVolume,
@@ -166,7 +176,7 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
   const { bindStepButton, stopHold } = useHoldRepeatDelay(subDelay, onDelayChange, stepperActive);
   const pickable = subTracks.filter((track) => track.renderable !== false && !track.burnIn);
   const playedPct = Math.max(0, Math.min(100, (sliderPct / SCRUB_MAX) * 100));
-  const toggle = (next: Panel) => onPanel(panel === next ? "" : next);
+  const toggle = (next: WatchOsdPanel) => onPanel(panel === next ? "" : next);
   const showPip = pipSupported || shrinkOntoPage;
 
   function onTrackMove(event: ReactPointerEvent<HTMLLabelElement>) {
@@ -178,10 +188,18 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
 
   return (
     <div
-      className={`pl-osd${phone ? " pl-osd--phone" : ""}${panel === "subs" ? " pl-osd--panel" : ""}`}
+      className={`pl-osd${phone ? " pl-osd--phone" : ""}${panel === "subs" ? " pl-osd--panel" : ""}${panel === "curator" ? " pl-osd--curator" : ""}`}
       data-testid="library-osd-inner"
       data-look="new"
     >
+      {panel === "curator" ? (
+        <div
+          className={`pl-curator-dim${curatorSheet ? " pl-curator-dim--sheet" : ""}`}
+          data-testid="pl-curator-dim"
+          aria-hidden="true"
+          onClick={curatorSheet ? () => onPanel("") : undefined}
+        />
+      ) : null}
       <div className="pl-top" data-theater-chrome="true">
         <button
           type="button"
@@ -205,8 +223,19 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
           </h2>
           {title.meta ? <p className="pl-meta">{title.meta}</p> : null}
         </div>
-        {panel === "subs" ? null : (
+        {panel === "subs" || panel === "curator" ? null : (
           <div className="pl-top-actions">
+            <button
+              type="button"
+              className="pl-glass"
+              onClick={() => toggle("curator")}
+              aria-label="Ask the curator"
+              aria-expanded={false}
+              title="Ask the curator"
+              data-testid="pl-ask-curator"
+            >
+              <Icon name="auto_awesome" />
+            </button>
             <div className="pl-menu-wrap">
               <button
                 type="button"
@@ -253,6 +282,17 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
           </div>
         )}
       </div>
+
+      {panel === "curator" ? (
+        <WatchCuratorPanel
+          context={curatorContext ?? null}
+          nowMs={nowMs}
+          isSheet={Boolean(curatorSheet)}
+          llmConfigured={llmConfigured}
+          onClose={() => onPanel("")}
+          onNavigate={onNavigateHref}
+        />
+      ) : null}
 
       {panel === "subs" ? (
         <section
