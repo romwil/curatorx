@@ -87,7 +87,14 @@ export function hourlyChart(
     bottom = 567,
     base = 860,
     perPct = 3.2,
-  }: { x0?: number; x1?: number; top?: number; bottom?: number; base?: number; perPct?: number } = {},
+  }: {
+    x0?: number;
+    x1?: number;
+    top?: number;
+    bottom?: number;
+    base?: number;
+    perPct?: number;
+  } = {},
 ): HourPoint[] {
   const rows = (Array.isArray(hours) ? hours : []).slice(0, 12);
   const temps = rows.map((h) => num(h?.temp)).filter((n): n is number => n != null);
@@ -97,7 +104,12 @@ export function hourlyChart(
   const step = rows.length > 1 ? (x1 - x0) / (rows.length - 1) : 0;
   return rows.map((row, index) => {
     const temp = num(row?.temp);
-    const y = temp == null ? bottom : span ? top + ((max - temp) / span) * (bottom - top) : (top + bottom) / 2;
+    const y =
+      temp == null
+        ? bottom
+        : span
+          ? top + ((max - temp) / span) * (bottom - top)
+          : (top + bottom) / 2;
     const precip = Math.max(0, Math.min(100, num(row?.precip) ?? 0));
     const barHeight = Math.round(precip * perPct);
     return {
@@ -141,7 +153,9 @@ export function peakRainIndex(hours: Row[]): number {
 }
 
 function hourOf(row: Row | undefined): number | null {
-  const m = minutesOfDay(row?.time) ?? minutesOfDay(row?.label?.replace?.(/^(\d{1,2})\s*([AP]M)$/i, "$1:00 $2"));
+  const m =
+    minutesOfDay(row?.time) ??
+    minutesOfDay(row?.label?.replace?.(/^(\d{1,2})\s*([AP]M)$/i, "$1:00 $2"));
   return m == null ? null : Math.floor(m / 60);
 }
 
@@ -154,7 +168,10 @@ export function hourlyHeadline(hours: Row[]): string {
   const peak = rows[warm];
   const peakTemp = num(peak.temp) ?? 0;
   if (warm === rows.length - 1) return `Warming to ${Math.round(peakTemp)}° by ${peak.label}.`;
-  const after = rows.slice(warm).map((r) => num(r?.temp)).filter((n): n is number => n != null);
+  const after = rows
+    .slice(warm)
+    .map((r) => num(r?.temp))
+    .filter((n): n is number => n != null);
   const drop = peakTemp - Math.min(...after);
   const rain = Math.max(0, ...rows.map((r) => num(r?.precip) ?? 0));
   const adjectives: string[] = [];
@@ -162,7 +179,13 @@ export function hourlyHeadline(hours: Row[]): string {
   if (rain >= 30) adjectives.push("damp");
   const endHour = hourOf(rows[rows.length - 1]);
   const period =
-    endHour == null ? "stretch" : endHour >= 20 || endHour < 6 ? "night" : endHour >= 17 ? "evening" : "afternoon";
+    endHour == null
+      ? "stretch"
+      : endHour >= 20 || endHour < 6
+        ? "night"
+        : endHour >= 17
+          ? "evening"
+          : "afternoon";
   const lead = warm === 0 ? "Warmest now" : `Warmest at ${peak.label}`;
   if (!adjectives.length) return `${lead}, then steady.`;
   return `${lead}, then a ${adjectives.join(", ")} ${period}.`;
@@ -207,7 +230,10 @@ export function fiveDayColumns(
     const barHeight = Math.max(8, Math.round((hi - lo) * k));
     const precip = num(day?.precip);
     return {
-      name: index === 0 ? "Today" : titleCase(day?.weekday || String(day?.weekday_name || "").slice(0, 3)),
+      name:
+        index === 0
+          ? "Today"
+          : titleCase(day?.weekday || String(day?.weekday_name || "").slice(0, 3)),
       rain: precip == null ? "" : `${Math.round(precip)}% rain`,
       high: degrees(day?.high),
       low: degrees(day?.low),
@@ -244,11 +270,32 @@ export function firstSentence(text: unknown): string {
   return match ? match[0] : t;
 }
 
-const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+const COMPASS = [
+  "N",
+  "NNE",
+  "NE",
+  "ENE",
+  "E",
+  "ESE",
+  "SE",
+  "SSE",
+  "S",
+  "SSW",
+  "SW",
+  "WSW",
+  "W",
+  "WNW",
+  "NW",
+  "NNW",
+];
 
 /** Compass point → degrees clockwise from north (NW → 315). */
 export function compassDegrees(dir: unknown): number | null {
-  const i = COMPASS.indexOf(String(dir || "").toUpperCase().trim());
+  const i = COMPASS.indexOf(
+    String(dir || "")
+      .toUpperCase()
+      .trim(),
+  );
   return i < 0 ? null : i * 22.5;
 }
 
@@ -283,7 +330,11 @@ export type Daylight = {
   shortNote: string;
 };
 
-export function daylight(sunrise: unknown, sunset: unknown, now: Date = new Date()): Daylight | null {
+export function daylight(
+  sunrise: unknown,
+  sunset: unknown,
+  now: Date = new Date(),
+): Daylight | null {
   const start = minutesOfDay(sunrise);
   const end = minutesOfDay(sunset);
   if (start == null || end == null || end <= start) return null;
@@ -374,4 +425,419 @@ export function moonShadowOffset(illumination: unknown, ageDays: unknown): numbe
   const offset = Math.round(60 + lit * 2.6);
   const waxing = (num(ageDays) ?? 20) < SYNODIC / 2;
   return waxing ? -offset : offset;
+}
+
+/* ------------------------------------------------ segment boards (2026-12-04) */
+
+export type SkyIcon = "sun" | "partly" | "cloud" | "rain" | "snow" | "moon";
+
+/** WMO weather code (Open-Meteo) → the boards' small sky pictures. */
+export function skyIcon(code: unknown, night = false): SkyIcon {
+  const n = num(code);
+  if (n == null) return night ? "moon" : "sun";
+  if ((n >= 71 && n <= 77) || n === 85 || n === 86) return "snow";
+  if (n >= 51) return "rain";
+  if (n >= 3) return "cloud";
+  if (n === 2) return night ? "moon" : "partly";
+  return night ? "moon" : "sun";
+}
+
+export type DayPart = {
+  key: string;
+  name: string;
+  temp: number | null;
+  sky: string;
+  precip: number;
+  icon: SkyIcon;
+};
+
+const PART_NAMES = { morning: "Morning", afternoon: "Afternoon", tonight: "Tonight" } as const;
+
+function partOf(hour: number): keyof typeof PART_NAMES {
+  if (hour >= 5 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 18) return "afternoon";
+  return "tonight";
+}
+
+function mostCommon(values: string[]): string {
+  const counts = new Map<string, number>();
+  for (const v of values) if (v) counts.set(v, (counts.get(v) || 0) + 1);
+  let best = "";
+  let top = 0;
+  for (const [v, c] of counts) {
+    if (c > top) {
+      best = v;
+      top = c;
+    }
+  }
+  return best;
+}
+
+/**
+ * The day-ahead board (tv-overview): three cards, Morning / Afternoon / Tonight,
+ * from the next 12 hours in order; when those hours cover fewer than three
+ * parts, the next day's forecast fills the last card as "Tomorrow".
+ */
+export function dayParts(hours: Row[], days: Row[] = []): DayPart[] {
+  const groups: Array<{ key: keyof typeof PART_NAMES; date: string; rows: Row[] }> = [];
+  for (const row of hours || []) {
+    const time = String(row?.time || "");
+    const m = time.match(/^(\d{4}-\d{2}-\d{2})T(\d{2})/);
+    if (!m) continue;
+    const key = partOf(Number(m[2]));
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.rows.push(row);
+    else groups.push({ key, date: m[1], rows: [row] });
+  }
+  const parts: DayPart[] = groups.slice(0, 3).map((g, i) => {
+    const temps = g.rows.map((r) => num(r.temp)).filter((t): t is number => t != null);
+    const night = g.key === "tonight";
+    const temp = temps.length ? (night ? Math.min(...temps) : Math.max(...temps)) : null;
+    const codes = g.rows.map((r) => num(r.code)).filter((c): c is number => c != null);
+    const worst = codes.length ? Math.max(...codes) : null;
+    const repeat = groups.findIndex((other) => other.key === g.key) !== i;
+    return {
+      key: `${g.key}-${g.date}`,
+      name: repeat && g.key === "morning" ? "Tomorrow morning" : PART_NAMES[g.key],
+      temp,
+      sky: mostCommon(g.rows.map((r) => String(r.sky || ""))),
+      precip: Math.max(0, ...g.rows.map((r) => num(r.precip) ?? 0)),
+      icon: skyIcon(worst, night),
+    };
+  });
+  const tomorrow = (days || [])[1];
+  if (parts.length < 3 && tomorrow) {
+    parts.push({
+      key: `tomorrow-${tomorrow.date}`,
+      name: "Tomorrow",
+      temp: num(tomorrow.high),
+      sky: String(tomorrow.sky || ""),
+      precip: num(tomorrow.precip) ?? 0,
+      icon: skyIcon(tomorrow.code),
+    });
+  }
+  return parts;
+}
+
+export type AlertKind = "warning" | "watch" | "advisory" | "statement" | "alert";
+
+export function alertKind(alert: Row): AlertKind {
+  const event = String(alert?.event || "").toLowerCase();
+  if (alert?.is_warning || /\bwarning\b/.test(event)) return "warning";
+  if (/\bwatch\b/.test(event)) return "watch";
+  if (/\badvisory\b/.test(event)) return "advisory";
+  if (/\bstatement\b/.test(event)) return "statement";
+  return "alert";
+}
+
+const COUNT_WORDS = [
+  "no",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+];
+
+export function countWord(n: number): string {
+  return COUNT_WORDS[n] ?? String(n);
+}
+
+function counted(n: number, singular: string, plural = `${singular}s`): string {
+  return `${countWord(n)} ${n === 1 ? singular : plural}`;
+}
+
+/** "One warning and two advisories for your area." */
+export function alertsHeadline(items: Row[]): string {
+  const order: AlertKind[] = ["warning", "watch", "advisory", "statement", "alert"];
+  const plural: Record<AlertKind, string> = {
+    warning: "warnings",
+    watch: "watches",
+    advisory: "advisories",
+    statement: "statements",
+    alert: "alerts",
+  };
+  const counts = new Map<AlertKind, number>();
+  for (const item of items || [])
+    counts.set(alertKind(item), (counts.get(alertKind(item)) || 0) + 1);
+  const parts = order
+    .filter((k) => counts.get(k))
+    .map((k) => counted(counts.get(k)!, k, plural[k]));
+  if (!parts.length) return "";
+  const list =
+    parts.length === 1
+      ? parts[0]
+      : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} for your area.`;
+}
+
+/**
+ * The first one or two sentences of an alert, for the board. NWS text comes as
+ * "* WHAT...", "* WHERE..." sections; the WHAT section leads, without its label.
+ */
+export function alertSummary(alert: Row, sentences = 2): string {
+  const raw = String(alert?.description || alert?.headline || "");
+  const what = raw.match(/\*?\s*WHAT\.{3}([\s\S]*?)(?=\n\s*\*|\n\n|$)/);
+  const text = (what ? what[1] : raw)
+    .replace(/\*\s*[A-Z][A-Z ]+\.{3}\s*/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const found = text.split(/(?<=[^.][.!?])\s+/).filter(Boolean);
+  return found.slice(0, sentences).join(" ").trim();
+}
+
+export type MapChip = {
+  name: string;
+  temp: number | null;
+  icon: SkyIcon;
+  x: number;
+  y: number;
+  home: boolean;
+};
+
+/** The regional board's map: the area the chips sit in (stage px). */
+export const REGION_BOX = {
+  left: 200,
+  right: 1300,
+  top: 400,
+  bottom: 780,
+  homeX: 745,
+  homeY: 630,
+} as const;
+const CHIP_W = 250;
+const CHIP_H = 58;
+
+/**
+ * Place the regional cities around home on the tv-regional map: an
+ * equirectangular projection centred on home, scaled so the farthest city sits
+ * inside REGION_BOX, then chips nudged apart so none overlap.
+ */
+export function regionalChips(
+  cities: Row[],
+  home: {
+    latitude: unknown;
+    longitude: unknown;
+    name: string;
+    temp: unknown;
+    code: unknown;
+    night?: boolean;
+  },
+  limit = 4,
+): MapChip[] {
+  const lat0 = num(home.latitude);
+  const lon0 = num(home.longitude);
+  const placed = (cities || [])
+    .filter((c) => num(c.latitude) != null && num(c.longitude) != null)
+    .slice(0, limit);
+  const chips: MapChip[] = [
+    {
+      name: home.name,
+      temp: num(home.temp),
+      icon: skyIcon(home.code, home.night),
+      x: REGION_BOX.homeX - CHIP_W / 2,
+      y: REGION_BOX.homeY - CHIP_H / 2,
+      home: true,
+    },
+  ];
+  if (lat0 == null || lon0 == null) return chips;
+  const cos = Math.cos((lat0 * Math.PI) / 180);
+  const offsets = placed.map((c) => ({
+    c,
+    dx: (Number(c.longitude) - lon0) * cos,
+    dy: -(Number(c.latitude) - lat0),
+  }));
+  const spanX =
+    Math.max(REGION_BOX.homeX - REGION_BOX.left, REGION_BOX.right - REGION_BOX.homeX) - CHIP_W / 2;
+  const spanY =
+    Math.max(REGION_BOX.homeY - REGION_BOX.top, REGION_BOX.bottom - REGION_BOX.homeY) - CHIP_H / 2;
+  const maxX = Math.max(1e-6, ...offsets.map((o) => Math.abs(o.dx)));
+  const maxY = Math.max(1e-6, ...offsets.map((o) => Math.abs(o.dy)));
+  const scale = Math.min(spanX / maxX, spanY / maxY);
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  for (const { c, dx, dy } of offsets) {
+    let x = clamp(
+      REGION_BOX.homeX + dx * scale - CHIP_W / 2,
+      REGION_BOX.left - CHIP_W / 2,
+      REGION_BOX.right - CHIP_W / 2,
+    );
+    let y = clamp(
+      REGION_BOX.homeY + dy * scale - CHIP_H / 2,
+      REGION_BOX.top - CHIP_H / 2,
+      REGION_BOX.bottom - CHIP_H / 2,
+    );
+    for (let tries = 0; tries < 12; tries++) {
+      const hit = chips.find(
+        (o) => Math.abs(o.x - x) < CHIP_W + 12 && Math.abs(o.y - y) < CHIP_H + 12,
+      );
+      if (!hit) break;
+      y = y <= hit.y ? hit.y - CHIP_H - 14 : hit.y + CHIP_H + 14;
+      if (y < REGION_BOX.top - 60 || y > REGION_BOX.bottom) {
+        y = clamp(y, REGION_BOX.top - 60, REGION_BOX.bottom);
+        x += x < REGION_BOX.homeX ? -(CHIP_W / 2) : CHIP_W / 2;
+      }
+    }
+    chips.push({
+      name: String(c.name || ""),
+      temp: num(c.temp),
+      icon: skyIcon(c.code),
+      x: Math.round(x),
+      y: Math.round(y),
+      home: false,
+    });
+  }
+  return chips;
+}
+
+export type RegionalFacts = { warmest: string; coldest: string; wettest: string };
+
+export function regionalFacts(
+  chips: Array<{ name: string; temp: number | null; icon: SkyIcon; sky?: string }>,
+): RegionalFacts {
+  const withTemp = chips.filter((c) => c.temp != null);
+  const warm = withTemp.reduce<(typeof withTemp)[number] | null>(
+    (a, c) => (a == null || c.temp! > a.temp! ? c : a),
+    null,
+  );
+  const cold = withTemp.reduce<(typeof withTemp)[number] | null>(
+    (a, c) => (a == null || c.temp! < a.temp! ? c : a),
+    null,
+  );
+  const wet = chips.find((c) => c.icon === "rain" || c.icon === "snow");
+  return {
+    warmest: warm ? `${warm.name} ${degrees(warm.temp)}` : "—",
+    coldest: cold ? `${cold.name} ${degrees(cold.temp)}` : "—",
+    wettest: wet ? `${wet.name} · ${wet.icon === "snow" ? "snow" : "rain"}` : "Dry everywhere",
+  };
+}
+
+/** "LIVE · 2 min ago" while a webcam still is under an hour old, else its clock time. */
+export function webcamAge(time: unknown, now: Date = new Date()): { live: boolean; label: string } {
+  const text = String(time || "");
+  const when = new Date(/Z|[+-]\d{2}:?\d{2}$/.test(text) || !text ? text : `${text}`);
+  if (!text || Number.isNaN(when.getTime())) return { live: false, label: "" };
+  const minutes = Math.max(0, Math.round((now.getTime() - when.getTime()) / 60_000));
+  if (minutes < 60)
+    return { live: true, label: `LIVE · ${minutes < 1 ? "just now" : `${minutes} min ago`}` };
+  const h = when.getHours();
+  return {
+    live: false,
+    label: `Updated ${h % 12 || 12}:${String(when.getMinutes()).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`,
+  };
+}
+
+/** Minutes of daylight at a latitude on a date (sunrise equation, −0.833° for refraction). */
+export function daylightMinutes(latitude: number, date: Date): number {
+  const start = Date.UTC(date.getFullYear(), 0, 0);
+  const day = Math.floor(
+    (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - start) / 86_400_000,
+  );
+  const decl = -23.44 * Math.cos(((2 * Math.PI) / 365) * (day + 10));
+  const rad = Math.PI / 180;
+  const cosH =
+    (Math.sin(-0.833 * rad) - Math.sin(latitude * rad) * Math.sin(decl * rad)) /
+    (Math.cos(latitude * rad) * Math.cos(decl * rad));
+  if (cosH <= -1) return 24 * 60;
+  if (cosH >= 1) return 0;
+  return ((2 * Math.acos(cosH)) / rad / 15) * 60;
+}
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export function shortDate(date: Date): string {
+  return `${SHORT_MONTHS[date.getMonth()]} ${date.getDate()}`;
+}
+
+function addDays(date: Date, n: number): Date {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() + n);
+  return d;
+}
+
+/** The next solstice (Jun 21 / Dec 21) on or after today. */
+export function nextSolstice(today: Date): Date {
+  const y = today.getFullYear();
+  const t = addDays(today, 0).getTime();
+  for (const candidate of [new Date(y, 5, 21), new Date(y, 11, 21), new Date(y + 1, 5, 21)]) {
+    if (candidate.getTime() >= t) return candidate;
+  }
+  return new Date(y + 1, 5, 21);
+}
+
+export type DaylightBar = {
+  label: string;
+  height: number;
+  minutes: number;
+  turn: boolean;
+  today: boolean;
+};
+
+/**
+ * tv-seasonal's "Hours of daylight, week by week": twelve weekly bars from
+ * nine weeks back to two weeks ahead, 112–389 px tall across the range shown,
+ * labels on bars 1, 4, 7, 10 and 12. The bar holding the next solstice is the
+ * accent one; when the solstice is further off, today's bar is.
+ */
+export function daylightBars(latitude: number, today: Date): DaylightBar[] {
+  const solstice = nextSolstice(today);
+  const dates = Array.from({ length: 12 }, (_, i) => addDays(today, (i - 9) * 7));
+  const minutes = dates.map((d) => daylightMinutes(latitude, d));
+  const lo = Math.min(...minutes);
+  const hi = Math.max(...minutes);
+  const turnIndex = dates.findIndex((d) => {
+    const diff = (solstice.getTime() - d.getTime()) / 86_400_000;
+    return diff >= -3 && diff < 4;
+  });
+  const accent = turnIndex >= 0 ? turnIndex : 9;
+  return dates.map((d, i) => ({
+    label: [0, 3, 6, 9, 11].includes(i) ? shortDate(d) : "",
+    minutes: minutes[i],
+    height: Math.round(hi - lo < 1 ? 250 : 112 + ((minutes[i] - lo) / (hi - lo)) * 277),
+    turn: i === accent,
+    today: i === 9,
+  }));
+}
+
+/** The seasonal headline and daylight note for a latitude and date. */
+export function daylightStory(latitude: number, today: Date): { headline: string; note: string } {
+  const solstice = nextSolstice(today);
+  const south = latitude < 0;
+  const shortest = (solstice.getMonth() === 11) !== south;
+  const days = Math.round((solstice.getTime() - addDays(today, 0).getTime()) / 86_400_000);
+  const weeks = Math.round(days / 7);
+  const after =
+    (daylightMinutes(latitude, addDays(solstice, 28)) -
+      daylightMinutes(latitude, addDays(solstice, 14))) /
+    14;
+  const perDay = Math.max(1, Math.round(Math.abs(after)));
+  const word = shortest ? "shrinking" : "growing";
+  let headline: string;
+  if (days <= 3) headline = `The ${shortest ? "shortest" : "longest"} day of the year is here.`;
+  else if (weeks <= 8)
+    headline = `The days stop ${word} in ${weeks <= 1 ? `${countWord(days)} days` : `${countWord(weeks)} weeks`}.`;
+  else {
+    const change = Math.abs(
+      daylightMinutes(latitude, addDays(today, 1)) - daylightMinutes(latitude, today),
+    );
+    headline = `The days are getting ${shortest ? "shorter" : "longer"}, about ${Math.max(1, Math.round(change))} minutes a day.`;
+  }
+  const note = `The ${shortest ? "shortest" : "longest"} day is ${shortDate(solstice)}. From then, about ${countWord(perDay)} minute${perDay === 1 ? "" : "s"} ${shortest ? "more" : "less"} each day.`;
+  return { headline, note };
 }

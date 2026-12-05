@@ -496,6 +496,25 @@ html:has(.app-root.workspace) #root {
   --wx-accent-ink: #ff9e66;
   --wx-accent-soft: rgba(255, 132, 61, 0.18);
   --wx-accent-text: #2e1405;
+  /* The later segment boards (tv-overview … tv-seasonal, 2026-12-04). */
+  --wx-bg-alerts: #1e1218;
+  --wx-bg-regional: #0f1f30;
+  --wx-bg-webcams: #101820;
+  --wx-bg-seasonal: #141a26;
+  --wx-cloud: #d9e2ec;
+  --wx-warning: #d9534f;
+  --wx-warning-ink: #ffffff;
+  --wx-warning-soft: rgba(217, 83, 79, 0.16);
+  --wx-advisory: #e6c34a;
+  --wx-advisory-ink: #1d1a10;
+  --wx-statement-ink: #06202a;
+  --wx-land: #1f3a55;
+  --wx-land-edge: rgba(242, 238, 227, 0.18);
+  --wx-chip-bg: rgba(5, 8, 12, 0.7);
+  --wx-shade: rgba(0, 0, 0, 0.7);
+  --wx-sat-1: #0e2033;
+  --wx-sat-2: #14304a;
+  --wx-sat-3: #0b1826;
 }
 
 /* Live Guide (design/specs/live-guide.md): the current row's tint and the "watching" badge. */
