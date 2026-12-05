@@ -14,6 +14,9 @@ import path from "node:path";
 const scheduledTasks = JSON.parse(
   readFileSync(path.join(__dirname, "fixtures", "scheduled-tasks.json"), "utf8"),
 ) as unknown;
+const EPISODE = JSON.parse(
+  readFileSync(path.join(__dirname, "fixtures", "episode.json"), "utf8"),
+) as unknown;
 
 // Holidays & seasons: the server dates each observance and the 60-day schedule from
 // the real today, so the page changed as holiday windows opened. Recorded on a fresh
@@ -112,6 +115,8 @@ function json(route: Route, body: unknown) {
 }
 
 export async function pinMovingServerRoutes(page: Page): Promise<void> {
+  // The mocked server's library has no episodes; a placeholder episode (no real titles).
+  await page.route("**/api/library/tv/episode/plex-ep-1", (route) => json(route, EPISODE));
   await page.route("**/api/admin/logs/stream**", (route) => route.fulfill({ status: 204, body: "" }));
   await page.route(/\/api\/admin\/logs(\?|$)/, (route) =>
     json(route, {
