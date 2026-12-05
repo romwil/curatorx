@@ -8,7 +8,7 @@ import RouteAnnouncer from "./components/RouteAnnouncer";
 import PrimaryBottomNav from "./components/PrimaryBottomNav";
 import SkipLink from "./components/SkipLink";
 
-const App = lazy(() => import("./App"));
+const ChatPage = lazy(() => import("./pages/ChatPage"));
 const AdminRoutes = lazy(() => import("./routes/AdminRoutes"));
 const TitleDetailPage = lazy(() => import("./pages/TitleDetailPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
@@ -127,7 +127,7 @@ export default function AppRoutes() {
       <Suspense fallback={<main className="app-loading">Loading…</main>}>
       <Routes>
       <Route path="/" element={<HomeRedirect />} />
-      <Route path="/chat" element={<App />} />
+      <Route path="/chat" element={<ChatPage />} />
       <Route path="/search" element={<SearchPage />} />
       <Route path="/inbox" element={<InboxPage />} />
       <Route path="/whisper" element={<WhisperInboxPage />} />

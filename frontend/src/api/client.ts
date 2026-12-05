@@ -114,19 +114,34 @@ export function setActiveSession(nextSessionId: string | null | undefined) {
   }
 }
 
-export async function listThreads() {
-  return api<ChatThread[]>("/chat/threads");
+function normalizeChatThread(raw: JsonObject): ChatThread {
+  const sid = String(raw.session_id || raw.id || "");
+  const title = String(raw.title || raw.thread_title || "New conversation").trim() || "New conversation";
+  return {
+    ...raw,
+    id: sid,
+    session_id: sid,
+    title,
+    thread_title: String(raw.thread_title || title),
+  };
 }
 
-export async function createThread(payload: JsonObject = {}) {
-  return api("/chat/threads", {
+export async function listThreads(): Promise<ChatThread[]> {
+  const res = await api<ChatThread[] | { threads?: ChatThread[] }>("/chat/threads");
+  const list = Array.isArray(res) ? res : Array.isArray(res?.threads) ? res.threads : [];
+  return list.map((item) => normalizeChatThread(item));
+}
+
+export async function createThread(payload: JsonObject = {}): Promise<ChatThread> {
+  const res = await api<ChatThread>("/chat/threads", {
     method: "POST",
     body: JSON.stringify(payload),
   });
+  return normalizeChatThread(res || {});
 }
 
 export async function getThreadMessages(sessionId: string) {
-  return api<{ messages?: ChatMessage[] }>(
+  return api<{ session_id?: string; messages?: ChatMessage[]; thread?: ChatThread }>(
     `/chat/threads/${encodeURIComponent(sessionId)}/messages`,
   );
 }
@@ -899,15 +914,23 @@ export async function dismissReviewPrompt(promptId: string | number) {
   });
 }
 
-export async function updateThreadTitle(sessionId: string, threadTitle: JsonObject) {
-  return api(`/chat/threads/${encodeURIComponent(sessionId)}`, {
+export async function updateThreadTitle(
+  sessionId: string,
+  threadTitle: string | JsonObject,
+): Promise<ChatThread> {
+  const body =
+    typeof threadTitle === "string"
+      ? { title: threadTitle, thread_title: threadTitle }
+      : { thread_title: threadTitle };
+  const res = await api<ChatThread>(`/chat/threads/${encodeURIComponent(sessionId)}`, {
     method: "PATCH",
-    body: JSON.stringify({ thread_title: threadTitle }),
+    body: JSON.stringify(body),
   });
+  return normalizeChatThread(res || {});
 }
 
-export async function deleteThread(sessionId: string) {
-  return api(`/chat/threads/${encodeURIComponent(sessionId)}`, {
+export async function deleteThread(sessionId: string): Promise<{ deleted?: boolean }> {
+  return api<{ deleted?: boolean }>(`/chat/threads/${encodeURIComponent(sessionId)}`, {
     method: "DELETE",
   });
 }

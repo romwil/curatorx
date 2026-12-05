@@ -131,6 +131,17 @@ class ListsToolsMixin:
                 f"{len(failed)} of {len(raw_items)} item(s) could not be added; "
                 "tell the user which ones."
             )
+        self.record_action_result(
+            action_type="create_list",
+            status="ok",
+            label=f"Created list {name}",
+            target={
+                "type": "list",
+                "id": list_id,
+                "label": "Open list",
+                "url": f"/lists?list={list_id}",
+            },
+        )
         return json.dumps(payload)
 
     async def _tool_add_to_list(self, args: Mapping[str, Any]) -> str:
@@ -161,6 +172,19 @@ class ListsToolsMixin:
             )
         except ValueError as err:
             return json.dumps({"error": str(err)})
+        list_row = self.db.get_curated_list(str(list_id), user_id=user_id)
+        list_name = str(list_row["name"]) if list_row and list_row.get("name") else "list"
+        self.record_action_result(
+            action_type="add_to_list",
+            status="ok",
+            label=f"Added {title} to {list_name}",
+            target={
+                "type": "list",
+                "id": str(list_id),
+                "label": "Open list",
+                "url": f"/lists?list={list_id}",
+            },
+        )
         return json.dumps({"item": item})
 
     async def _tool_remove_from_list(self, args: Mapping[str, Any]) -> str:
@@ -184,5 +208,17 @@ class ListsToolsMixin:
         if item is None:
             return json.dumps({"error": "List item not found"})
         removed = self.db.delete_curated_list_item(str(list_id), str(item["id"]), user_id=user_id)
+        if removed:
+            self.record_action_result(
+                action_type="remove_from_list",
+                status="ok",
+                label=f"Removed {item.get('title') or 'title'} from list",
+                target={
+                    "type": "list",
+                    "id": str(list_id),
+                    "label": "Open list",
+                    "url": f"/lists?list={list_id}",
+                },
+            )
         return json.dumps({"removed": removed, "item": item})
 
