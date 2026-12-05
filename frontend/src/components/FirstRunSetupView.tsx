@@ -464,7 +464,7 @@ export default function FirstRunSetupView() {
                         type="url"
                         value={plexUrl}
                         onChange={(e) => setPlexUrl(e.target.value)}
-                        placeholder="http://plex.local:32400"
+                        placeholder="http://192.168.1.10:32400"
                         autoComplete="url"
                         data-testid="setup-plex-url"
                       />
