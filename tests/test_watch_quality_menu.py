@@ -29,6 +29,7 @@ from projectionist.engine.session import (
     open_engine_session,
     reset_engine_sessions,
     resolve_session_file,
+    select_engine_audio,
     switch_engine_session_quality,
 )
 from projectionist.engine.source import MediaAsset
@@ -39,6 +40,7 @@ from projectionist.library.playback import (
     get_session,
     reset_playback_sessions,
     start_playback,
+    switch_playback_audio,
     universal_start_url,
 )
 from projectionist.web.auth import _hash_password
@@ -674,6 +676,188 @@ class QualityRoutesHttpTests(unittest.TestCase):
                 json={"quality": "bogus", "offset_ms": 90_500},
             )
             self.assertEqual(bad.status_code, 400)
+
+
+class QualityAndAudioInteractionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        reset_engine_sessions()
+        reset_playback_sessions()
+
+    def tearDown(self) -> None:
+        reset_engine_sessions()
+        reset_playback_sessions()
+
+    def test_engine_quality_switch_preserves_multi_audio_renditions_and_selection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / "sample-multi-audio.mkv"
+            media.write_bytes(b"mkv")
+            probe = ProbeResult(
+                container="mkv",
+                format_name="matroska",
+                duration_s=5400.0,
+                bitrate=18_000_000,
+                size=12_000_000_000,
+                streams=[
+                    MediaStream(
+                        index=0,
+                        codec_type="video",
+                        codec="hevc",
+                        width=3840,
+                        height=2160,
+                        level="153",
+                        hdr="hdr10",
+                        bit_depth=10,
+                    ),
+                    MediaStream(
+                        index=1,
+                        codec_type="audio",
+                        codec="aac",
+                        channels=2,
+                        language="eng",
+                        title="English",
+                        default=True,
+                    ),
+                    MediaStream(
+                        index=2,
+                        codec_type="audio",
+                        codec="aac",
+                        channels=2,
+                        language="fra",
+                        title="French",
+                        default=False,
+                    ),
+                ],
+            )
+            asset = MediaAsset(
+                rating_key="multi-audio-4k",
+                source_path="/media/movies/multi-audio.mkv",
+                local_path=str(media),
+                readable=True,
+                probe=probe,
+            )
+            invocations: list[tuple[list[str], Path]] = []
+
+            def runner(cmd, cwd):
+                folder = Path(cwd)
+                invocations.append((list(cmd), folder))
+                (folder / "stream.m3u8").write_text("#EXTM3U\n#EXT-X-ENDLIST\n", encoding="utf-8")
+                return _TrackedProc()
+
+            session = open_engine_session(
+                asset,
+                APPLE_TV_4K,
+                user_id="member-a",
+                title="Sample Multi-Audio 4K",
+                duration_ms=5_400_000,
+                view_offset_ms=0,
+                data_dir=Path(tmp),
+                runner=runner,
+                ffmpeg="ffmpeg",
+            )
+            # Select French track (stream index 2) before switching quality.
+            after_audio = select_engine_audio(session, "2")
+            self.assertEqual(after_audio["selected_audio_stream_id"], "2")
+
+            invocations.clear()
+            switch_engine_session_quality(
+                session,
+                quality="720p",
+                offset_ms=60_000,
+                runner=runner,
+                ffmpeg="ffmpeg",
+            )
+            payload = session.public()
+            self.assertEqual(payload["quality"]["current"], "720p")
+            self.assertEqual(payload["selected_audio_stream_id"], "2")
+            self.assertEqual(len(payload["audio_tracks"]), 2)
+
+            v2_master = (session.directory / "v2" / "master.m3u8").read_text(encoding="utf-8")
+            self.assertIn('TYPE=AUDIO,GROUP-ID="audio"', v2_master)
+            self.assertIn('DEFAULT=YES,AUTOSELECT=YES,LANGUAGE="fra",CHANNELS="2",URI="audio/2/stream.m3u8"', v2_master)
+            self.assertIn('RESOLUTION=1280x720,AUDIO="audio"', v2_master)
+
+            # Video transcode ran video-only (-an) and selected audio rendition ran in v2/audio/2 at 60s.
+            video_cmds = [cmd for cmd, cwd in invocations if cwd.name == "av"]
+            audio_cmds = [cmd for cmd, cwd in invocations if cwd.parent.name == "audio"]
+            self.assertEqual(len(video_cmds), 1)
+            self.assertIn("-an", video_cmds[0])
+            self.assertEqual(len(audio_cmds), 1)
+            self.assertIn("-ss", audio_cmds[0])
+            self.assertEqual(audio_cmds[0][audio_cmds[0].index("-ss") + 1], "60.000")
+            self.assertTrue((session.directory / "v2" / "audio" / "2" / "stream.m3u8").is_file())
+
+            # Switching back to Original keeps French selected.
+            switch_engine_session_quality(
+                session,
+                quality="original",
+                offset_ms=120_000,
+                runner=runner,
+                ffmpeg="ffmpeg",
+            )
+            restored = session.public()
+            self.assertEqual(restored["quality"]["current"], "original")
+            self.assertEqual(restored["selected_audio_stream_id"], "2")
+            self.assertTrue((session.directory / "v3" / "audio" / "2" / "stream.m3u8").is_file())
+
+    def test_plex_quality_and_audio_switches_preserve_each_others_state(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Database(Path(tmp) / "projectionist.db")
+            db.upsert_library_items(
+                [
+                    {
+                        "rating_key": "plex-combo-1",
+                        "title": "Sample Combo Film",
+                        "year": 2024,
+                        "media_type": "movie",
+                        "duration_ms": 5_400_000,
+                        "library_section": "Movies",
+                    }
+                ]
+            )
+            settings = Settings(plex_url="http://plex.test:32400", plex_token="tok-1")
+            user = type("U", (), {"id": "member-a", "role": "member", "is_youth": False})()
+            calls: list[tuple[str, str]] = []
+
+            def fake_fetch(url, **kwargs):
+                calls.append((str(kwargs.get("method") or "GET"), url))
+                return b"#EXTM3U\n", "application/vnd.apple.mpegurl", 200, url
+
+            started = start_playback(
+                db,
+                settings,
+                rating_key="plex-combo-1",
+                user=user,
+                fetch=fake_fetch,
+                profile=CHROME,
+                video_facts={"codec": "hevc", "width": 3840, "height": 2160, "hdr": "sdr", "bit_depth": 8},
+                part_id="9001",
+                audio_tracks=[
+                    {"id": "101", "language": "English", "language_code": "eng", "channels": 6, "codec": "eac3", "selected": True, "default": True},
+                    {"id": "102", "language": "Spanish", "language_code": "spa", "channels": 2, "codec": "aac", "selected": False, "default": False},
+                ],
+            )
+            self.assertEqual(started["quality"]["current"], "original")
+            self.assertEqual(started["selected_audio_stream_id"], "101")
+            self.assertEqual(len(started["audio_tracks"]), 2)
+
+            session = get_session(started["session_id"], user_id="member-a")
+            self.assertEqual(session.part_id, "9001")
+
+            # Switch quality -> preserves audio_tracks, selected_audio_stream_id, part_id, markers
+            after_q = change_playback_quality(session, "720p", 45_000, fetch=fake_fetch, db=db)
+            self.assertEqual(after_q["quality"]["current"], "720p")
+            self.assertEqual(after_q["selected_audio_stream_id"], "101")
+            self.assertEqual(len(after_q["audio_tracks"]), 2)
+            self.assertEqual(session.part_id, "9001")
+            self.assertIn("markers", after_q)
+
+            # Switch audio -> preserves 720p quality step and updates selected_audio_stream_id
+            after_a = switch_playback_audio(session, "102", 50_000, fetch=fake_fetch, db=db)
+            self.assertEqual(after_a["quality"]["current"], "720p")
+            self.assertEqual(after_a["selected_audio_stream_id"], "102")
+            self.assertEqual(len(after_a["audio_tracks"]), 2)
+            self.assertEqual(session.part_id, "9001")
+            self.assertIn("markers", after_a)
 
 
 if __name__ == "__main__":

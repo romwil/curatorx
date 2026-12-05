@@ -22,6 +22,7 @@ from projectionist.library.playback import (
     seek_playback,
     start_playback,
     stop_playback,
+    switch_playback_audio,
     validate_rating_key,
     validate_session_id,
 )
@@ -103,6 +104,11 @@ class PlaybackSubtitlesPayload(BaseModel):
 
 class PlaybackQualityPayload(BaseModel):
     quality: str = "original"
+    offset_ms: int = Field(default=0, ge=0)
+
+
+class PlaybackAudioPayload(BaseModel):
+    audio_stream_id: str = Field(default="", min_length=1, max_length=64)
     offset_ms: int = Field(default=0, ge=0)
 
 
@@ -204,6 +210,29 @@ def library_playback_quality(
         raise
     except Exception as error:  # noqa: BLE001
         _raise_playback(error, "Could not change quality")
+        raise
+
+
+@router.post("/api/library/playback/{session_id}/audio")
+def library_playback_audio(
+    session_id: str,
+    payload: PlaybackAudioPayload,
+    user=Depends(get_current_user_dep),
+) -> Dict[str, Any]:
+    """Switch the Plex audio track and restart the universal session at ``offset_ms``."""
+    try:
+        session = get_session(validate_session_id(session_id), user_id=_user_id(user))
+        return switch_playback_audio(
+            session,
+            payload.audio_stream_id,
+            int(payload.offset_ms or 0),
+            db=_db(),
+        )
+    except PlaybackError as error:
+        _raise_playback(error, "Could not change audio track")
+        raise
+    except Exception as error:  # noqa: BLE001
+        _raise_playback(error, "Could not change audio track")
         raise
 
 

@@ -118,6 +118,59 @@ def normalize_burn_in_stream_id(raw: Any) -> Optional[str]:
     return text
 
 
+def normalize_audio_stream_id(raw: Any) -> str:
+    """Plex audio stream id for part selection."""
+    text = str(raw if raw is not None else "").strip()
+    if not text or not text.isdigit():
+        raise PlaybackError("That audio track is not valid.")
+    return text
+
+
+def _normalize_audio_tracks(
+    raw_tracks: Optional[Sequence[Mapping[str, Any]]],
+) -> Tuple[List[Dict[str, Any]], str]:
+    tracks: List[Dict[str, Any]] = []
+    for raw in raw_tracks or ():
+        if not isinstance(raw, Mapping):
+            continue
+        stream_id = str(raw.get("id") or "").strip()
+        if not stream_id:
+            continue
+        try:
+            channels = int(raw.get("channels") or 0)
+        except (TypeError, ValueError):
+            channels = 0
+        tracks.append(
+            {
+                "id": stream_id,
+                "language": str(raw.get("language") or "").strip(),
+                "language_code": str(raw.get("language_code") or "").strip().lower(),
+                "channels": max(0, channels),
+                "channel_layout": str(raw.get("channel_layout") or "").strip(),
+                "codec": str(raw.get("codec") or "").strip().lower(),
+                "title": str(raw.get("title") or "").strip(),
+                "display_title": str(raw.get("display_title") or "").strip(),
+                "default": bool(raw.get("default")),
+                "selected": bool(raw.get("selected")),
+            }
+        )
+    selected_id = ""
+    for track in tracks:
+        if track["selected"]:
+            selected_id = str(track["id"])
+            break
+    if not selected_id:
+        for track in tracks:
+            if track["default"]:
+                selected_id = str(track["id"])
+                break
+    if not selected_id and tracks:
+        selected_id = str(tracks[0]["id"])
+    for track in tracks:
+        track["selected"] = str(track["id"]) == selected_id
+    return tracks, selected_id
+
+
 @dataclass
 class PlaybackSession:
     session_id: str
@@ -146,6 +199,10 @@ class PlaybackSession:
     last_offset_s: float = 0.0
     # Last-resort PGS/VobSub burn-in. Overlay text never shares this session.
     subtitle_stream_id: Optional[str] = None
+    # Active media part and its audio streams (streamType=2) for audio switching.
+    part_id: str = ""
+    audio_tracks: List[Dict[str, Any]] = field(default_factory=list)
+    selected_audio_stream_id: str = ""
     # Container size of the file being played. With duration_ms this is the
     # real media bitrate used to advertise the master variant.
     file_size: int = 0
@@ -708,14 +765,30 @@ def _apply_video_facts(session: PlaybackSession, facts: Mapping[str, Any]) -> No
 
 
 def read_playback_metadata(plex_url: str, token: str, rating_key: str) -> Dict[str, Any]:
-    """Video stream, intro/credits markers, and thumb path Plex stored for one key."""
+    """Video stream, markers, thumb path, part id, and audio tracks Plex stored."""
     from projectionist.connectors.plex import PlexClient
 
     try:
         return PlexClient(plex_url, token, timeout=8).playback_metadata(rating_key)
     except Exception:
         logger.debug("Could not read playback metadata for %s", rating_key, exc_info=True)
-        return {"video": {}, "markers": None, "thumb": ""}
+        return {
+            "video": {},
+            "markers": None,
+            "thumb": "",
+            "part_id": "",
+            "audio_tracks": [],
+        }
+
+
+def read_playback_media_info(plex_url: str, token: str, rating_key: str) -> Dict[str, Any]:
+    """Video facts, active part id, markers, and audio tracks Plex already analyzed.
+
+    A failure here leaves the start on the ordinary timeout with no audio list.
+    The caller holds the transcode-start scope so this lookup's timeout does
+    not open the shared host circuit.
+    """
+    return read_playback_metadata(plex_url, token, rating_key)
 
 
 def read_playback_video(plex_url: str, token: str, rating_key: str) -> Dict[str, Any]:
@@ -725,7 +798,7 @@ def read_playback_video(plex_url: str, token: str, rating_key: str) -> Dict[str,
     the transcode-start scope so this lookup's timeout does not open the
     shared host circuit.
     """
-    return dict(read_playback_metadata(plex_url, token, rating_key).get("video") or {})
+    return dict(read_playback_media_info(plex_url, token, rating_key).get("video") or {})
 
 
 def cache_episode_playback_metadata(
@@ -1454,6 +1527,8 @@ def session_public_payload(session: PlaybackSession, *, can_resume: Optional[boo
         "plex_watch_url": session.plex_watch_url,
         "subtitle_stream_id": session.subtitle_stream_id or "",
         "quality": session_quality_payload(session),
+        "audio_tracks": [dict(track) for track in session.audio_tracks],
+        "selected_audio_stream_id": session.selected_audio_stream_id or "",
     }
 
 
@@ -1482,6 +1557,8 @@ def start_playback(
     fetch: Optional[FetchFn] = None,
     profile: Any = None,
     video_facts: Optional[Mapping[str, Any]] = None,
+    audio_tracks: Optional[Sequence[Mapping[str, Any]]] = None,
+    part_id: str = "",
 ) -> Dict[str, Any]:
     fetch = fetch or fetch_plex_bytes
     playable = resolve_playable_item(db, rating_key, user_id=str(getattr(user, "id", "") or "") or None)
@@ -1527,22 +1604,33 @@ def start_playback(
         except Exception:  # noqa: BLE001
             machine_id = ""
         facts = dict(video_facts or {})
+        resolved_part_id = str(part_id or "").strip()
+        raw_audio_tracks: Optional[Sequence[Mapping[str, Any]]] = audio_tracks
         markers = parse_plex_markers(playable.get("markers"))
         cached_markers_raw = str(playable.get("markers_json") or "").strip()
-        if not facts and fetch is fetch_plex_bytes:
-            meta = read_playback_metadata(plex_url, token, str(playable["rating_key"]))
-            facts = dict(meta.get("video") or {})
-            if meta.get("markers") is not None:
-                markers = parse_plex_markers(meta.get("markers"))
+        if (
+            not facts or raw_audio_tracks is None or not resolved_part_id
+        ) and fetch is fetch_plex_bytes:
+            media_info = read_playback_media_info(plex_url, token, str(playable["rating_key"]))
+            if not facts:
+                facts = dict(media_info.get("video") or {})
+            if not resolved_part_id:
+                resolved_part_id = str(media_info.get("part_id") or "").strip()
+            if raw_audio_tracks is None:
+                raw_audio_tracks = list(media_info.get("audio_tracks") or [])
+            if media_info.get("markers") is not None:
+                markers = parse_plex_markers(media_info.get("markers"))
                 if playable.get("media_type") == "episode" and (
-                    not cached_markers_raw or (meta.get("thumb") and not playable.get("thumb_url"))
+                    not cached_markers_raw
+                    or (media_info.get("thumb") and not playable.get("thumb_url"))
                 ):
                     cache_episode_playback_metadata(
                         db,
                         str(playable["rating_key"]),
                         markers=markers,
-                        thumb_url=str(meta.get("thumb") or ""),
+                        thumb_url=str(media_info.get("thumb") or ""),
                     )
+        normalized_audio, selected_audio_id = _normalize_audio_tracks(raw_audio_tracks)
         session = PlaybackSession(
             session_id=session_id,
             plex_session_id=session_id,
@@ -1566,6 +1654,9 @@ def start_playback(
             markers=markers,
             plex_watch_url=plex_web_watch_url(machine_id, str(playable["rating_key"])),
             last_offset_s=offset_ms / 1000.0,
+            part_id=resolved_part_id,
+            audio_tracks=normalized_audio,
+            selected_audio_stream_id=selected_audio_id,
         )
         _apply_video_facts(session, facts)
         codecs, copy_video = direct_stream_choice(
@@ -1587,6 +1678,29 @@ def start_playback(
     )
 
 
+def set_plex_part_audio_stream(
+    session: PlaybackSession,
+    audio_stream_id: str,
+    *,
+    fetch: Optional[FetchFn] = None,
+) -> None:
+    """Tell Plex to select ``audio_stream_id`` on the active media part."""
+    fetch = fetch or fetch_plex_bytes
+    part_id = str(session.part_id or "").strip()
+    if not part_id or not part_id.isdigit():
+        raise PlaybackError("Audio track switching isn’t available for this title.", status_code=400)
+    stream_id = normalize_audio_stream_id(audio_stream_id)
+    base = session.plex_base.rstrip("/")
+    query = urlencode({"audioStreamID": stream_id, "allParts": "1"})
+    url = f"{base}/library/parts/{quote(part_id, safe='')}?{query}"
+    fetch(
+        url,
+        headers=plex_identity_headers(session.token),
+        timeout=15,
+        method="PUT",
+    )
+
+
 def seek_playback(
     session: PlaybackSession,
     offset_ms: int,
@@ -1595,6 +1709,7 @@ def seek_playback(
     db: Any = None,
     subtitle_stream_id: Any = _KEEP_SUBTITLES,
     quality: Any = _KEEP_QUALITY,
+    on_before_restore: Optional[Callable[[], None]] = None,
 ) -> Dict[str, Any]:
     """Stop the current transcode and open a new one at ``offset_ms``.
 
@@ -1638,6 +1753,11 @@ def seek_playback(
         session.view_offset_ms = previous_ms
         session.subtitle_stream_id = previous_sub
         session.quality = previous_quality
+        if on_before_restore is not None:
+            try:
+                on_before_restore()
+            except Exception:
+                logger.debug("Plex seek restore callback failed for %s", session.session_id, exc_info=True)
         try:
             session.plex_session_id = str(uuid.uuid4())
             start_plex_hls(session, offset_seconds=previous_s, fetch=fetch)
@@ -1667,7 +1787,7 @@ def change_playback_quality(
     fetch: Optional[FetchFn] = None,
     db: Any = None,
 ) -> Dict[str, Any]:
-    """Switch quality step at ``offset_ms`` while preserving subtitles and session ownership."""
+    """Switch quality step at ``offset_ms`` while preserving subtitles, audio, and session ownership."""
     return seek_playback(
         session,
         offset_ms,
@@ -1676,6 +1796,61 @@ def change_playback_quality(
         subtitle_stream_id=_KEEP_SUBTITLES,
         quality=quality,
     )
+
+
+def switch_playback_audio(
+    session: PlaybackSession,
+    audio_stream_id: str,
+    offset_ms: int,
+    *,
+    fetch: Optional[FetchFn] = None,
+    db: Any = None,
+) -> Dict[str, Any]:
+    """Select ``audio_stream_id`` on Plex and restart the universal session.
+
+    If Plex rejects the part selection, returns the error without stopping or
+    mutating the active playing session so the client keeps playing.
+    """
+    fetch = fetch or fetch_plex_bytes
+    stream_id = normalize_audio_stream_id(audio_stream_id)
+    if session.audio_tracks:
+        known_ids = {str(track.get("id") or "") for track in session.audio_tracks}
+        if stream_id not in known_ids:
+            raise PlaybackError("That audio track is not available for this title.", status_code=400)
+    if not session.part_id and fetch is fetch_plex_bytes:
+        media_info = read_playback_media_info(session.plex_base, session.token, session.rating_key)
+        resolved_part = str(media_info.get("part_id") or "").strip()
+        if resolved_part:
+            session.part_id = resolved_part
+        if not session.audio_tracks and media_info.get("audio_tracks"):
+            tracks, selected_id = _normalize_audio_tracks(media_info.get("audio_tracks"))
+            session.audio_tracks = tracks
+            if not session.selected_audio_stream_id:
+                session.selected_audio_stream_id = selected_id
+    previous_audio_id = session.selected_audio_stream_id
+
+    # Step 1: select the audio stream on Plex BEFORE stopping the active transcode.
+    # If this fails, the currently playing session stays completely intact.
+    set_plex_part_audio_stream(session, stream_id, fetch=fetch)
+
+    def _restore_previous_audio() -> None:
+        if previous_audio_id and previous_audio_id != stream_id and session.part_id:
+            set_plex_part_audio_stream(session, previous_audio_id, fetch=fetch)
+
+    # Step 2: restart via the existing fresh-session-per-seek path (preserving
+    # subtitle_stream_id, quality, and keeping only one Plex transcode open).
+    seek_playback(
+        session,
+        offset_ms,
+        fetch=fetch,
+        db=db,
+        on_before_restore=_restore_previous_audio,
+    )
+    session.selected_audio_stream_id = stream_id
+    for track in session.audio_tracks:
+        track["selected"] = str(track.get("id") or "") == stream_id
+    _put_session(session)
+    return session_public_payload(session, can_resume=False)
 
 
 def report_progress(

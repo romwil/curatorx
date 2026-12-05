@@ -12,7 +12,7 @@ import math
 import re
 import subprocess
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import Any, Callable, Optional, Sequence
 
 from projectionist.engine.captions import CaptionRendition
 from projectionist.engine.probe import ProbeResult
@@ -188,6 +188,32 @@ def write_caption_renditions(
     return lines
 
 
+def _audio_media_line(
+    track: Any,
+    *,
+    name: str,
+    is_default: bool,
+) -> str:
+    default = "YES" if is_default else "NO"
+    attrs = [
+        "TYPE=AUDIO",
+        'GROUP-ID="audio"',
+        f'NAME="{name}"',
+        f"DEFAULT={default}",
+        f"AUTOSELECT={default}",
+    ]
+    language = str(getattr(track, "language_code", "") or getattr(track, "language", "") or "").strip()
+    if language:
+        attrs.append(f'LANGUAGE="{_attr(language)}"')
+    channels = int(getattr(track, "output_channels", 0) or getattr(track, "channels", 0) or 0)
+    if channels > 0:
+        attrs.append(f'CHANNELS="{channels}"')
+    uri = str(getattr(track, "uri", "") or "").strip()
+    if uri:
+        attrs.append(f'URI="{_attr(uri)}"')
+    return "#EXT-X-MEDIA:" + ",".join(attrs)
+
+
 def write_master(
     directory: Path,
     probe: Optional[ProbeResult],
@@ -200,9 +226,31 @@ def write_master(
     audio_channels: int = 0,
     resolution: str = "",
     override_bandwidth_bps: Optional[int] = None,
+    audio_renditions: Optional[Sequence[Any]] = None,
+    default_audio_id: str = "",
 ) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     media_lines = write_caption_renditions(directory, list(captions or []), duration_ms=duration_ms)
+    renditions = list(audio_renditions or [])
+    multi_audio = len(renditions) > 1
+    if multi_audio:
+        used_audio_names: set[str] = set()
+        selected_id = str(default_audio_id or "")
+        if not selected_id:
+            default_item = next((r for r in renditions if getattr(r, "default", False)), renditions[0])
+            selected_id = str(getattr(default_item, "track_id", "") or "")
+        for track in renditions:
+            track_id = str(getattr(track, "track_id", "") or "")
+            if not _TRACK_ID.fullmatch(track_id):
+                continue
+            label = _unique_name(str(getattr(track, "name", "") or "Audio"), used_audio_names)
+            media_lines.append(
+                _audio_media_line(
+                    track,
+                    name=label,
+                    is_default=(track_id == selected_id),
+                )
+            )
     if override_bandwidth_bps is not None and int(override_bandwidth_bps) > 0:
         bandwidth = int(override_bandwidth_bps)
     else:
@@ -222,7 +270,9 @@ def write_master(
         )
         if video and video.width and video.height:
             extras.append(f"RESOLUTION={video.width}x{video.height}")
-    if media_lines:
+    if multi_audio:
+        extras.append('AUDIO="audio"')
+    if any("TYPE=SUBTITLES" in item for item in media_lines):
         extras.append('SUBTITLES="subs"')
     line = "#EXT-X-STREAM-INF:" + ",".join(extras)
     path = directory / "master.m3u8"
@@ -281,6 +331,39 @@ def remux_command(ffmpeg: str, source: Path, *, offset_s: float = 0.0) -> list[s
     ]
 
 
+def video_only_remux_command(ffmpeg: str, source: Path, *, offset_s: float = 0.0) -> list[str]:
+    """Copy video only into fMP4 HLS when alternate audio renditions carry sound."""
+    seek_args = ["-ss", f"{float(offset_s):.3f}"] if float(offset_s or 0.0) > 0 else []
+    return [
+        ffmpeg,
+        "-nostats",
+        "-loglevel",
+        "error",
+        "-y",
+        *seek_args,
+        "-i",
+        str(source),
+        "-map",
+        "0:v:0",
+        "-an",
+        "-c:v",
+        "copy",
+        "-f",
+        "hls",
+        "-hls_time",
+        "6",
+        "-hls_playlist_type",
+        "event",
+        "-hls_segment_type",
+        "fmp4",
+        "-hls_fmp4_init_filename",
+        "init.mp4",
+        "-hls_segment_filename",
+        "seg_%04d.m4s",
+        "stream.m3u8",
+    ]
+
+
 def start_remux(
     source: Path,
     directory: Path,
@@ -292,30 +375,41 @@ def start_remux(
     ffmpeg: Optional[str] = None,
     captions: Optional[Sequence[CaptionRendition]] = None,
     offset_s: float = 0.0,
+    audio_codec: str = "",
+    audio_channels: int = 0,
+    audio_renditions: Optional[Sequence[Any]] = None,
+    default_audio_id: str = "",
 ) -> Optional[subprocess.Popen]:
     """Write the master playlist and start a copy remux. ``runner`` replaces ffmpeg in tests."""
     av = directory / "av"
     av.mkdir(parents=True, exist_ok=True)
+    renditions = list(audio_renditions or [])
+    multi_audio = len(renditions) > 1
     write_master(
         directory,
         probe,
         file_size=file_size,
         duration_ms=duration_ms,
         captions=captions,
+        audio_codec=audio_codec,
+        audio_channels=audio_channels,
+        audio_renditions=renditions if multi_audio else None,
+        default_audio_id=default_audio_id,
     )
     binary = ffmpeg
     if not binary and runner is None:
         from projectionist.library.episode_investigate.capabilities import resolve_ffmpeg
 
         binary = resolve_ffmpeg()
+    cmd_builder = video_only_remux_command if multi_audio else remux_command
     if runner is not None:
-        runner(remux_command(binary or "ffmpeg", source, offset_s=offset_s), cwd=av)
+        runner(cmd_builder(binary or "ffmpeg", source, offset_s=offset_s), cwd=av)
         return None
     if not binary:
         raise FileNotFoundError("ffmpeg is not available")
     log = open(av / "ffmpeg.log", "ab")
     process = subprocess.Popen(
-        remux_command(binary, source, offset_s=offset_s),
+        cmd_builder(binary, source, offset_s=offset_s),
         cwd=av,
         stdout=subprocess.DEVNULL,
         stderr=log,
@@ -335,6 +429,7 @@ def quality_transcode_command(
     audio_channels: int = 0,
     max_channels: int = 0,
     offset_s: float = 0.0,
+    video_only: bool = False,
 ) -> list[str]:
     """Transcode picture to a capped H.264 fMP4 HLS step at ``offset_s``."""
     from projectionist.engine.audio import _ENCODERS, _aac_layout_flags
@@ -345,8 +440,6 @@ def quality_transcode_command(
         ":force_original_aspect_ratio=decrease:force_divisible_by=2"
     )
     bitrate = max(250, int(max_bitrate_kbps or 4000))
-    chosen_audio = audio_codec if audio_codec in _ENCODERS else "aac"
-    encoder = _ENCODERS[chosen_audio]
     command = [
         ffmpeg,
         "-nostats",
@@ -358,27 +451,35 @@ def quality_transcode_command(
         str(source),
         "-map",
         "0:v:0",
-        "-map",
-        "0:a:0?",
-        "-vf",
-        scale_filter,
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-pix_fmt",
-        "yuv420p",
-        "-b:v",
-        f"{bitrate}k",
-        "-maxrate",
-        f"{bitrate}k",
-        "-bufsize",
-        f"{bitrate * 2}k",
-        "-c:a",
-        *encoder,
     ]
-    if chosen_audio == "aac":
-        command.extend(_aac_layout_flags(audio_channels, max_channels=max_channels))
+    if video_only:
+        command.append("-an")
+    else:
+        command.extend(["-map", "0:a:0?"])
+    command.extend(
+        [
+            "-vf",
+            scale_filter,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-pix_fmt",
+            "yuv420p",
+            "-b:v",
+            f"{bitrate}k",
+            "-maxrate",
+            f"{bitrate}k",
+            "-bufsize",
+            f"{bitrate * 2}k",
+        ]
+    )
+    if not video_only:
+        chosen_audio = audio_codec if audio_codec in _ENCODERS else "aac"
+        encoder = _ENCODERS[chosen_audio]
+        command.extend(["-c:a", *encoder])
+        if chosen_audio == "aac":
+            command.extend(_aac_layout_flags(audio_channels, max_channels=max_channels))
     command.extend(
         [
             "-f",
@@ -415,12 +516,16 @@ def start_quality_transcode(
     runner: Optional[Runner] = None,
     ffmpeg: Optional[str] = None,
     captions: Optional[Sequence[CaptionRendition]] = None,
+    audio_renditions: Optional[Sequence[Any]] = None,
+    default_audio_id: str = "",
 ) -> Optional[subprocess.Popen]:
     """Write the master playlist and start a quality-capped fMP4 HLS transcode."""
     from projectionist.engine.audio import aac_channel_count
 
     av = directory / "av"
     av.mkdir(parents=True, exist_ok=True)
+    renditions = list(audio_renditions or [])
+    multi_audio = len(renditions) > 1
     source_channels = 0
     if probe is not None:
         for stream in probe.streams:
@@ -443,6 +548,8 @@ def start_quality_transcode(
         audio_channels=output_channels,
         resolution=f"{int(max_width)}x{int(max_height)}",
         override_bandwidth_bps=max(250_000, int(max_bitrate_kbps or 4000) * 1000),
+        audio_renditions=renditions if multi_audio else None,
+        default_audio_id=default_audio_id,
     )
     binary = ffmpeg
     if not binary and runner is None:
@@ -459,6 +566,7 @@ def start_quality_transcode(
         audio_channels=source_channels,
         max_channels=max_channels,
         offset_s=offset_s,
+        video_only=multi_audio,
     )
     if runner is not None:
         runner(argv, cwd=av)
