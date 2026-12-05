@@ -408,7 +408,8 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-6) var(--space-7) var(--space-4);
+  /* The boards' page inset: 32 px from the top bar (design/boards/app-shell, library, search). */
+  padding: var(--space-7) var(--space-7) var(--space-4);
   border-bottom: 0;
 }
 
@@ -433,17 +434,6 @@
   display: flex;
   align-items: flex-end;
   gap: var(--space-2);
-}
-
-/* ---- Admin's section menu toggle: only where its rail is a drawer ---- */
-.admin-app-chrome {
-  display: none;
-}
-
-@media (max-width: 1024px) {
-  .admin-shell:not(.admin-shell-wizard) > .admin-app-chrome {
-    display: flex;
-  }
 }
 
 /* ---- phone and narrow (below 900px) ---- */

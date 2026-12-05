@@ -175,6 +175,7 @@ def one_title_email(
             item=title,
             footer=footer,
             quote=quote,
+            lead=f"{from_person} thought you'd like this." if from_person else "",
             curator=curator,
             images=list(posters.images),
             from_person=from_person,
