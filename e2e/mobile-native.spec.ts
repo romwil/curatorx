@@ -459,13 +459,15 @@ test.describe("Native mobile — member living-room", () => {
     }
   });
 
-  test("member notifications inputs stay 16px with 44px save", async ({ page }) => {
+  test("member notifications inputs stay 16px with 44px controls", async ({ page }) => {
     await page.goto("/settings/notifications");
     await expect(page.getByTestId("settings-notifications")).toBeVisible();
     const email = page.getByTestId("notifications-email-input");
     await expect(email).toBeVisible();
     await expect(email).toHaveCSS("font-size", "16px");
-    await assertMinTapSize(page.getByTestId("notifications-save"));
+    await assertMinTapSize(page.getByTestId("notifications-cell-curator_note-email"));
+    await assertMinTapSize(page.getByTestId("notifications-letter-preview"));
+    await assertMinTapSize(page.getByTestId("notifications-test-push"));
     await assertNoHorizontalPageOverflow(page);
   });
 });

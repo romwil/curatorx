@@ -37,6 +37,7 @@
 @import "./styles/25-episode-new.css";
 @import "./styles/35-settings-kit.css";
 @import "./styles/36-settings-profile.css";
+@import "./styles/42-settings-notifications.css";
 @import "./styles/26-watch-new.css";
 @import "./styles/29-whats-new.css";
 @import "./styles/37-admin-tasks.css";
@@ -47,4 +48,5 @@
 @import "./styles/36-curator-panel.css";
 @import "./styles/41-auth-signin.css";
 @import "./styles/43-auth-code.css";
+@import "./styles/44-admin-messages.css";
 @import "./styles/45-auth-join.css";

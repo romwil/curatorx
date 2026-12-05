@@ -163,7 +163,7 @@ class CuratorsAndJoinOnboardingTests(unittest.TestCase):
             json={
                 "token": token,
                 "username": "MemberOne",
-                "password": "quiet-harbor-42",
+                "password": "correct-horse",
                 "curator_id": "not-a-curator",
             },
         )
@@ -174,7 +174,7 @@ class CuratorsAndJoinOnboardingTests(unittest.TestCase):
             json={
                 "token": token,
                 "username": "MemberOne",
-                "password": "quiet-harbor-42",
+                "password": "correct-horse",
                 "preferred_name": "Sam",
                 "curator_id": "night-owl-host",
                 "ui_theme": "lights_down",

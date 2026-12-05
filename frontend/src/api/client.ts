@@ -12,7 +12,14 @@ import type {
   Job,
   JsonObject,
   JsParam,
+  NotificationChannelRow,
+  NotificationPrefChannel,
+  NotificationPrefKind,
+  NotificationPrefsMatrix,
+  NotificationPrefsResponse,
   QueryParams,
+  TestPushResponse,
+  WeeklyLetterPreviewResponse,
 } from "./types";
 
 export type {
@@ -27,6 +34,13 @@ export type {
   ChatThread,
   Persona,
   ExploreHubPayload,
+  NotificationChannelRow,
+  NotificationPrefChannel,
+  NotificationPrefKind,
+  NotificationPrefsMatrix,
+  NotificationPrefsResponse,
+  TestPushResponse,
+  WeeklyLetterPreviewResponse,
   FeatureFlags,
   Features,
   HubRail,
@@ -272,7 +286,7 @@ export async function dismissHouseholdMessage(messageId: string) {
 
 /** Owner: messages sent before, newest first. */
 export async function listSentHouseholdMessages() {
-  return api<{ items: JsonObject[] }>("/admin/household-messages");
+  return api<{ items: SentHouseholdMessage[] }>("/admin/household-messages");
 }
 
 /** Owner: send a note to everyone, the adults, or chosen members. */
@@ -285,7 +299,7 @@ export async function sendHouseholdMessage(payload: {
   push?: boolean;
   days?: number;
 }) {
-  return api<{ message: JsonObject }>("/admin/household-messages", {
+  return api<{ message: SentHouseholdMessage }>("/admin/household-messages", {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -293,8 +307,28 @@ export async function sendHouseholdMessage(payload: {
 
 /** Owner: take a message back from every inbox, bell and banner. */
 export async function withdrawHouseholdMessage(messageId: string) {
-  return api(`/admin/household-messages/${encodeURIComponent(messageId)}/withdraw`, { method: "POST" });
+  return api<{ message: SentHouseholdMessage }>(
+    `/admin/household-messages/${encodeURIComponent(messageId)}/withdraw`,
+    { method: "POST" },
+  );
 }
+
+export type SentHouseholdMessage = {
+  id: string;
+  body: string;
+  from_user_id: string | null;
+  audience: "everyone" | "adults" | "members";
+  member_ids: string[];
+  banner: boolean;
+  email: boolean;
+  push: boolean;
+  created_at: number;
+  expires_at: number;
+  withdrawn_at: number | null;
+  recipients?: number;
+  read_count?: number;
+  status?: "live" | "expired" | "withdrawn";
+};
 
 export type HouseholdMessage = {
   id: string;
@@ -359,6 +393,31 @@ export async function sendMailPreviewTest(payload: JsonObject) {
 /** Member: this week's letter as it would arrive. */
 export async function getMyLetterPreview() {
   return api("/me/email/letter-preview");
+}
+
+/** Member: weekly letter preview via the settings contract route. */
+export async function getWeeklyLetterPreview(): Promise<WeeklyLetterPreviewResponse> {
+  return api<WeeklyLetterPreviewResponse>("/me/weekly-letter/preview");
+}
+
+/** Member: per-kind × channel notification preferences matrix. */
+export async function getNotificationPrefs(): Promise<NotificationPrefsResponse> {
+  return api<NotificationPrefsResponse>("/me/notification-prefs");
+}
+
+/** Member: update one or more entries in the notification preferences matrix. */
+export async function putNotificationPrefs(
+  prefs: Partial<Record<NotificationPrefKind, Partial<NotificationChannelRow>>>,
+): Promise<NotificationPrefsResponse> {
+  return api<NotificationPrefsResponse>("/me/notification-prefs", {
+    method: "PUT",
+    body: JSON.stringify({ prefs }),
+  });
+}
+
+/** Member: send a test push notification through configured Apprise destinations. */
+export async function sendTestPush(): Promise<TestPushResponse> {
+  return api<TestPushResponse>("/me/test-push", { method: "POST" });
 }
 
 /** Member: send this week's letter to yourself. */
