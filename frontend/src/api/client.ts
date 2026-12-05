@@ -2545,6 +2545,11 @@ export async function listScheduledTasks() {
   return api("/admin/scheduled-tasks");
 }
 
+/** Owner: Admin → Health stat cards and Recent problems. */
+export async function getAdminHealthSummary() {
+  return api("/admin/health/summary");
+}
+
 /** Owner: Overview rollup — stewardship + Monday checklists, secrets card, needs attention. */
 export async function getOwnerOpsOverview() {
   return api("/admin/ops/overview");
