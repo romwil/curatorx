@@ -261,7 +261,13 @@ export function isPrimaryNavActive(item: LibraryItem | null | undefined, pathnam
     return path === ROUTES.explore || path.startsWith(`${ROUTES.explore}/`);
   }
   if (item!.id === "live") {
-    return path === ROUTES.live || path.startsWith(`${ROUTES.live}/`);
+    return (
+      path === ROUTES.live ||
+      path.startsWith(`${ROUTES.live}/`) ||
+      path === "/remote" ||
+      path.startsWith("/remote/") ||
+      (path.startsWith("/rooms/") && path.endsWith("/remote"))
+    );
   }
   if (item!.id === "library") {
     return path === ROUTES.library || path.startsWith(`${ROUTES.library}/`);

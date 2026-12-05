@@ -450,6 +450,15 @@ export default function LivePage({ popout = false }: LivePageProps) {
               </button>
             ) : null}
             {!popout ? (
+              <Link
+                to="/remote"
+                className="live-chrome-text-btn"
+                data-testid="live-open-remote"
+              >
+                Remote
+              </Link>
+            ) : null}
+            {!popout ? (
               <LiveTuneShare
                 channelId={activeChannel?.id || activeChannelId}
                 channelName={activeChannel?.name || ""}

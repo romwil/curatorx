@@ -110,6 +110,12 @@ class ApiAuthzTests(unittest.TestCase):
         )
         self.assertEqual(confirm.status_code, 401)
 
+        room_cmd = self.client.post(
+            "/api/rooms/00000000-0000-4000-8000-0000000000aa/command",
+            json={"command": "pause"},
+        )
+        self.assertEqual(room_cmd.status_code, 401)
+
     def test_member_cannot_put_settings_owner_can(self) -> None:
         self._enable_multi_user_via_api()
         self._login_as(1, "Owner")

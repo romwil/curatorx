@@ -140,6 +140,9 @@ ICONS = sorted(
         "password",
         # Explore tag pages (design/boards/more/explore-tag)
         "sort",
+        # Phone Remote (design/boards/more/remote-phone)
+        "keyboard_arrow_left",
+        "keyboard_arrow_right",
     }
 )
 
