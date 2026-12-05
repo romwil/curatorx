@@ -466,6 +466,134 @@ textarea.kit-input {
   border-bottom: 0;
 }
 
+/* ── Admin pages built before the kit: config-section / toggle / field ─── */
+.admin-shell .admin-main .config-section {
+  margin-top: 20px;
+  padding: 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.admin-shell .admin-main .config-section:first-of-type {
+  margin-top: 0;
+}
+
+.admin-shell .admin-main .config-section > h2,
+.admin-shell .admin-main .config-section .collapsible-header h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
+.admin-shell .admin-main .config-section h3 {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.admin-shell .admin-main .wizard-note {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.admin-shell .admin-main .config-toggle {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 0;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.admin-shell .admin-main .config-toggle input[type="checkbox"] {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle 9px at 12px 50%, var(--muted) 96%, transparent 100%),
+    var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  cursor: pointer;
+}
+
+.admin-shell .admin-main .config-toggle input[type="checkbox"]:checked {
+  background:
+    radial-gradient(circle 9px at 28px 50%, var(--accent-text) 96%, transparent 100%),
+    var(--accent);
+  box-shadow: none;
+}
+
+.admin-shell .admin-main .config-toggle input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.admin-shell .admin-main .config-toggle input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-shell .admin-main .config-field {
+  max-width: 28rem;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.admin-shell .admin-main .config-field :is(input, select, textarea) {
+  font-weight: 400;
+}
+
+.admin-shell .admin-main .config-field .field-help {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.admin-shell .admin-main :is(.user-management-table, table.admin-table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.admin-shell .admin-main :is(.user-management-table, table.admin-table) th {
+  padding: 10px 18px 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.admin-shell .admin-main :is(.user-management-table, table.admin-table) td {
+  padding: 12px 18px 12px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.admin-shell .admin-main :is(.user-management-table, table.admin-table) tr:last-child td {
+  border-bottom: 0;
+}
+
 /* Phones and touch: 16 px inputs (no zoom on focus) and 44 px tap targets. */
 @media (max-width: 899.98px), (pointer: coarse) {
   :is(.admin-shell, .settings-shell)
