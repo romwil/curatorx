@@ -12,7 +12,14 @@ import type {
   Job,
   JsonObject,
   JsParam,
+  NotificationChannelRow,
+  NotificationPrefChannel,
+  NotificationPrefKind,
+  NotificationPrefsMatrix,
+  NotificationPrefsResponse,
   QueryParams,
+  TestPushResponse,
+  WeeklyLetterPreviewResponse,
 } from "./types";
 
 export type {
@@ -27,6 +34,13 @@ export type {
   ChatThread,
   Persona,
   ExploreHubPayload,
+  NotificationChannelRow,
+  NotificationPrefChannel,
+  NotificationPrefKind,
+  NotificationPrefsMatrix,
+  NotificationPrefsResponse,
+  TestPushResponse,
+  WeeklyLetterPreviewResponse,
   FeatureFlags,
   Features,
   HubRail,
@@ -379,6 +393,31 @@ export async function sendMailPreviewTest(payload: JsonObject) {
 /** Member: this week's letter as it would arrive. */
 export async function getMyLetterPreview() {
   return api("/me/email/letter-preview");
+}
+
+/** Member: weekly letter preview via the settings contract route. */
+export async function getWeeklyLetterPreview(): Promise<WeeklyLetterPreviewResponse> {
+  return api<WeeklyLetterPreviewResponse>("/me/weekly-letter/preview");
+}
+
+/** Member: per-kind × channel notification preferences matrix. */
+export async function getNotificationPrefs(): Promise<NotificationPrefsResponse> {
+  return api<NotificationPrefsResponse>("/me/notification-prefs");
+}
+
+/** Member: update one or more entries in the notification preferences matrix. */
+export async function putNotificationPrefs(
+  prefs: Partial<Record<NotificationPrefKind, Partial<NotificationChannelRow>>>,
+): Promise<NotificationPrefsResponse> {
+  return api<NotificationPrefsResponse>("/me/notification-prefs", {
+    method: "PUT",
+    body: JSON.stringify({ prefs }),
+  });
+}
+
+/** Member: send a test push notification through configured Apprise destinations. */
+export async function sendTestPush(): Promise<TestPushResponse> {
+  return api<TestPushResponse>("/me/test-push", { method: "POST" });
 }
 
 /** Member: send this week's letter to yourself. */

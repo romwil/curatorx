@@ -41,11 +41,36 @@ def resolve_notification_email(user: Dict[str, Any]) -> Optional[str]:
     return None
 
 
-def user_wants_channel(user: Dict[str, Any], *, kind: str, channel: str) -> bool:
+def user_wants_channel(
+    user: Dict[str, Any],
+    *,
+    kind: str,
+    channel: str,
+    prefs: Optional[Dict[str, Dict[str, bool]]] = None,
+    security: bool = False,
+) -> bool:
+    from projectionist.notifications.prefs import DELIVERY_KIND_TO_PREF_KIND
+
     cleaned_kind = str(kind or "").strip().lower()
     cleaned_channel = str(channel or "").strip().lower()
     if cleaned_kind not in NOTIFICATION_KINDS:
         return False
+
+    pref_kind = "security" if security else DELIVERY_KIND_TO_PREF_KIND.get(cleaned_kind)
+    if prefs and pref_kind and pref_kind in prefs:
+        entry = prefs[pref_kind]
+        if pref_kind == "security" and cleaned_channel in ("inbox", "email"):
+            return True
+        if cleaned_channel == "inbox":
+            return bool(entry.get("app"))
+        if cleaned_channel == "email":
+            if cleaned_kind in set(user.get("email_muted_kinds") or ()):
+                return False
+            return bool(entry.get("email"))
+        if cleaned_channel == "apprise":
+            return bool(entry.get("push"))
+        return False
+
     # Enthusiast nudges are opt-in even when inbox/email channels are otherwise on.
     if cleaned_kind == "nudge" and not user.get("nudge_opt_in"):
         return False
@@ -118,6 +143,11 @@ def deliver_notification(
     if user is None:
         raise ValueError(f"User not found: {user_id}")
 
+    from projectionist.notifications.prefs import get_saved_notification_prefs
+
+    saved_prefs = get_saved_notification_prefs(db, user_id)
+    is_security = bool(security or (rendered is not None and rendered.security))
+
     result: Dict[str, Any] = {
         "notification": None,
         "emailed": False,
@@ -125,7 +155,9 @@ def deliver_notification(
         "apprised": False,
         "apprise_error": None,
     }
-    if force_inbox or user_wants_channel(user, kind=kind, channel="inbox"):
+    if force_inbox or user_wants_channel(
+        user, kind=kind, channel="inbox", prefs=saved_prefs, security=is_security
+    ):
         result["notification"] = db.create_notification(
             notification_id=str(uuid.uuid4()),
             user_id=user_id,
@@ -160,9 +192,12 @@ def deliver_notification(
                 built["email"] = None
         return built["email"]
 
-    is_security = bool(security or (rendered is not None and rendered.security))
-
-    should_email = allow_email and (force_email or user_wants_channel(user, kind=kind, channel="email"))
+    should_email = allow_email and (
+        force_email
+        or user_wants_channel(
+            user, kind=kind, channel="email", prefs=saved_prefs, security=is_security
+        )
+    )
     if should_email and mail_configured(settings):
         to_email = resolve_notification_email(user)
         if to_email:
@@ -204,7 +239,10 @@ def deliver_notification(
                 result["email_error"] = str(exc)
 
     should_apprise = allow_apprise and (
-        force_apprise or user_wants_channel(user, kind=kind, channel="apprise")
+        force_apprise
+        or user_wants_channel(
+            user, kind=kind, channel="apprise", prefs=saved_prefs, security=is_security
+        )
     )
     rendered_for_push: Optional[RenderedEmail] = None
     if should_apprise:
