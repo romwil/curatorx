@@ -36,6 +36,8 @@ export const WATCH_KEY_SETS = {
   speedUp: [">"],
   speedDown: ["<"],
   next: ["n", "N"],
+  subtitleEarlier: ["["],
+  subtitleLater: ["]"],
 } as const;
 
 export type ShortcutScope = "watching" | "global" | "live";
@@ -115,6 +117,13 @@ export const WATCHING_SHORTCUT_ENTRIES: readonly ShortcutEntry[] = [
     keys: "C",
     bindings: ["c"],
     description: "Subtitles on or off",
+  },
+  {
+    id: "watch-subtitle-timing",
+    keycaps: ["[", "]"],
+    keys: "[ / ]",
+    bindings: ["[", "]"],
+    description: "Subtitle timing −0.1 s / +0.1 s (while Audio & subtitles is open)",
   },
   {
     id: "watch-speed-2x",

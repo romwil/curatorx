@@ -5,16 +5,19 @@ import {
   activeCueText,
   clampSubtitleDelay,
   cleanCueText,
+  createHoldRepeat,
   formatSubtitleDelay,
   isOurSubtitleProxyUrl,
   liveCaptionElapsedSecAfterRemount,
   liveProgramClockSec,
   liveSubtitleLookupSec,
   liveSubtitleOriginMs,
+  loadSubtitleDelay,
   needsTextSubtitleFetch,
   normalizeSubtitleTracks,
   parseCueTimestamp,
   parseVtt,
+  persistSubtitleDelay,
   plexBurnInChipLabel,
   plexBurnInFallbackTracks,
   preferredPickableSubtitle,
@@ -22,6 +25,10 @@ import {
   resolveSubtitlePresentation,
   silenceNativeTextTracks,
   stepSubtitleDelay,
+  SUBTITLE_DELAY_HOLD_DELAY_MS,
+  SUBTITLE_DELAY_HOLD_INTERVAL_MS,
+  SUBTITLE_DELAY_STEP_SEC,
+  subtitleDelayKey,
   subtitleLookupTimeSec,
 } from "./subtitleCues.ts";
 
@@ -143,17 +150,133 @@ test("cleanCueText never leaves HTML or ASS overrides", () => {
   assert.equal(cleanCueText("a\\Nb"), "a\nb");
 });
 
-test("subtitle delay clamps and formats", () => {
+test("subtitle delay steps in 0.1 s increments without float drift, clamps, and formats", () => {
+  assert.equal(SUBTITLE_DELAY_STEP_SEC, 0.1);
   assert.equal(clampSubtitleDelay(99), 30);
   assert.equal(clampSubtitleDelay(-99), -30);
   assert.equal(clampSubtitleDelay("x"), 0);
-  assert.equal(formatSubtitleDelay(0), "In sync");
-  assert.equal(formatSubtitleDelay(1.5), "+1.5s");
-  assert.equal(formatSubtitleDelay(-0.5), "−0.5s");
-  assert.equal(stepSubtitleDelay(0, 0.5), 0.5);
-  assert.equal(stepSubtitleDelay(0.5, 0.5), 1);
-  assert.equal(stepSubtitleDelay(0, -0.5), -0.5);
-  assert.equal(stepSubtitleDelay(0, -1), -1);
+  assert.ok(Object.is(clampSubtitleDelay(-0.04), 0));
+  assert.equal(formatSubtitleDelay(0), "0.0 s");
+  assert.equal(formatSubtitleDelay(-0), "0.0 s");
+  assert.equal(formatSubtitleDelay(0.1), "+0.1 s");
+  assert.equal(formatSubtitleDelay(1.5), "+1.5 s");
+  assert.equal(formatSubtitleDelay(-0.2), "−0.2 s");
+  assert.equal(formatSubtitleDelay(-0.5), "−0.5 s");
+
+  // 0.1 + 0.1 + 0.1 must be cleanly 0.3, never 0.30000000000000004.
+  let delay = 0;
+  delay = stepSubtitleDelay(delay);
+  assert.equal(delay, 0.1);
+  delay = stepSubtitleDelay(delay);
+  assert.equal(delay, 0.2);
+  delay = stepSubtitleDelay(delay);
+  assert.equal(delay, 0.3);
+  assert.equal(formatSubtitleDelay(delay), "+0.3 s");
+
+  delay = stepSubtitleDelay(delay, -SUBTITLE_DELAY_STEP_SEC);
+  assert.equal(delay, 0.2);
+  delay = stepSubtitleDelay(0, -SUBTITLE_DELAY_STEP_SEC);
+  assert.equal(delay, -0.1);
+  delay = stepSubtitleDelay(delay, SUBTITLE_DELAY_STEP_SEC);
+  assert.ok(Object.is(delay, 0));
+  assert.equal(stepSubtitleDelay(30, SUBTITLE_DELAY_STEP_SEC), 30);
+  assert.equal(stepSubtitleDelay(-30, -SUBTITLE_DELAY_STEP_SEC), -30);
+});
+
+test("subtitle delay persists per member per title and clears on reset to 0", () => {
+  const store = new Map();
+  const storage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+
+  assert.equal(subtitleDelayKey("u-1", "rk-10"), "projectionist.subtitle_delay.u-1:rk-10");
+  assert.equal(subtitleDelayKey("", "rk-10"), "projectionist.subtitle_delay.device:rk-10");
+  assert.equal(subtitleDelayKey("u-1", ""), "");
+  assert.notEqual(subtitleDelayKey("a:b", "c"), subtitleDelayKey("a", "b:c"));
+
+  assert.equal(loadSubtitleDelay("u-1", "rk-10", storage), 0);
+  assert.equal(persistSubtitleDelay("u-1", "rk-10", 0.30000000000000004, storage), 0.3);
+  assert.equal(store.get("projectionist.subtitle_delay.u-1:rk-10"), "0.3");
+  assert.equal(loadSubtitleDelay("u-1", "rk-10", storage), 0.3);
+
+  // Different title starts at 0.
+  assert.equal(loadSubtitleDelay("u-1", "rk-11", storage), 0);
+  // Different member on same title does not see u-1's offset.
+  assert.equal(loadSubtitleDelay("u-2", "rk-10", storage), 0);
+  persistSubtitleDelay("u-2", "rk-10", -0.4, storage);
+  assert.equal(loadSubtitleDelay("u-2", "rk-10", storage), -0.4);
+  assert.equal(loadSubtitleDelay("u-1", "rk-10", storage), 0.3);
+
+  // Resetting to 0 removes the stored entry cleanly.
+  assert.equal(persistSubtitleDelay("u-1", "rk-10", 0, storage), 0);
+  assert.equal(store.has("projectionist.subtitle_delay.u-1:rk-10"), false);
+  assert.equal(loadSubtitleDelay("u-1", "rk-10", storage), 0);
+  // Other member's entry remains untouched.
+  assert.equal(loadSubtitleDelay("u-2", "rk-10", storage), -0.4);
+});
+
+test("createHoldRepeat fires immediately, waits 400 ms, repeats every 80 ms, and cleans up", () => {
+  assert.equal(SUBTITLE_DELAY_HOLD_DELAY_MS, 400);
+  assert.equal(SUBTITLE_DELAY_HOLD_INTERVAL_MS, 80);
+
+  let nextId = 0;
+  const timeouts = new Map();
+  const intervals = new Map();
+  const timers = {
+    setTimer(fn, ms) {
+      nextId += 1;
+      timeouts.set(nextId, { fn, ms });
+      return nextId;
+    },
+    clearTimer(id) {
+      timeouts.delete(id);
+    },
+    setRepeat(fn, ms) {
+      nextId += 1;
+      intervals.set(nextId, { fn, ms });
+      return nextId;
+    },
+    clearRepeat(id) {
+      intervals.delete(id);
+    },
+  };
+
+  let steps = 0;
+  const hold = createHoldRepeat({ onStep: () => { steps += 1; }, ...timers });
+
+  // Short press: released before 400 ms → exactly 1 step, no leaked timers.
+  hold.start();
+  assert.equal(steps, 1);
+  assert.equal(hold.isActive(), true);
+  assert.equal(timeouts.size, 1);
+  assert.equal([...timeouts.values()][0].ms, 400);
+  hold.stop();
+  assert.equal(hold.isActive(), false);
+  assert.equal(timeouts.size, 0);
+  assert.equal(intervals.size, 0);
+
+  // Long press: immediate step, initial delay fires step 2 + schedules 80 ms interval.
+  steps = 0;
+  hold.start();
+  assert.equal(steps, 1);
+  const [timeoutEntry] = [...timeouts.values()];
+  timeouts.clear();
+  timeoutEntry.fn();
+  assert.equal(steps, 2);
+  assert.equal(intervals.size, 1);
+  const [intervalEntry] = [...intervals.values()];
+  assert.equal(intervalEntry.ms, 80);
+  intervalEntry.fn();
+  intervalEntry.fn();
+  assert.equal(steps, 4);
+
+  // Stop clears interval cleanly; no further steps fire.
+  hold.stop();
+  assert.equal(hold.isActive(), false);
+  assert.equal(timeouts.size, 0);
+  assert.equal(intervals.size, 0);
 });
 
 test("iPhone stepper taps change overlay cue offset", () => {

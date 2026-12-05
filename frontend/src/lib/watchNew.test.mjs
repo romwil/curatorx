@@ -49,6 +49,8 @@ const WATCH_KEY_MAP = [
   [{ key: "<", shiftKey: true }, { type: "speedStep", direction: -1 }],
   [{ key: "n" }, { type: "next" }],
   [{ key: "N" }, { type: "next" }],
+  [{ key: "[" }, { type: "subtitleDelay", delta: -0.1 }],
+  [{ key: "]" }, { type: "subtitleDelay", delta: 0.1 }],
 ];
 
 test("watchKeyAction pins the full Watch keyboard table", () => {
@@ -58,6 +60,10 @@ test("watchKeyAction pins the full Watch keyboard table", () => {
   for (const key of ["x", "Enter", "Tab", "?", "1", "Shift"]) {
     assert.equal(watchKeyAction({ key }), null, key);
   }
+  // Browser modifier chords (e.g. Cmd+[ back) are never hijacked.
+  assert.equal(watchKeyAction({ key: "[", metaKey: true }), null);
+  assert.equal(watchKeyAction({ key: "]", ctrlKey: true }), null);
+  assert.equal(watchKeyAction({ key: "[", altKey: true }), null);
 });
 
 test("every key the classic player handles still does something in the new look", () => {

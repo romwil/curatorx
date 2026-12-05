@@ -4,6 +4,7 @@
  * Pure helpers so the keyboard table can be pinned by a unit test.
  */
 import { formatClockMs } from "./theaterPlayer";
+import { SUBTITLE_DELAY_STEP_SEC } from "./subtitleCues";
 import {
   WATCH_KEY_SETS,
   WATCH_LONG_SKIP_SECONDS,
@@ -32,9 +33,16 @@ export type WatchKeyAction =
   | { type: "escape" }
   | { type: "speed2x" }
   | { type: "speedStep"; direction: 1 | -1 }
-  | { type: "next" };
+  | { type: "next" }
+  | { type: "subtitleDelay"; delta: number };
 
-type KeyLike = { key?: string | null; shiftKey?: boolean | null };
+type KeyLike = {
+  key?: string | null;
+  shiftKey?: boolean | null;
+  ctrlKey?: boolean | null;
+  metaKey?: boolean | null;
+  altKey?: boolean | null;
+};
 
 function matchesKey(list: readonly string[], key: string): boolean {
   return list.includes(key);
@@ -42,6 +50,7 @@ function matchesKey(list: readonly string[], key: string): boolean {
 
 /** The full new-look Watch keyboard map. Returns null for keys the player ignores. */
 export function watchKeyAction(event: KeyLike): WatchKeyAction | null {
+  if (event?.metaKey || event?.ctrlKey || event?.altKey) return null;
   const k = String(event?.key ?? "");
   const shift = Boolean(event?.shiftKey);
   if (matchesKey(WATCH_KEY_SETS.toggle, k)) return { type: "toggle" };
@@ -71,6 +80,12 @@ export function watchKeyAction(event: KeyLike): WatchKeyAction | null {
   if (matchesKey(WATCH_KEY_SETS.speedUp, k)) return { type: "speedStep", direction: 1 };
   if (matchesKey(WATCH_KEY_SETS.speedDown, k)) return { type: "speedStep", direction: -1 };
   if (matchesKey(WATCH_KEY_SETS.next, k)) return { type: "next" };
+  if (matchesKey(WATCH_KEY_SETS.subtitleEarlier, k)) {
+    return { type: "subtitleDelay", delta: -SUBTITLE_DELAY_STEP_SEC };
+  }
+  if (matchesKey(WATCH_KEY_SETS.subtitleLater, k)) {
+    return { type: "subtitleDelay", delta: SUBTITLE_DELAY_STEP_SEC };
+  }
   return null;
 }
 
