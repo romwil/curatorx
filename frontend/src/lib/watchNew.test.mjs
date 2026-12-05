@@ -5,12 +5,16 @@ import { dispatchLibraryPlayKey, theaterKeyAction } from "./theaterPlayer.ts";
 import {
   createShiftHold,
   formatRemainingMs,
+  formatWatchDuration,
   hoverTimeMs,
   loadSubtitleStyle,
   persistSubtitleStyle,
+  skipIntroVisible,
   stepPlaybackSpeed,
   subtitleStyleKey,
   toggleDoubleSpeed,
+  upNextCreditsMs,
+  upNextEpisodeCode,
   upNextState,
   watchKeyAction,
   watchTitleBlock,
@@ -198,4 +202,29 @@ test("title block for a movie and an episode", () => {
     watchTitleBlock({ title: "[Episode]", show_title: "[Show]", season: 2, episode: 5 }, 3_480_000),
     { kicker: "[Show]", title: "S2 E5 · [Episode]", year: "", meta: "58 min" },
   );
+});
+
+test("skipIntroVisible matches [start_ms, end_ms) boundaries and rejects invalid markers", () => {
+  const intro = { start_ms: 15_000, end_ms: 75_000 };
+  assert.equal(skipIntroVisible({ nowMs: 14_999, intro }), false);
+  assert.equal(skipIntroVisible({ nowMs: 15_000, intro }), true);
+  assert.equal(skipIntroVisible({ nowMs: 42_000, intro }), true);
+  assert.equal(skipIntroVisible({ nowMs: 74_999, intro }), true);
+  assert.equal(skipIntroVisible({ nowMs: 75_000, intro }), false);
+  assert.equal(skipIntroVisible({ nowMs: 20_000, intro: null }), false);
+  assert.equal(skipIntroVisible({ nowMs: 20_000, intro: { start_ms: 50_000, end_ms: 50_000 } }), false);
+  assert.equal(skipIntroVisible({ nowMs: 20_000, intro: { start_ms: 50_000, end_ms: 10_000 } }), false);
+});
+
+test("upNextCreditsMs, upNextEpisodeCode, and formatWatchDuration", () => {
+  assert.equal(upNextCreditsMs({ credits: { start_ms: 2_400_000, end_ms: 2_520_000 } }), 2_400_000);
+  assert.equal(upNextCreditsMs({ credits: null }), null);
+  assert.equal(upNextCreditsMs(null), null);
+  assert.equal(upNextEpisodeCode({ season: 2, episode: 6 }), "S2 · E6");
+  assert.equal(upNextEpisodeCode({ season: 2, episode: null }), "");
+  assert.equal(upNextEpisodeCode(null), "");
+  assert.equal(formatWatchDuration(2_520_000), "42 min");
+  assert.equal(formatWatchDuration(3_600_000), "1 h");
+  assert.equal(formatWatchDuration(4_500_000), "1 h 15 min");
+  assert.equal(formatWatchDuration(null), "");
 });

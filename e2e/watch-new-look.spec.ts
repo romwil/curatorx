@@ -243,7 +243,7 @@ test.describe("Watch controls, New look", () => {
     await expect(page.getByTestId("pl-title")).toHaveText("S2 E5 · [Episode title]");
     const card = page.getByTestId("pl-up-next");
     await expect(card).toBeVisible();
-    await expect(card).toContainText("Up next · S2 E6");
+    await expect(card).toContainText("Up next · S2 · E6");
     await expect(card).toContainText("[Next episode]");
     await expect(page.locator(".library-watch")).toHaveAttribute("data-up-next", "card");
     await expect(page.getByTestId("pl-next-episode")).toBeVisible();

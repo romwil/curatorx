@@ -250,6 +250,24 @@ def _library_episodes_summary(db: "SchemaMigrationsMixin", conn: sqlite3.Connect
         )
 
 
+def _library_episodes_markers_and_thumb(
+    db: "SchemaMigrationsMixin", conn: sqlite3.Connection
+) -> None:
+    """Cache episode still paths and Plex intro/credits markers on episode rows."""
+    del db
+    columns = {str(row[1]) for row in conn.execute("PRAGMA table_info(library_episodes)")}
+    if not columns:
+        return
+    if "thumb_url" not in columns:
+        conn.execute(
+            "ALTER TABLE library_episodes ADD COLUMN thumb_url TEXT NOT NULL DEFAULT ''"
+        )
+    if "markers_json" not in columns:
+        conn.execute(
+            "ALTER TABLE library_episodes ADD COLUMN markers_json TEXT NOT NULL DEFAULT ''"
+        )
+
+
 def _table_exists(conn: sqlite3.Connection, name: str) -> bool:
     return (
         conn.execute(
@@ -771,6 +789,7 @@ def _build_migrations() -> List[Migration]:
         (80, "playback_prefs", _playback_prefs),
         (81, "invite_curator", _invite_curator),
         (82, "curated_list_sharing", _curated_list_sharing),
+        (83, "library_episodes_markers_and_thumb", _library_episodes_markers_and_thumb),
     ]
 
 

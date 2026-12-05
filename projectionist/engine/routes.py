@@ -334,6 +334,9 @@ def open_playback_session(
     )
     if has_unprepared_text(asset, data_dir=_dir()):
         note_caption_titles([asset.rating_key], data_dir=_dir(), reason="play", force=True)
+    from projectionist.library.playback import resolve_episode_markers
+
+    markers = resolve_episode_markers(_db(), _settings(), playable)
     session = open_engine_session(
         asset,
         profile,
@@ -354,6 +357,7 @@ def open_playback_session(
         season=playable.get("season"),
         episode=playable.get("episode"),
         next_episode=playable.get("next_episode"),
+        markers=markers,
         show_rating_key=str(playable.get("show_rating_key") or ""),
     )
     return _session_body(session, user)

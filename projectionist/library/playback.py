@@ -21,6 +21,13 @@ from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlparse
 from urllib.request import Request, urlopen
 
 from projectionist.circuit_breaker import CircuitOpenError, host_circuits, is_transcode_start_url
+from projectionist.connectors.plex import (
+    empty_markers,
+    parse_markers_json,
+    parse_plex_markers,
+    serialize_markers_json,
+)
+from projectionist.library.cached_art import art_route
 from projectionist.library.watch_state import resolve_plex_watch_token
 from projectionist.youth.rating_gate import (
     content_rating_allowed,
@@ -125,6 +132,7 @@ class PlaybackSession:
     content_rating: str = ""
     show_rating_key: str = ""
     next_episode: Optional[Dict[str, Any]] = None
+    markers: Dict[str, Optional[Dict[str, int]]] = field(default_factory=empty_markers)
     plex_watch_url: str = ""
     last_progress_at: float = 0.0
     created_at: float = field(default_factory=time.time)
@@ -309,13 +317,55 @@ def _episode_by_rating_key(db: Any, rating_key: str) -> Optional[Any]:
         ).fetchone()
 
 
+_SUMMARY_ABBREV = frozenset(
+    {"mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "fig", "no", "inc", "ltd"}
+)
+_SENTENCE_END_RE = re.compile(r"[.!?]+(?=\s|$)")
+
+
+def first_sentence_summary(raw: Any, *, max_len: int = 140) -> str:
+    """Return the first sentence of a summary, truncated cleanly to ``<= max_len`` chars."""
+    text = " ".join(str(raw or "").split())
+    if not text:
+        return ""
+    limit = max(1, int(max_len))
+    sentence = text
+    for match in _SENTENCE_END_RE.finditer(text):
+        end = match.end()
+        punct = match.group(0)
+        if punct == ".":
+            prefix = text[: match.start()].rstrip()
+            last_word = (
+                prefix.rsplit(None, 1)[-1].lower().strip("\"'([{") if prefix else ""
+            )
+            if (
+                last_word in _SUMMARY_ABBREV
+                or (len(last_word) == 1 and last_word.isalpha())
+                or "." in last_word
+            ):
+                continue
+        sentence = text[:end].strip()
+        break
+    if len(sentence) <= limit:
+        return sentence
+    if limit == 1:
+        return "…"
+    cut = sentence[: limit - 1]
+    if " " in cut:
+        trimmed = cut.rsplit(" ", 1)[0].rstrip(" ,;:-—–")
+        if trimmed:
+            return f"{trimmed}…"
+    return f"{cut.rstrip()}…"
+
+
 def _next_episode(db: Any, show_item_id: int, season: Optional[int], episode: Optional[int]) -> Optional[Dict[str, Any]]:
     if show_item_id <= 0 or season is None or episode is None:
         return None
     with db.connect() as conn:
         row = conn.execute(
             """
-            SELECT rating_key, title, season_number, episode_number
+            SELECT rating_key, title, season_number, episode_number,
+                   duration_ms, runtime_minutes, summary
             FROM library_episodes
             WHERE show_item_id = ?
               AND (
@@ -329,11 +379,19 @@ def _next_episode(db: Any, show_item_id: int, season: Optional[int], episode: Op
         ).fetchone()
     if row is None:
         return None
+    next_key = str(row["rating_key"] or "").strip()
+    duration_ms = _row_int(row, "duration_ms")
+    if duration_ms is None or duration_ms <= 0:
+        runtime = _row_int(row, "runtime_minutes")
+        duration_ms = runtime * 60 * 1000 if runtime and runtime > 0 else None
     return {
-        "rating_key": str(row["rating_key"] or ""),
+        "rating_key": next_key,
         "title": str(row["title"] or ""),
         "season": _row_int(row, "season_number"),
         "episode": _row_int(row, "episode_number"),
+        "thumb": art_route("episode", "rating_key", next_key, "thumb") if next_key else None,
+        "duration_ms": duration_ms,
+        "summary": first_sentence_summary(_row_str(row, "summary")),
     }
 
 
@@ -349,6 +407,7 @@ def _playable_from_episode(
     if duration <= 0:
         runtime = _row_int(row, "runtime_minutes") or 0
         duration = runtime * 60 * 1000
+    markers_json = _row_str(row, "markers_json")
     return {
         "rating_key": _row_str(row, "rating_key"),
         "media_type": "episode",
@@ -363,6 +422,9 @@ def _playable_from_episode(
         "poster_url": poster_url or _row_str(row, "show_poster_url"),
         "show_item_id": _row_int(row, "show_item_id") or 0,
         "show_rating_key": show_rating_key or _row_str(row, "show_rating_key"),
+        "thumb_url": _row_str(row, "thumb_url"),
+        "markers_json": markers_json,
+        "markers": parse_markers_json(markers_json),
     }
 
 
@@ -376,6 +438,19 @@ def resolve_playable_item(db: Any, rating_key: str, *, user_id: Optional[str] = 
     from projectionist.library.member_progress import resume_offset_ms
 
     playable["view_offset_ms"] = resume_offset_ms(db, user_id, playable.get("rating_key"))
+    if playable.get("media_type") == "episode":
+        show_item_id = int(playable.get("show_item_id") or 0)
+        if show_item_id:
+            playable["next_episode"] = _next_episode(
+                db, show_item_id, playable.get("season"), playable.get("episode")
+            )
+        else:
+            playable["next_episode"] = None
+        if "markers" not in playable:
+            playable["markers"] = parse_markers_json(playable.get("markers_json"))
+    else:
+        playable.setdefault("next_episode", None)
+        playable.setdefault("markers", empty_markers())
     return playable
 
 
@@ -607,6 +682,17 @@ def _apply_video_facts(session: PlaybackSession, facts: Mapping[str, Any]) -> No
         session.video_height = 0
 
 
+def read_playback_metadata(plex_url: str, token: str, rating_key: str) -> Dict[str, Any]:
+    """Video stream, intro/credits markers, and thumb path Plex stored for one key."""
+    from projectionist.connectors.plex import PlexClient
+
+    try:
+        return PlexClient(plex_url, token, timeout=8).playback_metadata(rating_key)
+    except Exception:
+        logger.debug("Could not read playback metadata for %s", rating_key, exc_info=True)
+        return {"video": {}, "markers": None, "thumb": ""}
+
+
 def read_playback_video(plex_url: str, token: str, rating_key: str) -> Dict[str, Any]:
     """Video stream Plex already analyzed for this rating key, or empty.
 
@@ -614,13 +700,65 @@ def read_playback_video(plex_url: str, token: str, rating_key: str) -> Dict[str,
     the transcode-start scope so this lookup's timeout does not open the
     shared host circuit.
     """
-    from projectionist.connectors.plex import PlexClient
+    return dict(read_playback_metadata(plex_url, token, rating_key).get("video") or {})
 
+
+def cache_episode_playback_metadata(
+    db: Any,
+    rating_key: str,
+    *,
+    markers: Optional[Mapping[str, Any]] = None,
+    thumb_url: str = "",
+) -> None:
+    """Best-effort write-through of markers / thumb onto ``library_episodes``."""
+    updater = getattr(db, "update_episode_playback_metadata", None)
+    if updater is None:
+        return
     try:
-        return PlexClient(plex_url, token, timeout=8).video_stream(rating_key)
+        updater(
+            rating_key,
+            markers_json=serialize_markers_json(markers) if markers is not None else None,
+            thumb_url=str(thumb_url or "").strip() or None,
+        )
     except Exception:
-        logger.debug("Could not read video facts for %s", rating_key, exc_info=True)
-        return {}
+        logger.debug("Could not cache episode markers for %s", rating_key, exc_info=True)
+
+
+def resolve_episode_markers(
+    db: Any,
+    settings: Any,
+    playable: Mapping[str, Any],
+    *,
+    fetch_metadata: Optional[Callable[[str, str, str], Dict[str, Any]]] = None,
+) -> Dict[str, Optional[Dict[str, int]]]:
+    """Return cached markers for an episode, lazily fetching from Plex once if missing."""
+    if str(playable.get("media_type") or "").lower() != "episode":
+        return parse_plex_markers(playable.get("markers"))
+    cached_raw = str(playable.get("markers_json") or "").strip()
+    if cached_raw:
+        return parse_markers_json(cached_raw)
+    plex_url = str(getattr(settings, "plex_url", "") or "").strip()
+    plex_token = str(getattr(settings, "plex_token", "") or "").strip()
+    rating_key = str(playable.get("rating_key") or "").strip()
+    if not plex_url or not plex_token or not rating_key:
+        return parse_plex_markers(playable.get("markers"))
+    reader = fetch_metadata or read_playback_metadata
+    try:
+        meta = reader(plex_url, plex_token, rating_key) or {}
+    except Exception:
+        logger.debug("Lazy marker lookup failed for %s", rating_key, exc_info=True)
+        return empty_markers()
+    raw_markers = meta.get("markers")
+    if raw_markers is None:
+        return empty_markers()
+    markers = parse_plex_markers(raw_markers)
+    cache_episode_playback_metadata(
+        db,
+        rating_key,
+        markers=markers,
+        thumb_url=str(meta.get("thumb") or ""),
+    )
+    return markers
 
 
 def fetch_plex_bytes(
@@ -1252,6 +1390,7 @@ def session_public_payload(session: PlaybackSession, *, can_resume: Optional[boo
         "media_type": session.media_type or "",
         "can_resume": resume,
         "next_episode": session.next_episode,
+        "markers": session.markers,
         "poster_url": session.poster_url,
         "rating_key": session.rating_key,
         "show_rating_key": session.show_rating_key,
@@ -1304,7 +1443,7 @@ def start_playback(
     # Live join passes the elapsed point in the file. That is not a resume of
     # the viewer's Continue Watching offset.
     live_join = offset_ms is not None
-    if live_join:
+    if offset_ms is not None:
         offset_ms = max(0, int(offset_ms))
     else:
         offset_ms = effective_start_offset_ms(
@@ -1312,9 +1451,9 @@ def start_playback(
             start_over=start_over,
         )
     session_id = str(uuid.uuid4())
-    next_ep = None
+    next_ep = playable.get("next_episode")
     show_item_id = int(playable.get("show_item_id") or 0)
-    if playable.get("media_type") == "episode" and show_item_id:
+    if next_ep is None and playable.get("media_type") == "episode" and show_item_id:
         next_ep = _next_episode(db, show_item_id, playable.get("season"), playable.get("episode"))
 
     from projectionist.connectors.plex import plex_watch_url as plex_web_watch_url
@@ -1330,8 +1469,22 @@ def start_playback(
         except Exception:  # noqa: BLE001
             machine_id = ""
         facts = dict(video_facts or {})
+        markers = parse_plex_markers(playable.get("markers"))
+        cached_markers_raw = str(playable.get("markers_json") or "").strip()
         if not facts and fetch is fetch_plex_bytes:
-            facts = read_playback_video(plex_url, token, str(playable["rating_key"]))
+            meta = read_playback_metadata(plex_url, token, str(playable["rating_key"]))
+            facts = dict(meta.get("video") or {})
+            if meta.get("markers") is not None:
+                markers = parse_plex_markers(meta.get("markers"))
+                if playable.get("media_type") == "episode" and (
+                    not cached_markers_raw or (meta.get("thumb") and not playable.get("thumb_url"))
+                ):
+                    cache_episode_playback_metadata(
+                        db,
+                        str(playable["rating_key"]),
+                        markers=markers,
+                        thumb_url=str(meta.get("thumb") or ""),
+                    )
         session = PlaybackSession(
             session_id=session_id,
             plex_session_id=session_id,
@@ -1352,6 +1505,7 @@ def start_playback(
             content_rating=str(playable.get("content_rating") or ""),
             show_rating_key=str(playable.get("show_rating_key") or ""),
             next_episode=next_ep,
+            markers=markers,
             plex_watch_url=plex_web_watch_url(machine_id, str(playable["rating_key"])),
             last_offset_s=offset_ms / 1000.0,
         )
