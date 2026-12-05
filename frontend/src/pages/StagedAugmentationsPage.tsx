@@ -7,15 +7,18 @@ import {
   getKnowledgeOpsTelemetryTrend,
   listStagedAugmentations,
   rejectStagedAugmentation,
+  setKnowledgeOpsTrickplay,
 } from "../api/client";
 import SectionHelp from "../components/SectionHelp";
 import SettingsPageHeader from "../components/settings/SettingsPageHeader";
 import SettingsPanel from "../components/settings/SettingsPanel";
+import SettingsToggle from "../components/settings/SettingsToggle";
 import {
   buildKnowledgeCoverageRows,
   embeddingCoverageLabel,
   summarizeKnowledgeCoverage,
 } from "../lib/knowledgeCoverage.js";
+import { formatTrickplayBytes } from "../lib/trickplay";
 import {
   actDescriptionForStagedItem,
   actLabelForStagedItem,
@@ -460,6 +463,7 @@ export default function StagedAugmentationsPage() {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [busyId, setBusyId] = useState<any | null>(null);
+  const [trickplayBusy, setTrickplayBusy] = useState(false);
   const [overrides, setOverrides] = useState<any>({});
 
   const coverageRows = useMemo(
@@ -576,7 +580,32 @@ export default function StagedAugmentationsPage() {
     }
   }
 
+  async function handleTrickplayToggle(nextEnabled: boolean) {
+    setTrickplayBusy(true);
+    setError("");
+    setFeedback("");
+    try {
+      const nextTrickplay = await setKnowledgeOpsTrickplay(nextEnabled);
+      setSummary((prev: any) => (prev ? { ...prev, trickplay: nextTrickplay } : { trickplay: nextTrickplay }));
+      setFeedback(
+        nextEnabled
+          ? "Scrubber thumbnail generation turned on."
+          : "Scrubber thumbnail generation turned off.",
+      );
+    } catch (err: any) {
+      setError((err as { message?: string }).message || "Could not update scrubber thumbnail setting.");
+    } finally {
+      setTrickplayBusy(false);
+    }
+  }
+
   const topFacets = registry?.top_unresolved_facets || [];
+  const trickplay = summary?.trickplay || null;
+  const trickplayCovered = Number(trickplay?.covered_titles ?? 0);
+  const trickplayTotal = Number(trickplay?.total_titles ?? 0);
+  const trickplayBytes = formatTrickplayBytes(trickplay?.total_bytes ?? 0);
+  const trickplayEnabled = trickplay ? Boolean(trickplay.enabled) : true;
+  const trickplayQueued = Number(trickplay?.queued_count ?? 0);
 
   return (
     <div className="settings-stack knowledge-ops-page" data-testid="admin-taxonomy">
@@ -610,6 +639,29 @@ export default function StagedAugmentationsPage() {
       ) : null}
 
       <SummaryStrip summary={summary} loading={!summary && !error} />
+
+      <SettingsPanel
+        title="Scrubber thumbnails"
+        lead="Preview images shown while hovering the Watch timeline. Plex thumbnails are reused when available; other titles get sprite sheets generated while the server is idle."
+        testId="knowledge-ops-trickplay-panel"
+      >
+        <p className="status status-secondary" data-testid="knowledge-ops-trickplay-coverage">
+          <strong>
+            {trickplayCovered} of {trickplayTotal} titles
+          </strong>{" "}
+          covered · {trickplayBytes} on disk
+          {trickplayQueued > 0 ? ` · ${trickplayQueued} waiting` : ""}
+        </p>
+        <SettingsToggle
+          checked={trickplayEnabled}
+          disabled={trickplayBusy || !summary}
+          onChange={(next) => void handleTrickplayToggle(next)}
+          label="Generate scrubber thumbnails while idle"
+          help="Never runs while anyone is watching or transcoding."
+          testId="knowledge-ops-trickplay-toggle"
+          id="knowledge-ops-trickplay-switch"
+        />
+      </SettingsPanel>
 
       <nav className="knowledge-ops-tabs" aria-label="Library knowledge sections" data-testid="knowledge-ops-tabs">
         {TABS.map((entry) => (

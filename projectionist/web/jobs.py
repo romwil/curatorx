@@ -378,6 +378,21 @@ class JobManager:
                 kick_caption_prep()
             except Exception:  # noqa: BLE001 — a scan still finishes if caption prep cannot queue
                 logger.debug("caption prep after library sync failed", exc_info=True)
+            try:
+                from projectionist.engine.trickplay import (
+                    enqueue_recent_arrivals as enqueue_trickplay_arrivals,
+                )
+
+                trickplay_on = bool(
+                    getattr(getattr(settings, "engine", None), "trickplay_enabled", True)
+                )
+                enqueue_trickplay_arrivals(
+                    self.db,
+                    data_dir=self.data_dir,
+                    enabled=trickplay_on,
+                )
+            except Exception:  # noqa: BLE001 — a scan still finishes if trickplay cannot queue
+                logger.debug("trickplay enqueue after library sync failed", exc_info=True)
         except Exception as error:  # noqa: BLE001
             logger.exception("Library sync failed job_id=%s: %s", job_id, error)
             self._progress_log_at.pop(job_id, None)

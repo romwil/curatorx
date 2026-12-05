@@ -1463,27 +1463,72 @@ class PlexClient:
         self._request_empty(f"/library/sections/{urllib.parse.quote(key)}/refresh", method="GET")
 
     def playback_metadata(self, rating_key: str) -> Dict[str, Any]:
-        """Video stream, intro/credits markers, and thumb path for one movie or episode."""
+        """Video stream, intro/credits markers, part index info, and thumb path."""
         key = str(rating_key or "").strip()
         if not key:
-            return {"video": {}, "markers": empty_markers(), "thumb": ""}
+            return {"video": {}, "markers": empty_markers(), "thumb": "", "part_id": "", "indexes": ""}
         root = self._request_xml(
             f"/library/metadata/{urllib.parse.quote(key)}?includeMarkers=1"
         )
         element = root.find(".//Video")
         if element is None:
-            return {"video": {}, "markers": empty_markers(), "thumb": ""}
+            return {"video": {}, "markers": empty_markers(), "thumb": "", "part_id": "", "indexes": ""}
         video: Dict[str, Any] = {}
         info = title_streams_from_element(element) or {}
         for stream in info.get("streams") or []:
             if str(stream.get("codec_type") or "") == "video":
                 video = dict(stream)
                 break
+        part_el = element.find(".//Part")
+        part_id = str(part_el.attrib.get("id") or "").strip() if part_el is not None else ""
+        indexes = str(part_el.attrib.get("indexes") or "").strip() if part_el is not None else ""
         return {
             "video": video,
             "markers": parse_plex_markers(element),
             "thumb": str(element.attrib.get("thumb") or "").strip(),
+            "part_id": part_id,
+            "indexes": indexes,
         }
+
+    def part_index_info(self, rating_key: str) -> Optional[Dict[str, str]]:
+        """Return primary part id and Plex ``indexes`` attribute (e.g. ``sd``) for a title."""
+        key = str(rating_key or "").strip()
+        if not key:
+            return None
+        root = self._request_xml(f"/library/metadata/{urllib.parse.quote(key)}")
+        part_el = root.find(".//Video//Part")
+        if part_el is None:
+            part_el = root.find(".//Part")
+        if part_el is None:
+            return None
+        part_id = str(part_el.attrib.get("id") or "").strip()
+        if not part_id or not part_id.isdigit():
+            return None
+        return {
+            "part_id": part_id,
+            "indexes": str(part_el.attrib.get("indexes") or "").strip().lower(),
+        }
+
+    def fetch_part_bif(self, part_id: str) -> Optional[bytes]:
+        """Download Plex's SD BIF preview thumbnail archive for a media part, or ``None``."""
+        pid = str(part_id or "").strip()
+        if not pid or not pid.isdigit():
+            return None
+        url = (
+            f"{self.base_url}/library/parts/{pid}/indexes/sd"
+            f"?X-Plex-Token={urllib.parse.quote(self.token)}"
+        )
+        request = urllib.request.Request(url, method="GET")
+        try:
+            with urllib.request.urlopen(request, timeout=min(int(self.timeout or 30), 20)) as response:
+                if int(getattr(response, "status", 200) or 200) != 200:
+                    return None
+                data = response.read()
+                return data if data else None
+        except urllib.error.HTTPError as error:
+            if error.code in (400, 404, 410):
+                return None
+            raise
 
     def get_markers(self, rating_key: str) -> Dict[str, Optional[Dict[str, int]]]:
         """Return normalized intro/credits markers for one rating key."""

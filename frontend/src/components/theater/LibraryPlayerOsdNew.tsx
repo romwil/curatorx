@@ -18,6 +18,8 @@ import {
   WATCH_SKIP_SECONDS,
 } from "../../lib/watchNew";
 import type { SubtitleStyle, WatchTitleBlock } from "../../lib/watchNew";
+import { clampTooltipLeftPct } from "../../lib/trickplay";
+import type { TrickplayPreview } from "../../lib/trickplay";
 import type { SubtitleTrack } from "./SubtitlePicker";
 
 type Panel = "" | "subs" | "settings" | "more";
@@ -76,6 +78,7 @@ export type LibraryPlayerOsdNewProps = {
   onToggleBlackFrame?: () => void;
   onSelectSubtitle: (track: Pick<SubtitleTrack, "index"> | SubtitleTrack) => void;
   onDelayChange?: (value: number) => void;
+  trickplayPreview?: (timeMs: number) => TrickplayPreview | null;
 };
 
 function Icon({ name }: { name: string }) {
@@ -145,9 +148,10 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
     onToggleBlackFrame,
     onSelectSubtitle,
     onDelayChange,
+    trickplayPreview,
   } = props;
   const trackRef = useRef<HTMLLabelElement | null>(null);
-  const [hover, setHover] = useState<{ ms: number; pct: number } | null>(null);
+  const [hover, setHover] = useState<{ ms: number; pct: number; width: number } | null>(null);
   const subsOn = activeSub !== -1;
   const stepperActive = panel === "subs" && subsOn && !activeBurnIn && Boolean(onDelayChange);
   const { bindStepButton, stopHold } = useHoldRepeatDelay(subDelay, onDelayChange, stepperActive);
@@ -160,8 +164,14 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
     const rect = trackRef.current?.getBoundingClientRect();
     if (!rect || !durationMs) return;
     const ms = hoverTimeMs(event.clientX, rect.left, rect.width, durationMs);
-    setHover({ ms, pct: (ms / durationMs) * 100 });
+    setHover({ ms, pct: (ms / durationMs) * 100, width: rect.width });
   }
+
+  const hoverPreview = hover && trickplayPreview ? trickplayPreview(hover.ms) : null;
+  const hoverCue = hoverPreview?.ready ? hoverPreview.cue : null;
+  const tipLeftPct = hover
+    ? clampTooltipLeftPct(hover.pct, hover.width, hoverCue ? 204 : 64)
+    : 0;
 
   return (
     <div
@@ -446,11 +456,42 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
             />
             {hover ? (
               <span
-                className="pl-scrub-tip"
-                style={{ left: `${hover.pct}%` }}
+                className={`pl-scrub-tip${hoverCue ? " pl-scrub-tip--thumb" : ""}`}
+                style={{ left: `${tipLeftPct}%` }}
                 data-testid="pl-scrub-tip"
               >
-                {formatClockMs(hover.ms)}
+                {hoverCue ? (
+                  <span
+                    className="pl-scrub-thumb-frame"
+                    style={{ aspectRatio: `${hoverCue.width} / ${hoverCue.height}` }}
+                  >
+                    {hoverCue.mode === "sprite" ? (
+                      <span
+                        className="pl-scrub-thumb-sprite"
+                        data-testid="pl-scrub-thumb"
+                        data-trickplay-mode="sprite"
+                        aria-hidden="true"
+                        style={{
+                          backgroundImage: `url("${hoverCue.url}")`,
+                          backgroundSize: `${hoverCue.cols * 100}% ${hoverCue.rows * 100}%`,
+                          backgroundPosition: `${hoverCue.bgPosX}% ${hoverCue.bgPosY}%`,
+                        }}
+                      />
+                    ) : (
+                      <img
+                        className="pl-scrub-thumb-img"
+                        src={hoverCue.url}
+                        alt=""
+                        draggable={false}
+                        data-testid="pl-scrub-thumb"
+                        data-trickplay-mode="frames"
+                      />
+                    )}
+                  </span>
+                ) : null}
+                <span className="pl-scrub-time" data-testid="pl-scrub-time">
+                  {formatClockMs(hover.ms)}
+                </span>
               </span>
             ) : null}
           </label>

@@ -23,6 +23,11 @@ _HOLDER = threading.Lock()
 _HOLDER_PROC: dict[str, Optional[subprocess.Popen]] = {"proc": None}
 
 
+def is_play_active() -> bool:
+    """True while a live playback heavy ffmpeg holds or requests the shared slot."""
+    return _PLAY.is_set()
+
+
 def media_command(argv: list[str]) -> list[str]:
     """Return ``argv`` behind idle scheduling, when those tools exist."""
     prefix: list[str] = []

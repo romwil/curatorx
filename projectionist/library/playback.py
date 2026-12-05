@@ -154,6 +154,9 @@ class PlaybackSession:
     # of the picture instead of a video transcode.
     video_codecs: str = ""
     copy_video: bool = False
+    # Plex part id + indexes attribute for scrubber thumbnails (BIF).
+    part_id: str = ""
+    plex_indexes: str = ""
 
 
 def plex_transcode_id(session: "PlaybackSession") -> str:
@@ -1177,6 +1180,13 @@ def get_session(session_id: str, *, user_id: str) -> PlaybackSession:
         return session
 
 
+def active_library_sessions(*, now: Optional[float] = None) -> List[PlaybackSession]:
+    """Non-expired library Plex playback sessions currently open in this process."""
+    with _lock:
+        _purge_expired_locked(now=now)
+        return list(_sessions.values())
+
+
 def forget_session(session_id: str) -> None:
     with _lock:
         _sessions.pop(str(session_id or "").strip(), None)
@@ -1471,9 +1481,13 @@ def start_playback(
         facts = dict(video_facts or {})
         markers = parse_plex_markers(playable.get("markers"))
         cached_markers_raw = str(playable.get("markers_json") or "").strip()
+        part_id = ""
+        plex_indexes = ""
         if not facts and fetch is fetch_plex_bytes:
             meta = read_playback_metadata(plex_url, token, str(playable["rating_key"]))
             facts = dict(meta.get("video") or {})
+            part_id = str(meta.get("part_id") or "").strip()
+            plex_indexes = str(meta.get("indexes") or "").strip().lower()
             if meta.get("markers") is not None:
                 markers = parse_plex_markers(meta.get("markers"))
                 if playable.get("media_type") == "episode" and (
@@ -1508,6 +1522,8 @@ def start_playback(
             markers=markers,
             plex_watch_url=plex_web_watch_url(machine_id, str(playable["rating_key"])),
             last_offset_s=offset_ms / 1000.0,
+            part_id=part_id,
+            plex_indexes=plex_indexes,
         )
         _apply_video_facts(session, facts)
         codecs, copy_video = direct_stream_choice(

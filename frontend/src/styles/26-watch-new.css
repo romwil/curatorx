@@ -322,15 +322,53 @@
 :where(:root[data-look="new"]) .pl-scrub-tip {
   position: absolute;
   bottom: 24px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   transform: translateX(-50%);
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--scrim-3);
   color: var(--ink-on-media);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
   white-space: nowrap;
+}
+
+:where(:root[data-look="new"]) .pl-scrub-tip--thumb {
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+:where(:root[data-look="new"]) .pl-scrub-thumb-frame {
+  display: block;
+  width: 192px;
+  max-width: 48vw;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+:where(:root[data-look="new"]) .pl-scrub-thumb-img,
+:where(:root[data-look="new"]) .pl-scrub-thumb-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+:where(:root[data-look="new"]) .pl-scrub-thumb-img {
+  object-fit: cover;
+}
+
+:where(:root[data-look="new"]) .pl-scrub-thumb-sprite {
+  background-repeat: no-repeat;
+}
+
+:where(:root[data-look="new"]) .pl-scrub-time {
+  line-height: 1.2;
 }
 
 :where(:root[data-look="new"]) .pl-times {
