@@ -59,6 +59,39 @@ export function hasDeviceCodeSignIn(features?: JsonObject | null): boolean {
 }
 
 /**
+ * Resolve a safe post-login redirect target from React Router state (`from`)
+ * or a `?next=...` query parameter (e.g. `/login?next=%2Flink%3Fcode%3DK7Q-4ZP`).
+ * Rejects protocol-relative URLs, external URLs, control characters, and loops to `/login`.
+ */
+export function resolveSafeNextPath(
+  stateFrom: unknown,
+  search: string | null | undefined,
+): string | null {
+  const candidates: unknown[] = [stateFrom];
+  if (typeof search === "string" && search) {
+    try {
+      const next = new URLSearchParams(search).get("next");
+      if (next) candidates.push(next);
+    } catch {
+      // Ignore malformed query string
+    }
+  }
+  for (const raw of candidates) {
+    if (typeof raw !== "string") continue;
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith("/") || trimmed.startsWith("//")) continue;
+    if (trimmed.includes("\\") || Array.from(trimmed).some((ch) => ch.charCodeAt(0) < 32)) {
+      continue;
+    }
+    if (trimmed === "/login" || trimmed.startsWith("/login?") || trimmed.startsWith("/login#")) {
+      continue;
+    }
+    return trimmed;
+  }
+  return null;
+}
+
+/**
  * Show the username/password inputs immediately only when local password is the
  * sole enabled sign-in method; otherwise keep them behind the "Username and password"
  * button to match the sign-in board.

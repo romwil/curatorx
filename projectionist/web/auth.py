@@ -72,10 +72,13 @@ PUBLIC_HANDSHAKE_EXACT = frozenset(
         ("POST", "/api/mail/unsubscribe"),
         ("POST", "/api/devices/pair/issue"),
         ("POST", "/api/devices/pair/rotate"),
+        ("POST", "/api/auth/device-code"),
     }
 )
 # Pending poll is a capability URL (unguessable id), same shape as the Plex PIN poll.
 DEVICE_PAIR_PENDING_PATH = re.compile(r"^/api/devices/pair/pending/[A-Za-z0-9_-]+$")
+# Browser code sign-in poll uses a 192-bit poll token in the path (never the 6-char code).
+DEVICE_CODE_POLL_PATH = re.compile(r"^/api/auth/device-code/[A-Za-z0-9_-]+$")
 # Playlist and segment URLs carry the session token in the path. Opening a
 # session still needs a member credential. A missing or wrong token is 404
 # from the route, not an anonymous library read.
@@ -488,6 +491,8 @@ def is_public_handshake(method: str, path: str) -> bool:
     if key[0] == "GET" and PLEX_PIN_POLL_PATH.match(cleaned):
         return True
     if key[0] == "GET" and DEVICE_PAIR_PENDING_PATH.match(cleaned):
+        return True
+    if key[0] == "GET" and DEVICE_CODE_POLL_PATH.match(cleaned):
         return True
     if key[0] == "GET" and ENGINE_SESSION_MEDIA_PATH.match(cleaned):
         return True

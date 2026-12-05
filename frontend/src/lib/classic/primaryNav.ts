@@ -206,7 +206,7 @@ export function shouldHidePrimaryBottomNav({
 }
 
 /** UX-011: sign-in, join, and first-run setup are signed-out doors, never member chrome. */
-const DOOR_PATHS = new Set(["/login", "/join", "/setup"]);
+const DOOR_PATHS = new Set(["/login", "/sign-in/code", "/link", "/join", "/setup"]);
 
 export function isDoorPath(pathname: JsParam) {
   const path = String(pathname || "").replace(/\/+$/, "") || "/";

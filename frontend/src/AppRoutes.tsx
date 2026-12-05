@@ -12,6 +12,8 @@ const App = lazy(() => import("./App"));
 const AdminRoutes = lazy(() => import("./routes/AdminRoutes"));
 const TitleDetailPage = lazy(() => import("./pages/TitleDetailPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
+const SignInCodePage = lazy(() => import("./pages/SignInCodePage"));
+const DeviceLinkPage = lazy(() => import("./pages/DeviceLinkPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const HelpPage = lazy(() => import("./pages/HelpPage"));
@@ -157,6 +159,8 @@ export default function AppRoutes() {
       <Route path="/tour" element={<Navigate to="/login" replace />} />
       <Route path="/setup" element={<SetupWizardPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/sign-in/code" element={<SignInCodePage />} />
+      <Route path="/link" element={<DeviceLinkPage />} />
       <Route path="/join" element={<JoinPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/about" element={<AboutPage />} />

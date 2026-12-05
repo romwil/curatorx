@@ -20,6 +20,7 @@ import {
   loginDoorDecision,
   parseInviteInput,
   plexAdvancedCopy,
+  resolveSafeNextPath,
   resolveSignInMethods,
   shouldExpandLocalForm,
   signInSubtitle,
@@ -110,14 +111,12 @@ export default function LoginPage() {
    * redirect-to-login (useAuthGate) and is checked for an internal path.
    */
   async function postLoginDestination(featuresData: any = features): Promise<string> {
-    const from = (location.state as { from?: string } | null)?.from;
-    if (
-      typeof from === "string" &&
-      from.startsWith("/") &&
-      !from.startsWith("//") &&
-      from !== "/login"
-    ) {
-      return from;
+    const safeNext = resolveSafeNextPath(
+      (location.state as { from?: string } | null)?.from,
+      location.search,
+    );
+    if (safeNext) {
+      return safeNext;
     }
     const llmConfigured = Boolean(featuresData?.features?.llm_configured);
     try {

@@ -76,6 +76,8 @@ def _frontend_public_file(*parts: str) -> Path | None:
 @router.get("/setup", response_class=HTMLResponse)
 @router.get("/join", response_class=HTMLResponse)
 @router.get("/login", response_class=HTMLResponse)
+@router.get("/sign-in/code", response_class=HTMLResponse)
+@router.get("/link", response_class=HTMLResponse)
 def index() -> HTMLResponse:
     return _serve_index()
 

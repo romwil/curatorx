@@ -377,12 +377,12 @@ STORES: Tuple[PersonalStore, ...] = (
     ),
     PersonalStore(
         table="device_pair_pending",
-        label="Apple TV sign-in codes waiting to be claimed",
+        label="Device and browser sign-in codes waiting to be claimed",
         match=_direct("user_id"),
         subject_cols=("user_id",),
         erase="activity",
         secret_cols=("code_hash", "credential_hash", "credential_secret"),
-        covers_cols=("device_id", "label"),
+        covers_cols=("device_id", "label", "purpose", "consumed_at"),
     ),
     PersonalStore(
         table="paired_devices",
