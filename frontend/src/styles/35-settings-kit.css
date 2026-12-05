@@ -101,12 +101,12 @@
   max-width: 1150px;
 }
 
-/* Page header: Fraunces H1 and a one-line description (adm-h1, adm-sub). */
-.settings-shell .settings-page-header {
+/* Page header (Settings and Admin): Fraunces H1 and a one-line description (adm-h1, adm-sub). */
+:is(.admin-shell, .settings-shell) .settings-page-header {
   margin: 0 0 28px;
 }
 
-.settings-shell .settings-page-title {
+:is(.admin-shell, .settings-shell) .settings-page-title {
   margin: 0 0 8px;
   font-family: var(--font-display);
   font-weight: 600;
@@ -116,7 +116,7 @@
   color: var(--text);
 }
 
-.settings-shell .settings-page-lead {
+:is(.admin-shell, .settings-shell) .settings-page-lead {
   margin: 0;
   max-width: 80ch;
   font-size: 15px;
@@ -617,7 +617,7 @@ textarea.kit-input {
     padding: 20px 16px 40px;
   }
 
-  .settings-shell .settings-page-title {
+  :is(.admin-shell, .settings-shell) .settings-page-title {
     font-size: 32px;
   }
 }
