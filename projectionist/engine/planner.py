@@ -184,6 +184,9 @@ def caption_inventory(probe: Optional[ProbeResult]) -> list[dict[str, object]]:
                 "kind": kind,
                 "lang": stream.language,
                 "ready": kind == "text",
+                "source": "embedded",
+                "hash_match": False,
+                "fps_adjusted": None,
             }
         )
     return rows

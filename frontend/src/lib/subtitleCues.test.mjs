@@ -7,6 +7,8 @@ import {
   cleanCueText,
   createHoldRepeat,
   formatSubtitleDelay,
+  formatSubtitleFpsNote,
+  formatSubtitleSource,
   isOurSubtitleProxyUrl,
   liveCaptionElapsedSecAfterRemount,
   liveProgramClockSec,
@@ -14,6 +16,8 @@ import {
   liveSubtitleOriginMs,
   loadSubtitleDelay,
   needsTextSubtitleFetch,
+  normalizeSubtitleFpsAdjusted,
+  normalizeSubtitleSource,
   normalizeSubtitleTracks,
   parseCueTimestamp,
   parseVtt,
@@ -513,4 +517,107 @@ test("HLS remount rebases caption origin to last file position, not join offset"
   assert.equal(Number.isNaN(liveCaptionElapsedSecAfterRemount(undefined)), true);
   assert.equal(Number.isNaN(liveCaptionElapsedSecAfterRemount(Number.NaN)), true);
   assert.equal(liveCaptionElapsedSecAfterRemount(0), 0);
+});
+
+test("formatSubtitleSource maps every source kind, hash_match, and fps_adjusted", () => {
+  assert.equal(normalizeSubtitleSource("embedded"), "embedded");
+  assert.equal(normalizeSubtitleSource("sidecar"), "sidecar");
+  assert.equal(normalizeSubtitleSource("opensubtitles"), "opensubtitles");
+  assert.equal(normalizeSubtitleSource("OpenSubtitles.com"), "opensubtitles");
+  assert.equal(normalizeSubtitleSource("plex"), "plex");
+  assert.equal(normalizeSubtitleSource(""), "");
+  assert.equal(normalizeSubtitleSource("unknown-origin"), "");
+
+  assert.equal(normalizeSubtitleFpsAdjusted(25), 25);
+  assert.equal(normalizeSubtitleFpsAdjusted("23.976"), 23.976);
+  assert.equal(normalizeSubtitleFpsAdjusted(null), null);
+  assert.equal(normalizeSubtitleFpsAdjusted(false), null);
+  assert.equal(normalizeSubtitleFpsAdjusted(0), null);
+
+  assert.equal(formatSubtitleFpsNote(25), "Adjusted for 25 fps");
+  assert.equal(formatSubtitleFpsNote(23.976), "Adjusted for 23.976 fps");
+  assert.equal(formatSubtitleFpsNote(null), "");
+
+  assert.deepEqual(formatSubtitleSource({ source: "embedded", hash_match: false, fps_adjusted: null }), {
+    primary: "In the file",
+    secondary: "",
+    fpsNote: "",
+    label: "In the file",
+    title: "In the file",
+  });
+  assert.deepEqual(formatSubtitleSource({ source: "sidecar", hash_match: false, fps_adjusted: null }), {
+    primary: "Next to the file",
+    secondary: "",
+    fpsNote: "",
+    label: "Next to the file",
+    title: "Next to the file",
+  });
+  assert.deepEqual(
+    formatSubtitleSource({ source: "opensubtitles", hash_match: false, fps_adjusted: null }),
+    {
+      primary: "OpenSubtitles",
+      secondary: "",
+      fpsNote: "",
+      label: "OpenSubtitles",
+      title: "OpenSubtitles",
+    },
+  );
+  assert.deepEqual(
+    formatSubtitleSource({ source: "opensubtitles", hash_match: true, fps_adjusted: null }),
+    {
+      primary: "OpenSubtitles",
+      secondary: "Matched to your file",
+      fpsNote: "",
+      label: "OpenSubtitles · Matched to your file",
+      title: "OpenSubtitles · Matched to your file",
+    },
+  );
+  assert.deepEqual(formatSubtitleSource({ source: "plex", hash_match: false, fps_adjusted: 25 }), {
+    primary: "Plex",
+    secondary: "",
+    fpsNote: "Adjusted for 25 fps",
+    label: "Plex",
+    title: "Plex · Adjusted for 25 fps",
+  });
+  assert.deepEqual(formatSubtitleSource({}), {
+    primary: "",
+    secondary: "",
+    fpsNote: "",
+    label: "",
+    title: "",
+  });
+});
+
+test("normalizeSubtitleTracks preserves source, hash_match, and fps_adjusted", () => {
+  const tracks = normalizeSubtitleTracks([
+    {
+      id: "101",
+      label: "English (SDH)",
+      language_code: "eng",
+      proxy_url: "/api/library/items/55/subtitles/101/file",
+      renderable: true,
+      source: "embedded",
+      hash_match: false,
+      fps_adjusted: null,
+    },
+    {
+      id: "cached-es",
+      label: "Spanish",
+      language_code: "es",
+      proxy_url: "/api/library/items/55/subtitles/cached-es/file",
+      renderable: true,
+      source: "opensubtitles",
+      hash_match: true,
+      fps_adjusted: 25,
+    },
+  ]);
+  assert.equal(tracks.length, 2);
+  assert.equal(tracks[0].source, "embedded");
+  assert.equal(tracks[0].hashMatch, false);
+  assert.equal(tracks[0].fpsAdjusted, null);
+  assert.equal(tracks[1].source, "opensubtitles");
+  assert.equal(tracks[1].hashMatch, true);
+  assert.equal(tracks[1].hash_match, true);
+  assert.equal(tracks[1].fpsAdjusted, 25);
+  assert.equal(tracks[1].fps_adjusted, 25);
 });
