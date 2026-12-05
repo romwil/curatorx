@@ -517,6 +517,16 @@ html:has(.app-root.workspace) #root {
   --wx-sat-3: #0b1826;
 }
 
+/* Warm-up (design/specs/warmup.md): always over the title's art, so it keeps the board's
+   dark-room inks in every theme. */
+:root {
+  --warmup-letterbox: #050505;
+  --warmup-kicker: #ff843d;
+  --warmup-meta: #bfb2a7;
+  --warmup-status: #a5978c;
+  --warmup-dim: #776b62;
+}
+
 /* Live Guide (design/specs/live-guide.md): the current row's tint and the "watching" badge. */
 :root {
   --live-row-current: rgba(52, 32, 20, 0.92);
