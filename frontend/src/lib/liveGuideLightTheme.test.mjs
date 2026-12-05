@@ -89,8 +89,11 @@ html[data-theme="lights-up"] .live-guide-cell.is-focused`,
     assert.match(ruleBody(before, "\n.live-page"), /var\(--live-bg\)/);
     assert.match(ruleBody(before, "\n.live-page"), /var\(--workspace-wash-b\)/);
     assert.doesNotMatch(ruleBody(before, "\n.live-page"), /#07080c|#12151c|#050608/);
-    assert.match(ruleBody(before, ".live-guide-rail"), /var\(--workspace-base\)/);
-    assert.match(ruleBody(before, ".live-guide-cell"), /var\(--surface-raised\)/);
+    // The guide grid (design/specs/live-guide.md) lives in 19-live-guide.css, on tokens.
+    const guideCss = readFileSync(join(dirname(cssPath), "19-live-guide.css"), "utf8");
+    assert.match(ruleBody(guideCss, "\n.live-guide-rail"), /var\(--surface\)/);
+    assert.match(ruleBody(guideCss, "\n.live-guide-cell"), /var\(--surface\)/);
+    assert.doesNotMatch(guideCss, /#[0-9a-f]{3,8}\b/i);
     assert.match(ruleBody(before, ".live-program-hover"), /var\(--surface\)/);
     assert.doesNotMatch(css, /#07080c|#100e0c|#f4efe4|#ff6b3d|#050608/);
     assert.doesNotMatch(before, /html\[data-theme="lights-up"\]/);

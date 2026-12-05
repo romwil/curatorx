@@ -108,6 +108,13 @@ ICONS = sorted(
         "replay",
         "shuffle",
         "travel_explore",
+        # Live Guide (design/specs/live-guide.md): share rendered as a letter "S" without it
+        "info",
+        "share",
+        # Live watch controls (design/boards/live-guide/desktop-live-watch)
+        "grid_view",
+        "keyboard_arrow_down",
+        "keyboard_arrow_up",
     }
 )
 

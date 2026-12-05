@@ -497,3 +497,17 @@ html:has(.app-root.workspace) #root {
   --wx-accent-soft: rgba(255, 132, 61, 0.18);
   --wx-accent-text: #2e1405;
 }
+
+/* Live Guide (design/specs/live-guide.md): the current row's tint and the "watching" badge. */
+:root {
+  --live-row-current: rgba(52, 32, 20, 0.92);
+  --live-watching: #2fbf71;
+  --live-watching-text: #08140c;
+  /* QR codes scan on white in both themes. */
+  --qr-paper: #ffffff;
+}
+html[data-theme="lights-up"] {
+  --live-row-current: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --live-watching: #1f8a52;
+  --live-watching-text: #ffffff;
+}

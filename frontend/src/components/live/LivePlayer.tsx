@@ -79,6 +79,8 @@ type LivePlayerProps = {
    * Used to recover the video layer after expanding back to Watch.
    */
   previewLayout?: boolean;
+  /** Opens the Guide with the video kept live in the preview (the Guide button and G). */
+  onOpenGuide?: () => void;
 };
 
 export default function LivePlayer({
@@ -91,7 +93,9 @@ export default function LivePlayer({
   className = "",
   muted = false,
   previewLayout = false,
+  onOpenGuide,
 }: LivePlayerProps) {
+  const [userMuted, setUserMuted] = useState(false);
   const videoRef = useRef<any>(null);
   const nextHoverLeaveTimer = useRef<any>(null);
   const [nextHover, setNextHover] = useState<any>(null);
@@ -953,6 +957,19 @@ export default function LivePlayer({
     } else if (key === "ArrowDown") {
       event.preventDefault();
       stepChannel(1);
+    } else if (key === "PageUp") {
+      event.preventDefault();
+      stepChannel(-1);
+    } else if (key === "PageDown") {
+      event.preventDefault();
+      stepChannel(1);
+    } else if ((key === "g" || key === "G") && onOpenGuide) {
+      event.preventDefault();
+      onOpenGuide();
+    } else if (key === "m" || key === "M") {
+      event.preventDefault();
+      setUserMuted((value) => !value);
+      bumpOsd();
     } else if (key === " " || key === "k" || key === "K") {
       event.preventDefault();
       togglePlayback();
@@ -979,124 +996,182 @@ export default function LivePlayer({
   const showHealthChip =
     Boolean(healthCopy) && status !== "loading" && status !== "error" && !error;
 
+  const nowSec = Date.now() / 1000;
+  const startedAt =
+    osd?.secondsElapsed != null ? formatWallTime(nowSec - Number(osd.secondsElapsed)) : "";
+  const endsAt =
+    osd?.secondsRemaining != null ? formatWallTime(nowSec + Number(osd.secondsRemaining)) : "";
+  const nextLabel = osd?.nextDisplay || osd?.nextTitle || "";
+
+  // design/boards/live-guide/desktop-live-watch: channel chip and LIVE pill on top; ON NOW,
+  // the title, wall-clock progress, Up next and the control row along the bottom.
   const liveOsd = (
-    <div className="live-osd-inner">
-      <div className="live-osd-channel">
-        {osd?.iconUrl ? (
-          <img className="live-osd-logo" src={osd.iconUrl} alt="" />
-        ) : (
-          <span className="live-osd-ch-num" data-testid="live-osd-number">
+    <div className="live-osd-inner lw-osd">
+      <div className="lw-osd-top">
+        <span className="lw-osd-bug">
+          {osd?.iconUrl ? <img className="live-osd-logo" src={osd.iconUrl} alt="" /> : null}
+          <b className="live-osd-ch-num" data-testid="live-osd-number">
             {osd?.number != null ? osd.number : "—"}
-          </span>
-        )}
-        <div className="live-osd-meta">
-          <p className="live-osd-station" data-testid="live-osd-station">
-            {osd?.number != null ? `${osd.number} · ` : ""}
+          </b>
+          <span className="live-osd-station" data-testid="live-osd-station">
             {osd?.name || "Channel"}
-          </p>
-          <h2 className="live-osd-title" data-testid="live-osd-title">
-            {osd?.title || (status === "loading" ? "Tuning…" : "Nothing scheduled")}
-            {osd?.year ? (
-              <span className="live-osd-year" data-testid="live-osd-year">
-                {" "}
-                ({osd.year})
-              </span>
-            ) : null}
-          </h2>
-          {osd?.poolNotice ? (
-            <p className="live-osd-pool-notice" data-testid="live-osd-pool-notice">
-              {osd.poolNotice}
-            </p>
-          ) : null}
-          {osd?.episode && !isCompact ? (
-            <p className="live-osd-episode" data-testid="live-osd-episode">
-              {osd.episode}
-            </p>
-          ) : null}
-        </div>
+          </span>
+        </span>
         {osd?.rating ? (
           <span className="live-osd-rating" data-testid="live-osd-rating">
             {osd.rating}
           </span>
         ) : null}
+        <span className="lw-osd-live">LIVE</span>
       </div>
 
-      <div className="live-osd-progress-row">
-        <span data-testid="live-osd-elapsed">{formatClock(osd?.secondsElapsed)}</span>
-        <div
-          className="live-osd-progress"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(osd?.percent || 0)}
-          data-testid="live-osd-progress"
-        >
-          <span
-            className="live-osd-progress-fill"
-            style={{ width: `${Math.max(0, Math.min(100, osd?.percent || 0))}%` }}
-          />
+      <div className="lw-osd-bottom">
+        <p className="lw-osd-kicker">ON NOW</p>
+        <h2 className="live-osd-title" data-testid="live-osd-title">
+          {osd?.title || (status === "loading" ? "Tuning…" : "Nothing scheduled")}
+          {osd?.year ? (
+            <span className="live-osd-year" data-testid="live-osd-year">
+              {" "}
+              ({osd.year})
+            </span>
+          ) : null}
+        </h2>
+        {osd?.poolNotice ? (
+          <p className="live-osd-pool-notice" data-testid="live-osd-pool-notice">
+            {osd.poolNotice}
+          </p>
+        ) : null}
+        {osd?.episode && !isCompact ? (
+          <p className="live-osd-episode" data-testid="live-osd-episode">
+            {osd.episode}
+          </p>
+        ) : null}
+
+        <div className="live-osd-progress-row">
+          <span data-testid="live-osd-elapsed">{startedAt}</span>
+          <div
+            className="live-osd-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(osd?.percent || 0)}
+            aria-label={osd?.secondsRemaining != null ? `${formatClock(osd.secondsRemaining)} left` : "Progress"}
+            data-testid="live-osd-progress"
+          >
+            <span
+              className="live-osd-progress-fill"
+              style={{ width: `${Math.max(0, Math.min(100, osd?.percent || 0))}%` }}
+            />
+          </div>
+          <span data-testid="live-osd-remaining">{endsAt}</span>
         </div>
-        <span data-testid="live-osd-remaining">
-          {osd?.secondsRemaining != null ? `${formatClock(osd.secondsRemaining)} left` : ""}
-        </span>
-      </div>
 
-      {!isCompact && (osd?.nextDisplay || osd?.nextTitle) ? (
-        <p
-          className="live-osd-next"
-          data-testid="live-osd-next"
-          onMouseEnter={(event) => {
-            if (nextHoverLeaveTimer.current) {
-              clearTimeout(nextHoverLeaveTimer.current);
-              nextHoverLeaveTimer.current = null;
-            }
-            if (!osd?.nextProgram || osd.nextProgram.is_flex) {
-              setNextHover(null);
-              return;
-            }
-            const rect = event.currentTarget.getBoundingClientRect();
-            setNextHover({
-              program: osd.nextProgram,
-              anchor: { top: rect.top, bottom: rect.bottom, left: rect.left },
-            });
-          }}
-          onMouseLeave={() => {
-            if (nextHoverLeaveTimer.current) clearTimeout(nextHoverLeaveTimer.current);
-            nextHoverLeaveTimer.current = setTimeout(() => setNextHover(null), 160);
-          }}
-        >
-          Next · {osd.nextDisplay || osd.nextTitle}
-          {osd.nextStart ? ` · ${formatWallTime(osd.nextStart)}` : ""}
-        </p>
-      ) : null}
-      {isCompact && (osd?.nextDisplay || osd?.nextTitle) ? (
-        <p className="live-osd-next live-osd-next--compact" data-testid="live-osd-next">
-          Next · {osd.nextDisplay || osd.nextTitle}
-        </p>
-      ) : null}
-
-      <div className="live-osd-actions">
-        <button type="button" className="ghost live-osd-btn" onClick={() => stepChannel(-1)} data-testid="live-osd-ch-up">
-          Ch −
-        </button>
-        <button type="button" className="ghost live-osd-btn" onClick={() => stepChannel(1)} data-testid="live-osd-ch-down">
-          Ch +
-        </button>
-        <button
-          type="button"
-          className="ghost live-osd-btn"
-          onClick={() => {
-            setCcOpen((open) => !open);
-            bumpOsd();
-          }}
-          data-testid="live-osd-cc"
-          aria-expanded={ccOpen}
-        >
-          CC
-        </button>
-        <button type="button" className="ghost live-osd-btn" onClick={toggleFullscreen} data-testid="live-osd-fs">
-          Fullscreen
-        </button>
+        <div className="lw-osd-row">
+          {nextLabel ? (
+            <p
+              className="live-osd-next"
+              data-testid="live-osd-next"
+              onMouseEnter={(event) => {
+                if (isCompact) return;
+                if (nextHoverLeaveTimer.current) {
+                  clearTimeout(nextHoverLeaveTimer.current);
+                  nextHoverLeaveTimer.current = null;
+                }
+                if (!osd?.nextProgram || osd.nextProgram.is_flex) {
+                  setNextHover(null);
+                  return;
+                }
+                const rect = event.currentTarget.getBoundingClientRect();
+                setNextHover({
+                  program: osd.nextProgram,
+                  anchor: { top: rect.top, bottom: rect.bottom, left: rect.left },
+                });
+              }}
+              onMouseLeave={() => {
+                if (nextHoverLeaveTimer.current) clearTimeout(nextHoverLeaveTimer.current);
+                nextHoverLeaveTimer.current = setTimeout(() => setNextHover(null), 160);
+              }}
+            >
+              <b>UP NEXT</b>
+              {nextLabel}
+              {osd?.nextStart && !isCompact ? ` · ${formatWallTime(osd.nextStart)}` : ""}
+            </p>
+          ) : null}
+          <span className="lw-osd-spacer" />
+          {onOpenGuide ? (
+            <button
+              type="button"
+              className="lw-osd-guide"
+              onClick={onOpenGuide}
+              data-testid="live-osd-guide"
+              aria-keyshortcuts="G"
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">grid_view</span>
+              Guide
+              <kbd className="lw-osd-kbd">G</kbd>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="lw-osd-icon"
+            onClick={() => stepChannel(-1)}
+            data-testid="live-osd-ch-up"
+            aria-label="Channel up"
+            title="Channel up (PgUp)"
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">keyboard_arrow_up</span>
+          </button>
+          <button
+            type="button"
+            className="lw-osd-icon"
+            onClick={() => stepChannel(1)}
+            data-testid="live-osd-ch-down"
+            aria-label="Channel down"
+            title="Channel down (PgDn)"
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">keyboard_arrow_down</span>
+          </button>
+          <button
+            type="button"
+            className="lw-osd-icon"
+            onClick={() => {
+              setUserMuted((value) => !value);
+              bumpOsd();
+            }}
+            data-testid="live-osd-volume"
+            aria-pressed={muted || userMuted}
+            aria-label={muted || userMuted ? "Unmute" : "Mute"}
+            title={muted || userMuted ? "Unmute (M)" : "Mute (M)"}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              {muted || userMuted ? "volume_off" : "volume_up"}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="lw-osd-icon"
+            onClick={() => {
+              setCcOpen((open) => !open);
+              bumpOsd();
+            }}
+            data-testid="live-osd-cc"
+            aria-expanded={ccOpen}
+            aria-label="Subtitles"
+            title="Subtitles (C)"
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">subtitles</span>
+          </button>
+          <button
+            type="button"
+            className="lw-osd-icon"
+            onClick={toggleFullscreen}
+            data-testid="live-osd-fs"
+            aria-label="Fullscreen"
+            title="Fullscreen (F)"
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">fullscreen</span>
+          </button>
+        </div>
       </div>
 
       {ccOpen ? (
@@ -1147,7 +1222,7 @@ export default function LivePlayer({
       videoTestId="live-player-video"
       osdTestId="live-osd"
       autoFullscreen={autoFullscreen}
-      muted={muted}
+      muted={muted || userMuted}
       loading={!preroll && status === "loading"}
       loadingCopy="Tuning…"
       error={error}

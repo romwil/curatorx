@@ -79,38 +79,40 @@ export default function LiveProgramSheet({
         onClick={onClose}
       />
       <div className="live-program-sheet">
-        {art ? <img className="live-program-sheet-art" src={art} alt="" /> : null}
-        <div className="live-program-sheet-body">
-          <p className="live-program-sheet-channel">
+        <span className="live-program-sheet-handle" aria-hidden="true" />
+        <div className="live-program-sheet-art">
+          {art ? <img src={art} alt="" /> : <span className="live-guide-preview-art-empty" aria-hidden="true" />}
+          <span className="live-program-sheet-chip">
             {channel?.number != null ? `${channel.number} · ` : ""}
             {String(channel?.name || "Channel")}
-            {timeRange ? ` · ${timeRange}` : ""}
-          </p>
-          <h2 className="live-program-sheet-title">
-            {title}
-            {yearLabel ? ` (${yearLabel})` : ""}
-          </h2>
-          {episode ? <p className="live-program-sheet-episode">{episode}</p> : null}
-          {overview ? <p className="live-program-sheet-synopsis">{overview}</p> : null}
-          {theme ? <p className="live-program-sheet-theme">{theme}</p> : null}
-          <div className="live-program-sheet-actions">
-            <button type="button" className="primary" data-testid="live-program-sheet-watch" onClick={onWatch}>
-              Watch
-            </button>
-            {digIn ? (
-              <TitleLink item={digIn} className="ghost">
-                Title details
-              </TitleLink>
-            ) : null}
-            <LiveTuneShare
-              channelId={String(channel?.id || "")}
-              channelName={String(channel?.name || "")}
-              iconOnly
-            />
-            <button type="button" className="ghost" onClick={onClose}>
-              Close
-            </button>
-          </div>
+          </span>
+        </div>
+        <h2 className="live-program-sheet-title">
+          {title}
+          {yearLabel ? <span className="live-guide-preview-year"> ({yearLabel})</span> : null}
+        </h2>
+        <p className="live-program-sheet-meta">{[episode, timeRange].filter(Boolean).join(" · ")}</p>
+        {overview ? <p className="live-program-sheet-synopsis">{overview}</p> : null}
+        {theme ? <p className="live-program-sheet-theme">{theme}</p> : null}
+        <div className="live-program-sheet-actions">
+          <button
+            type="button"
+            className="live-guide-btn live-guide-btn--primary"
+            data-testid="live-program-sheet-watch"
+            onClick={onWatch}
+          >
+            ▶ Watch
+          </button>
+          {digIn ? (
+            <TitleLink item={digIn} className="live-guide-btn live-guide-btn--ghost">
+              Title details
+            </TitleLink>
+          ) : null}
+          <LiveTuneShare
+            channelId={String(channel?.id || "")}
+            channelName={String(channel?.name || "")}
+            iconOnly
+          />
         </div>
       </div>
     </div>,
