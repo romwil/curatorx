@@ -8,6 +8,7 @@ import {
   chyronGroupsForBoard,
   formatWeatherClock,
   initialPlannerState,
+  mapTimeLabel,
   nextWeatherSegment,
   PAYLOAD_POLL_MS,
   pickVariant,
@@ -21,19 +22,21 @@ import { WeatherMusicBed, type AudioLike } from "../../lib/weatherMusic";
 import WeatherLocationPicker from "../weather/WeatherLocationPicker";
 import TheaterPlayer from "../theater/TheaterPlayer";
 import {
-  AlertsBoard,
+  AlertsPanel,
   AlmanacBoard,
-  CurrentBoard,
   FiveDayBoard,
   HeadlinesBoard,
   HourlyBoard,
-  OverviewBoard,
+  NowBoard,
+  PanelBoard,
+  PanelCard,
   RadarBoard,
-  RegionalBoard,
-  SatelliteBoard,
-  SeasonalBoard,
-  WebcamsBoard,
-} from "./weather/WeatherBoards";
+  StageChyron,
+  StageHeader,
+  WeatherStageViewport,
+  type StageKind,
+} from "./weather/WeatherStage";
+import { degrees, firstSentence } from "../../lib/weatherStage";
 import WeatherScroll from "./weather/WeatherScroll";
 
 type WeatherPayload = Record<string, any>;
@@ -41,6 +44,8 @@ type WeatherPayload = Record<string, any>;
 export type WeatherChannelPlayerProps = {
   className?: string;
   onClose?: (...args: any[]) => void;
+  /** The channel number the guide gives the Weather Channel ("Channel 07"). */
+  channelNumber?: string | number | null;
 };
 
 const VOICE_GAP_MS = 1_200;
@@ -76,58 +81,129 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
+const SEGMENT_BG: Record<string, string> = {
+  current: "now",
+  hourly: "hourly",
+  five_day: "five-day",
+  almanac: "almanac",
+  radar: "radar",
+  headlines: "headlines",
+};
+
+/** The iPad stage has boards for Right now and Headlines; other segments use the TV stage. */
+const IPAD_BOARDS = new Set(["current", "headlines"]);
+
 function renderBoard(
   segment: string,
   payload: WeatherPayload,
-  elapsedMs: number,
-  reducedMotion: boolean,
+  { elapsedMs, reducedMotion, kind, now }: { elapsedMs: number; reducedMotion: boolean; kind: StageKind; now: Date },
 ) {
   const boards = payload?.boards || {};
   const label = segmentLabel(payload, segment);
+  const days: any[] = boards.five_day || [];
   switch (segment) {
     case "current":
       return boards.current ? (
-        <CurrentBoard
-          board={boards.current}
-          label={label}
-          daylight={{
-            sunrise: boards.five_day?.[0]?.sunrise || boards.almanac?.sunrise,
-            sunset: boards.five_day?.[0]?.sunset || boards.almanac?.sunset,
-          }}
-        />
+        <NowBoard board={boards.current} days={days} almanac={boards.almanac} now={now} kind={kind} />
       ) : null;
-    case "overview":
-      return boards.overview ? <OverviewBoard board={boards.overview} label={label} /> : null;
     case "hourly":
-      return <HourlyBoard hours={boards.hourly || []} label={label} />;
+      return <HourlyBoard hours={boards.hourly || []} />;
     case "five_day":
-      return <FiveDayBoard days={boards.five_day || []} label={label} />;
-    case "alerts":
-      return <AlertsBoard items={boards.alerts?.items || []} label={label} />;
-    case "regional":
-      return <RegionalBoard cities={boards.regional || []} label={label} />;
+      return <FiveDayBoard days={days} overview={boards.overview?.text} />;
+    case "almanac":
+      return boards.almanac ? <AlmanacBoard board={boards.almanac} today={days[0]} /> : null;
+    case "headlines":
+      return <HeadlinesBoard scopes={payload?.headlines?.scopes || []} kind={kind} />;
     case "radar":
       return boards.radar ? (
         <RadarBoard
           radar={boards.radar}
-          label={label}
+          cities={boards.regional || []}
+          place={String(payload?.place || "")}
+          headline={firstSentence(payload?.scripts?.radar?.[0]?.text)}
           elapsedMs={elapsedMs}
           reducedMotion={reducedMotion}
-          cities={boards.regional || []}
         />
       ) : null;
+    case "overview":
+      return boards.overview ? (
+        <PanelBoard id="overview" kicker={label} headline={firstSentence(boards.overview.text)}>
+          {(boards.overview.days || []).map((day: any) => (
+            <PanelCard
+              key={day.date}
+              name={day.weekday_name || day.weekday}
+              value={`${degrees(day.high)} / ${degrees(day.low)}`}
+              note={day.sky}
+            />
+          ))}
+        </PanelBoard>
+      ) : null;
+    case "alerts": {
+      const items: any[] = boards.alerts?.items || [];
+      return (
+        <PanelBoard id="alerts" kicker={label} headline={items[0]?.event}>
+          <AlertsPanel items={items} />
+        </PanelBoard>
+      );
+    }
+    case "regional":
+      return (
+        <PanelBoard id="regional" kicker={label}>
+          {(boards.regional || []).map((city: any) => (
+            <PanelCard key={`${city.name}-${city.region}`} name={city.name} value={degrees(city.temp)} note={city.sky} />
+          ))}
+        </PanelBoard>
+      );
     case "satellite":
       return boards.satellite ? (
-        <SatelliteBoard satellite={boards.satellite} label={label} />
+        <PanelBoard id="satellite" kicker={label}>
+          <figure className="wx-card wx-card--panel">
+            <img src={boards.satellite.url} alt={`Satellite at ${mapTimeLabel(boards.satellite.time)}`} />
+            <figcaption className="wx-card-note">
+              {boards.satellite.source} · {mapTimeLabel(boards.satellite.time)}
+            </figcaption>
+          </figure>
+        </PanelBoard>
       ) : null;
     case "webcams":
-      return <WebcamsBoard cams={boards.webcams || []} label={label} />;
-    case "almanac":
-      return boards.almanac ? <AlmanacBoard board={boards.almanac} label={label} /> : null;
-    case "seasonal":
-      return boards.seasonal ? <SeasonalBoard board={boards.seasonal} label={label} /> : null;
-    case "headlines":
-      return <HeadlinesBoard scopes={payload?.headlines?.scopes || []} label={label} />;
+      return (
+        <PanelBoard id="webcams" kicker={label}>
+          {(boards.webcams || []).map((cam: any) => (
+            <figure key={cam.url} className="wx-card wx-card--panel">
+              <img src={cam.url} alt={cam.title} />
+              <figcaption className="wx-card-note">
+                {cam.title} · {mapTimeLabel(cam.time)} · Windy
+              </figcaption>
+            </figure>
+          ))}
+        </PanelBoard>
+      );
+    case "seasonal": {
+      const b = boards.seasonal;
+      if (!b) return null;
+      const season = b.next_season || {};
+      return (
+        <PanelBoard id="seasonal" kicker={label}>
+          {b.uv_index != null ? <PanelCard name="UV index" value={b.uv_index} note={b.uv_label} /> : null}
+          {b.aqi != null ? <PanelCard name="Air quality" value={b.aqi} note={b.aqi_label} /> : null}
+          {(b.pollen || []).map((p: any) => (
+            <PanelCard key={p.kind} name={`${p.kind} pollen`} value={p.level} />
+          ))}
+          {b.frost ? (
+            <PanelCard name="Frost, on average" value={`Last ${b.frost.last_spring}`} note={`First ${b.frost.first_fall}`} />
+          ) : null}
+          {b.first_snow_by ? <PanelCard name="First snow, most years" value={`by ${b.first_snow_by}`} /> : null}
+          {season.name ? <PanelCard name="Next season" value={`${season.days} days`} note={`to the ${season.name}`} /> : null}
+          {(b.holidays || []).map((tie: any) => (
+            <p key={tie.name} className="wx-panel-text">
+              {tie.kind === "forecast"
+                ? `${tie.name}, ${tie.weekday_name}: ${tie.sky}, ${degrees(tie.high)} / ${degrees(tie.low)}`
+                : `${tie.name}: first snow most years arrives by ${tie.first_snow_by}`}
+            </p>
+          ))}
+        </PanelBoard>
+      );
+    }
     default:
       return null;
   }
@@ -142,16 +218,20 @@ function renderBoard(
 export default function WeatherChannelPlayer({
   className = "",
   onClose,
+  channelNumber = null,
 }: WeatherChannelPlayerProps) {
   const [payload, setPayload] = useState<WeatherPayload | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const [editingPlace, setEditingPlace] = useState(false);
   const [segment, setSegment] = useState("");
+  const [upNext, setUpNext] = useState("");
+  const [chromeOn, setChromeOn] = useState(false);
   const [caption, setCaption] = useState("");
   const [segmentStart, setSegmentStart] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   const [clock, setClock] = useState(() => formatWeatherClock());
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const [summary, setSummary] = useState("");
   const [warningAnnouncement, setWarningAnnouncement] = useState("");
   const [soundBlocked, setSoundBlocked] = useState(false);
@@ -186,6 +266,7 @@ export default function WeatherChannelPlayer({
     const next = nextWeatherSegment(plannerRef.current, data, new Date());
     plannerRef.current = next.state;
     if (!next.segment) return;
+    setUpNext(nextWeatherSegment(next.state, data, new Date()).segment);
     const picked = pickVariant(data.scripts, next.segment, countersRef.current);
     countersRef.current = picked.counters;
     const text = String(picked.variant?.text || "");
@@ -350,7 +431,10 @@ export default function WeatherChannelPlayer({
   }, [advance]);
 
   useEffect(() => {
-    const id = window.setInterval(() => setClock(formatWeatherClock()), 30_000);
+    const id = window.setInterval(() => {
+      setClock(formatWeatherClock());
+      setClockNow(Date.now());
+    }, 30_000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -372,9 +456,15 @@ export default function WeatherChannelPlayer({
   const warning = activeWarning(payload);
   const groups = useMemo(() => chyronGroupsForBoard(payload, segment), [payload, segment]);
   const sky = weatherSky(payload);
+  const kind: StageKind = layout === "tablet" && (!segment || IPAD_BOARDS.has(segment)) ? "ipad" : "tv";
   const board =
     payload && segment
-      ? renderBoard(segment, payload, Math.max(0, now - segmentStart), reducedMotion)
+      ? renderBoard(segment, payload, {
+          elapsedMs: Math.max(0, now - segmentStart),
+          reducedMotion,
+          kind,
+          now: new Date(clockNow),
+        })
       : null;
   const narrationOn = !!payload?.narration?.enabled;
   const egress: Array<{ host: string; purpose: string }> = Array.isArray(payload?.egress)
@@ -402,51 +492,87 @@ export default function WeatherChannelPlayer({
     );
   };
 
-  const controls = (
-    <div className="weather-channel-controls">
-      {onClose ? (
-        <button
-          type="button"
-          className="ghost weather-channel-close"
-          onClick={onClose}
-          data-testid="weather-channel-close"
-        >
-          Back to Live
-        </button>
-      ) : null}
-      <button
-        type="button"
-        className="ghost weather-channel-place-toggle"
-        data-testid="weather-location-toggle"
-        onClick={() => setEditingPlace((open) => !open)}
-      >
-        {editingPlace ? "Hide place" : "Change place"}
-      </button>
-      {soundBlocked ? (
-        <button
-          type="button"
-          className="ghost"
-          data-testid="weather-sound-on"
-          onClick={enableSound}
-        >
-          Turn on sound
-        </button>
-      ) : null}
-    </div>
-  );
+  // Controls show while the pointer moves or a key is pressed, then fade.
+  useEffect(() => {
+    if (layout === "page") return undefined;
+    let timer: number | null = null;
+    const wake = () => {
+      setChromeOn(true);
+      if (timer != null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => setChromeOn(false), 3_000);
+    };
+    window.addEventListener("pointermove", wake);
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", wake);
+    return () => {
+      if (timer != null) window.clearTimeout(timer);
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", wake);
+    };
+  }, [layout]);
 
   const placePicker = editingPlace ? (
-    <WeatherLocationPicker
-      variant="channel"
-      savedPlace={payload?.location_source === "profile" ? payload?.place || "" : ""}
-      source={payload?.location_source || "household"}
-      householdPlace={payload?.household_place || ""}
-      onSaved={() => {
-        setEditingPlace(false);
-        loadForecast(true);
-      }}
-    />
+    <div className="wx-chrome-place">
+      <WeatherLocationPicker
+        variant="channel"
+        savedPlace={payload?.location_source === "profile" ? payload?.place || "" : ""}
+        source={payload?.location_source || "household"}
+        householdPlace={payload?.household_place || ""}
+        onSaved={() => {
+          setEditingPlace(false);
+          loadForecast(true);
+        }}
+      />
+    </div>
   ) : null;
+
+  const egressNote = (
+    <footer className="wx-egress" data-testid="weather-channel-egress">
+      <p>
+        This channel calls{" "}
+        {egress.map((row, index) => (
+          <span key={row.host} title={row.purpose}>
+            {row.host}
+            {index < egress.length - 1 ? ", " : ""}
+          </span>
+        ))}
+        {egress.length ? "" : "nothing yet"}. They get the place’s coordinates or name, never who
+        is watching.
+      </p>
+      <p>
+        {payload?.music?.tracks?.length
+          ? `Music: ${payload.music.tracks.length} track${payload.music.tracks.length === 1 ? "" : "s"} from the owner’s folder, shuffled.`
+          : payload?.muzak_note || "No soundtrack — the forecast plays without music."}{" "}
+        {narrationOn
+          ? "Narration: local voice on this server."
+          : "Narration is off, so the forecast is captioned."}
+      </p>
+    </footer>
+  );
+
+  const placeButton = (
+    <button
+      type="button"
+      className="wx-chrome-btn"
+      data-testid="weather-location-toggle"
+      onClick={() => setEditingPlace((open) => !open)}
+    >
+      {editingPlace ? "Hide place" : "Change place"}
+    </button>
+  );
+  const closeButton = onClose ? (
+    <button type="button" className="wx-chrome-btn" onClick={onClose} data-testid="weather-channel-close">
+      Back to Live
+    </button>
+  ) : null;
+  const soundButton = soundBlocked ? (
+    <button type="button" className="wx-chrome-btn" data-testid="weather-sound-on" onClick={enableSound}>
+      Turn on sound
+    </button>
+  ) : null;
+
+  const place = String(payload?.place || "Local conditions");
 
   if (layout === "page") {
     return (
@@ -457,15 +583,42 @@ export default function WeatherChannelPlayer({
         data-sky={sky}
         data-motion={reducedMotion ? "reduced" : "full"}
       >
-        {controls}
-        {placePicker}
-        <WeatherScroll payload={payload} reducedMotion={reducedMotion} busy={busy} error={error} />
+        <WeatherScroll
+          payload={payload}
+          reducedMotion={reducedMotion}
+          busy={busy}
+          error={error}
+          clock={clock}
+          top={
+            <>
+              {closeButton}
+              {placeButton}
+            </>
+          }
+          placePicker={placePicker}
+          footer={egressNote}
+        />
         <p className="sr-only" aria-live="assertive" data-testid="weather-warning-announcement">
           {warningAnnouncement}
         </p>
       </div>
     );
   }
+
+  const dotsNode = (
+    <nav className="wx-dots" aria-label="Forecast segments" data-testid="weather-segment-dots">
+      {dots.map((id) => (
+        <button
+          key={id}
+          type="button"
+          className="wx-dot"
+          aria-current={id === segment ? "true" : undefined}
+          aria-label={segmentLabel(payload, id)}
+          onClick={() => jumpTo(id)}
+        />
+      ))}
+    </nav>
+  );
 
   return (
     <TheaterPlayer
@@ -479,112 +632,62 @@ export default function WeatherChannelPlayer({
         warning: warning ? "true" : "false",
         motion: reducedMotion ? "reduced" : "full",
         layout,
+        chrome: chromeOn ? "on" : "off",
       }}
     >
-      <div className="weather-channel-sky" aria-hidden="true" />
-      {controls}
-      {placePicker}
-
-      {busy && !payload ? <p className="weather-channel-status">Tuning the forecast…</p> : null}
-      {error ? (
-        <p className="weather-channel-status weather-channel-status--error">{error}</p>
-      ) : null}
-      {payload?.error ? <p className="weather-channel-status">{payload.error}</p> : null}
-
-      <div className="weather-stage" data-testid="weather-board-stage">
-        <header className="weather-stage-top">
-          <span className="weather-bug" data-testid="weather-bug">
-            Weather
-          </span>
-          <span className="weather-stage-place">{payload?.place || "Local conditions"}</span>
-          <span className="weather-stage-clock">{clock}</span>
-          <nav
-            className="weather-segment-dots"
-            aria-label="Forecast segments"
-            data-testid="weather-segment-dots"
-          >
-            {dots.map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-current={id === segment ? "true" : undefined}
-                aria-label={segmentLabel(payload, id)}
-                onClick={() => jumpTo(id)}
-              />
-            ))}
-          </nav>
-        </header>
-        {warning ? (
-          <p className="weather-bulletin-bar" data-testid="weather-bulletin-bar">
-            <span className="weather-bulletin-kicker">Weather bulletin</span>
-            <span>
-              {warning.event} · {warning.area_short}
-              {warning.ends_label ? ` · until ${warning.ends_label}` : ""}
-            </span>
-          </p>
-        ) : null}
-        <div className="weather-stage-body" key={segment}>
-          {board}
-        </div>
-        {caption ? (
-          <p className="weather-caption" data-testid="weather-caption">
-            {caption}
-          </p>
-        ) : null}
-        {groups.length ? (
-          <div className="weather-channel-ticker weather-chyron" data-testid="weather-chyron">
-            <span className="weather-chyron-kicker">Up next</span>
-            <div className="weather-chyron-track" aria-hidden="true">
-              {[0, 1].map((copy) => (
-                <span key={copy} className="weather-chyron-run">
-                  {groups.map((group) => (
-                    <span key={`${copy}-${group.group}`} className="weather-chyron-group">
-                      <span className="weather-chyron-label">{group.group}</span>
-                      {group.items.map((item, i) => (
-                        <span key={`${item}-${i}`} className="weather-chyron-item">
-                          {item}
-                        </span>
-                      ))}
-                    </span>
-                  ))}
-                </span>
-              ))}
-            </div>
-            <p className="sr-only" aria-live="polite" data-testid="weather-chyron-summary">
-              {summary}
-            </p>
+      <div className="wx-shell">
+        <WeatherStageViewport kind={kind} background={SEGMENT_BG[segment] || "panel"}>
+          <div className="wx-board-slot" key={`${kind}-${segment}`}>
+            {board}
           </div>
-        ) : null}
+          <StageHeader place={place} clock={clock} channelNumber={channelNumber} />
+          {caption ? (
+            <p className="wx-caption" data-testid="weather-caption">
+              {caption}
+            </p>
+          ) : null}
+          {warning ? (
+            <p className="wx-bulletin" data-testid="weather-bulletin-bar">
+              <span className="wx-bulletin-kicker">Weather bulletin</span>
+              <span>
+                {warning.event} · {warning.area_short}
+                {warning.ends_label ? ` · until ${warning.ends_label}` : ""}
+              </span>
+            </p>
+          ) : (
+            <StageChyron
+              upNext={upNext ? segmentLabel(payload, upNext) : ""}
+              groups={groups}
+              dots={dotsNode}
+              reducedMotion={reducedMotion}
+            />
+          )}
+        </WeatherStageViewport>
+
+        {busy && !payload ? <p className="wx-status">Tuning the forecast…</p> : null}
+        {error ? <p className="wx-status wx-status--error">{error}</p> : null}
+        {payload?.error ? <p className="wx-status">{payload.error}</p> : null}
+
+        <div className="wx-chrome">
+          {egressNote}
+          <div className="wx-chrome-bar">
+            {soundButton}
+            {placeButton}
+            {closeButton}
+          </div>
+          {placePicker}
+        </div>
       </div>
 
+      <p className="sr-only" aria-live="polite" data-testid="weather-chyron-summary">
+        {summary}
+      </p>
       <p className="sr-only" aria-live="assertive" data-testid="weather-warning-announcement">
         {warningAnnouncement}
       </p>
       <p className="sr-only" aria-live="polite">
         {segment ? `Now showing: ${segmentLabel(payload, segment)}` : ""}
       </p>
-
-      <footer className="weather-channel-egress" data-testid="weather-channel-egress">
-        <p>
-          This channel calls{" "}
-          {egress.map((row, index) => (
-            <span key={row.host} title={row.purpose}>
-              {row.host}
-              {index < egress.length - 1 ? ", " : ""}
-            </span>
-          ))}
-          {egress.length ? "" : "nothing yet"}. They get the place’s coordinates or name, never who
-          is watching.
-        </p>
-        <p>
-          {payload?.music?.tracks?.length
-            ? `Music: ${payload.music.tracks.length} track${payload.music.tracks.length === 1 ? "" : "s"} from the owner’s folder, shuffled.`
-            : payload?.muzak_note || "No soundtrack — the forecast plays without music."}{" "}
-          {narrationOn
-            ? "Narration: local voice on this server."
-            : "Narration is off, so the forecast is captioned."}
-        </p>
-      </footer>
       <audio ref={deckARef} data-testid="weather-channel-muzak" preload="auto" />
       <audio ref={deckBRef} data-testid="weather-channel-muzak-next" preload="auto" />
       <audio

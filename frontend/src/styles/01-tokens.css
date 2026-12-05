@@ -462,3 +462,38 @@ html:has(.app-root.workspace) #root {
   z-index: 50;
 }
 
+
+/* Weather Channel (design/specs/weather.md §2). The channel is always a night
+   sky, so these are the same in both themes; its brand chrome uses the
+   Lights Down Tangerine values for the same reason. */
+:root {
+  --wx-sky-1: #17324d;
+  --wx-sky-2: #1f4466;
+  --wx-sky-3: #24507a;
+  --wx-bg-hourly: #16263b;
+  --wx-bg-five-day: #1e2340;
+  --wx-bg-almanac: #0f1428;
+  --wx-bg-radar: #0e1a1f;
+  --wx-bg-headlines: #141518;
+  --wx-bg-page: #0b1420;
+  --wx-ink: #f2eee3;
+  --wx-muted: #b8c4d0;
+  --wx-panel: rgba(8, 20, 34, 0.55);
+  --wx-band: rgba(5, 8, 12, 0.82);
+  --wx-tag: rgba(5, 8, 12, 0.6);
+  --wx-sun: #ffc857;
+  --wx-sun-glow: rgba(255, 200, 87, 0.45);
+  --wx-low: #8ec1e3;
+  --wx-rain: #4fb3c8;
+  --wx-moon: #e9e4d4;
+  --wx-radar-light: #2e8b57;
+  --wx-radar-moderate: #e6c34a;
+  --wx-radar-heavy: #d9534f;
+  --wx-chip-ink: #e6e2d6;
+  --wx-chip-on: #15140f;
+  --wx-chip-line: #3a3f4a;
+  --wx-accent: #ff843d;
+  --wx-accent-ink: #ff9e66;
+  --wx-accent-soft: rgba(255, 132, 61, 0.18);
+  --wx-accent-text: #2e1405;
+}
