@@ -3214,8 +3214,102 @@ export async function throwToAppleTv(deviceId: string, payload: JsonObject) {
   });
 }
 
+export type RoomStatus = "playing" | "paused" | "idle" | "offline";
+
+export type RoomNowPlaying = {
+  title: string;
+  rating_key: string;
+  media_type?: string;
+  year?: number | null;
+  subtitle?: string | null;
+  show_title?: string | null;
+  season_number?: number | null;
+  episode_number?: number | null;
+  episode_title?: string | null;
+  poster_url?: string | null;
+  position_ms: number;
+  duration_ms: number;
+  server_time_ms?: number;
+  state?: string;
+  subtitles_on?: boolean;
+  volume?: number;
+  muted?: boolean;
+};
+
+export type RoomInfo = {
+  id: string;
+  name: string;
+  kind: string;
+  status: RoomStatus;
+  session_id?: string | null;
+  started_by?: string | null;
+  can_control?: boolean;
+  now_playing?: RoomNowPlaying | null;
+};
+
+export type RoomCommandName =
+  | "play"
+  | "pause"
+  | "toggle"
+  | "seek"
+  | "seek_delta"
+  | "seek-10"
+  | "seek+10"
+  | "skip"
+  | "up"
+  | "down"
+  | "left"
+  | "right"
+  | "ok"
+  | "back"
+  | "subtitles"
+  | "volume_up"
+  | "volume_down"
+  | "mute"
+  | "volume"
+  | "next"
+  | "stop";
+
+export type RoomCommandPayload = {
+  command: RoomCommandName;
+  ms?: number;
+  position_ms?: number;
+  delta_ms?: number;
+  seconds?: number;
+  s?: number;
+  level?: number;
+  value?: number;
+  muted?: boolean;
+  enabled?: boolean;
+  id?: string;
+};
+
+export type RoomCommandResponse = {
+  ok: boolean;
+  room_id?: string;
+  session_id?: string | null;
+  command?: string;
+  status?: RoomStatus;
+  state?: string;
+  position_ms?: number;
+  server_time_ms?: number;
+  subtitles_on?: boolean;
+  volume?: number;
+  muted?: boolean;
+  now_playing?: RoomNowPlaying | null;
+  detail?: string;
+  code?: string;
+};
+
 export async function listRooms() {
-  return api<{ rooms?: JsonObject[] }>("/rooms");
+  return api<{ rooms?: RoomInfo[] }>("/rooms");
+}
+
+export async function postRoomCommand(roomId: string, payload: RoomCommandPayload) {
+  return api<RoomCommandResponse>(`/rooms/${encodeURIComponent(roomId)}/command`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function renameRoom(roomId: string, name: string) {

@@ -31,6 +31,7 @@ const MyDataPage = lazy(() => import("./pages/settings/MyDataPage"));
 const AppleTvPage = lazy(() => import("./pages/settings/AppleTvPage"));
 const RoomApprovalsPage = lazy(() => import("./pages/settings/RoomApprovalsPage"));
 const RoomsPage = lazy(() => import("./pages/settings/RoomsPage"));
+const RemotePhonePage = lazy(() => import("./pages/RemotePhonePage"));
 const SessionRemotePage = lazy(() => import("./pages/SessionRemotePage"));
 const LivePage = lazy(() => import("./pages/LivePage"));
 const LiveWatchPage = lazy(() => import("./pages/LiveWatchPage"));
@@ -148,6 +149,8 @@ export default function AppRoutes() {
       <Route path="/live/popout" element={<LiveWatchPage />} />
       <Route path="/watch/:ratingKey/popout" element={<LibraryWatchPage popout />} />
       <Route path="/watch/:ratingKey" element={<LibraryWatchPage />} />
+      <Route path="/remote" element={<RemotePhonePage />} />
+      <Route path="/rooms/:roomId/remote" element={<RemotePhonePage />} />
       <Route path="/remote/:sessionId" element={<SessionRemotePage />} />
       <Route path="/title/episode/:ratingKey" element={<EpisodeDetailPage />} />
       <Route path="/library" element={<LibraryHubPage />} />

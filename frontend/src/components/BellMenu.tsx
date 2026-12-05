@@ -5,11 +5,14 @@ import {
   denyAccessRequest,
   listJobs,
   listNotifications,
+  listRooms,
   listScheduledTasks,
   markNotificationsRead,
   relativeTime,
   runScheduledTask,
+  type RoomInfo,
 } from "../api/client";
+import { normalizeRooms } from "../lib/roomRemote";
 import { useBulkProgressState, type BulkProgress } from "./BulkActionProgress";
 import {
   activePinnedMessages,
@@ -90,6 +93,7 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
   const [itemsLoaded, setItemsLoaded] = useState(false);
   const [unread, setUnread] = useState(unreadCount);
   const [serverJobs, setServerJobs] = useState<BellJob[]>([]);
+  const [activeRooms, setActiveRooms] = useState<RoomInfo[]>([]);
   const [error, setError] = useState("");
   const bulk = useBulkProgressState();
   const [chimeMuted, setChimeMuted] = useState(() => isSyncChimeMuted());
@@ -140,10 +144,20 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
     setServerJobs([...jobRows.slice(0, 3), ...taskRows]);
   }, [isOwner]);
 
+  const loadRooms = useCallback(async () => {
+    const data = await listRooms().catch(() => null);
+    if (!data) return;
+    const playing = normalizeRooms(data).filter(
+      (room) => room.status === "playing" || room.status === "paused",
+    );
+    setActiveRooms(playing);
+  }, []);
+
   useEffect(() => {
     if (!open) return undefined;
     void loadInbox();
     void loadActivity();
+    void loadRooms();
     void refreshHouseholdMessages();
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
@@ -151,7 +165,7 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
       else void loadInbox();
     }, POLL_MS * (tab === "activity" ? 1 : 6));
     return () => window.clearInterval(timer);
-  }, [loadActivity, loadInbox, open, tab]);
+  }, [loadActivity, loadInbox, loadRooms, open, tab]);
 
   // Close on Escape or a click outside; focus goes back to the bell.
   useEffect(() => {
@@ -295,6 +309,34 @@ export default function BellMenu({ unreadCount = 0, isOwner = false, className =
             </div>
             <div className="bell-body">
               {error ? <p className="bell-empty">{error}</p> : null}
+              {activeRooms.length ? (
+                <ul className="bell-list" data-testid="bell-active-rooms">
+                  {activeRooms.map((room) => (
+                    <li key={room.id} className="bell-it" data-testid={`bell-room-${room.id}`}>
+                      <span className="bell-ic" aria-hidden="true">
+                        <span className="material-symbols-outlined">tv</span>
+                      </span>
+                      <div className="bell-b">
+                        <p className="bell-title-text">{room.name}</p>
+                        {room.now_playing?.title ? (
+                          <p className="bell-m">
+                            {room.status === "paused" ? "Paused" : "Playing"} · {room.now_playing.title}
+                          </p>
+                        ) : null}
+                        <div className="bell-act">
+                          <Link
+                            to={`/rooms/${encodeURIComponent(room.id)}/remote`}
+                            onClick={() => setOpen(false)}
+                            data-testid={`bell-open-remote-${room.id}`}
+                          >
+                            Open remote
+                          </Link>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               {tab === "for-you" ? (
                 (isOwner && setupReminder) || pinnedMessages.length || visibleItems.length ? (
                   <>

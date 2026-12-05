@@ -3484,7 +3484,7 @@
     },
     "/api/rooms": {
       "get": {
-        "description": "Named screens in this household. What is playing is not on this list.",
+        "description": "Named screens in this household with viewer-scoped remote playback status.",
         "operationId": "rooms_list_api_rooms_get",
         "responses": {
           "200": {
