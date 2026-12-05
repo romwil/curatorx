@@ -1,7 +1,7 @@
 """Per-user notification inbox (generalized kinds).
 
 Kinds: recommendation, arrival, access-request, digest, nudge, library-share,
-year-in-review, account.
+year-in-review, account, household-message.
 """
 
 from __future__ import annotations
@@ -23,6 +23,8 @@ NOTIFICATION_KINDS = frozenset(
         "year-in-review",
         # Changes an owner made to this account (e.g. Youth mode turned on).
         "account",
+        # A note from the owner to the household (design/specs/system.md §3).
+        "household-message",
     }
 )
 
