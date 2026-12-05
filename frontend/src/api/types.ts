@@ -14,6 +14,22 @@ export type JsParam = any;
 
 export type MediaType = "movie" | "show" | "episode" | "collection" | "tv" | string;
 
+export type PlaybackAudioTrack = {
+  id: string;
+  index?: number;
+  language?: string;
+  language_code?: string;
+  channels?: number;
+  channel_layout?: string;
+  codec?: string;
+  title?: string;
+  default?: boolean;
+  selected?: boolean;
+  needs_transcode?: boolean;
+  status?: string;
+  ready?: boolean;
+};
+
 /** Named-bridge poster why-line (XC-01). Pipeline labels are not this. */
 export type RecommendationExplanation = JsonObject & {
   kind?: string;

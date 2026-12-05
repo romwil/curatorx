@@ -12,7 +12,7 @@ import math
 import re
 import subprocess
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import Any, Callable, Optional, Sequence
 
 from projectionist.engine.captions import CaptionRendition
 from projectionist.engine.probe import ProbeResult
@@ -178,6 +178,32 @@ def write_caption_renditions(
     return lines
 
 
+def _audio_media_line(
+    track: Any,
+    *,
+    name: str,
+    is_default: bool,
+) -> str:
+    default = "YES" if is_default else "NO"
+    attrs = [
+        "TYPE=AUDIO",
+        'GROUP-ID="audio"',
+        f'NAME="{name}"',
+        f"DEFAULT={default}",
+        f"AUTOSELECT={default}",
+    ]
+    language = str(getattr(track, "language_code", "") or getattr(track, "language", "") or "").strip()
+    if language:
+        attrs.append(f'LANGUAGE="{_attr(language)}"')
+    channels = int(getattr(track, "output_channels", 0) or getattr(track, "channels", 0) or 0)
+    if channels > 0:
+        attrs.append(f'CHANNELS="{channels}"')
+    uri = str(getattr(track, "uri", "") or "").strip()
+    if uri:
+        attrs.append(f'URI="{_attr(uri)}"')
+    return "#EXT-X-MEDIA:" + ",".join(attrs)
+
+
 def write_master(
     directory: Path,
     probe: Optional[ProbeResult],
@@ -187,9 +213,31 @@ def write_master(
     captions: Optional[Sequence[CaptionRendition]] = None,
     audio_codec: str = "",
     audio_channels: int = 0,
+    audio_renditions: Optional[Sequence[Any]] = None,
+    default_audio_id: str = "",
 ) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     media_lines = write_caption_renditions(directory, list(captions or []), duration_ms=duration_ms)
+    renditions = list(audio_renditions or [])
+    multi_audio = len(renditions) > 1
+    if multi_audio:
+        used_audio_names: set[str] = set()
+        selected_id = str(default_audio_id or "")
+        if not selected_id:
+            default_item = next((r for r in renditions if getattr(r, "default", False)), renditions[0])
+            selected_id = str(getattr(default_item, "track_id", "") or "")
+        for track in renditions:
+            track_id = str(getattr(track, "track_id", "") or "")
+            if not _TRACK_ID.fullmatch(track_id):
+                continue
+            label = _unique_name(str(getattr(track, "name", "") or "Audio"), used_audio_names)
+            media_lines.append(
+                _audio_media_line(
+                    track,
+                    name=label,
+                    is_default=(track_id == selected_id),
+                )
+            )
     bandwidth = bandwidth_bps(probe, file_size=file_size, duration_ms=duration_ms)
     extras = [f"BANDWIDTH={bandwidth}", f"AVERAGE-BANDWIDTH={bandwidth}"]
     codecs = _codecs(probe, audio_codec=audio_codec)
@@ -202,7 +250,9 @@ def write_master(
     )
     if video and video.width and video.height:
         extras.append(f"RESOLUTION={video.width}x{video.height}")
-    if media_lines:
+    if multi_audio:
+        extras.append('AUDIO="audio"')
+    if any("TYPE=SUBTITLES" in item for item in media_lines):
         extras.append('SUBTITLES="subs"')
     line = "#EXT-X-STREAM-INF:" + ",".join(extras)
     path = directory / "master.m3u8"
@@ -259,6 +309,37 @@ def remux_command(ffmpeg: str, source: Path) -> list[str]:
     ]
 
 
+def video_only_remux_command(ffmpeg: str, source: Path) -> list[str]:
+    """Copy video only into fMP4 HLS when alternate audio renditions carry sound."""
+    return [
+        ffmpeg,
+        "-nostats",
+        "-loglevel",
+        "error",
+        "-y",
+        "-i",
+        str(source),
+        "-map",
+        "0:v:0",
+        "-an",
+        "-c:v",
+        "copy",
+        "-f",
+        "hls",
+        "-hls_time",
+        "6",
+        "-hls_playlist_type",
+        "event",
+        "-hls_segment_type",
+        "fmp4",
+        "-hls_fmp4_init_filename",
+        "init.mp4",
+        "-hls_segment_filename",
+        "seg_%04d.m4s",
+        "stream.m3u8",
+    ]
+
+
 def start_remux(
     source: Path,
     directory: Path,
@@ -269,30 +350,41 @@ def start_remux(
     runner: Optional[Runner] = None,
     ffmpeg: Optional[str] = None,
     captions: Optional[Sequence[CaptionRendition]] = None,
+    audio_codec: str = "",
+    audio_channels: int = 0,
+    audio_renditions: Optional[Sequence[Any]] = None,
+    default_audio_id: str = "",
 ) -> Optional[subprocess.Popen]:
     """Write the master playlist and start a copy remux. ``runner`` replaces ffmpeg in tests."""
     av = directory / "av"
     av.mkdir(parents=True, exist_ok=True)
+    renditions = list(audio_renditions or [])
+    multi_audio = len(renditions) > 1
     write_master(
         directory,
         probe,
         file_size=file_size,
         duration_ms=duration_ms,
         captions=captions,
+        audio_codec=audio_codec,
+        audio_channels=audio_channels,
+        audio_renditions=renditions if multi_audio else None,
+        default_audio_id=default_audio_id,
     )
     binary = ffmpeg
     if not binary and runner is None:
         from projectionist.library.episode_investigate.capabilities import resolve_ffmpeg
 
         binary = resolve_ffmpeg()
+    cmd_builder = video_only_remux_command if multi_audio else remux_command
     if runner is not None:
-        runner(remux_command(binary or "ffmpeg", source), cwd=av)
+        runner(cmd_builder(binary or "ffmpeg", source), cwd=av)
         return None
     if not binary:
         raise FileNotFoundError("ffmpeg is not available")
     log = open(av / "ffmpeg.log", "ab")
     process = subprocess.Popen(
-        remux_command(binary, source),
+        cmd_builder(binary, source),
         cwd=av,
         stdout=subprocess.DEVNULL,
         stderr=log,

@@ -242,6 +242,39 @@ def collect_client_fixtures() -> dict[str, dict[str, Any]]:
                 return_value="machine-1",
             ),
             patch("projectionist.library.playback.fetch_plex_bytes", side_effect=_fake_fetch),
+            patch(
+                "projectionist.library.playback.read_playback_media_info",
+                return_value={
+                    "video": {},
+                    "part_id": "9001",
+                    "audio_tracks": [
+                        {
+                            "id": "101",
+                            "language": "English",
+                            "language_code": "eng",
+                            "channels": 6,
+                            "channel_layout": "5.1",
+                            "codec": "eac3",
+                            "title": "",
+                            "display_title": "English (EAC3 5.1)",
+                            "default": True,
+                            "selected": True,
+                        },
+                        {
+                            "id": "102",
+                            "language": "English",
+                            "language_code": "eng",
+                            "channels": 2,
+                            "channel_layout": "stereo",
+                            "codec": "aac",
+                            "title": "Director Commentary",
+                            "display_title": "English (AAC Stereo)",
+                            "default": False,
+                            "selected": False,
+                        },
+                    ],
+                },
+            ),
             patch("projectionist.library.cached_art.load_cached_art", side_effect=_fake_art),
             patch(
                 "projectionist.web.theater_delight_routes.get_weather_service",
@@ -540,6 +573,15 @@ def collect_client_fixtures() -> dict[str, dict[str, Any]]:
                     json={"subtitle_stream_id": "", "offset_ms": 1000},
                 ),
                 example_path=f"/api/library/playback/{session_id}/subtitles",
+            )
+            keep(
+                "POST",
+                "/api/library/playback/{session_id}/audio",
+                client.post(
+                    f"/api/library/playback/{session_id}/audio",
+                    json={"audio_stream_id": "102", "offset_ms": 1000},
+                ),
+                example_path=f"/api/library/playback/{session_id}/audio",
             )
             keep(
                 "GET",

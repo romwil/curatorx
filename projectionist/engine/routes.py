@@ -529,6 +529,26 @@ class StopSessionBody(BaseModel):
     reason: str = Field(default="", max_length=500)
 
 
+class EngineAudioPayload(BaseModel):
+    audio_stream_id: str = Field(default="", min_length=1, max_length=64)
+
+
+@router.post("/api/playback/sessions/{session_id}/audio")
+def select_playback_session_audio(
+    session_id: str,
+    payload: EngineAudioPayload,
+    user=Depends(get_current_user_dep),
+) -> dict[str, Any]:
+    """Select an engine audio track and start on-demand transcoding when needed."""
+    from projectionist.engine.session import get_engine_session, select_engine_audio
+
+    try:
+        session = get_engine_session(session_id, user_id=str(getattr(user, "id", "") or ""))
+        return select_engine_audio(session, payload.audio_stream_id)
+    except PlaybackError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error
+
+
 def _log_line(text: str, *, limit: int = 200) -> str:
     """One printable line: no newlines or control characters in the log."""
     cleaned = "".join(ch if ch.isprintable() else " " for ch in str(text or ""))

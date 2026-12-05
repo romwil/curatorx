@@ -18,6 +18,8 @@ import {
   WATCH_SKIP_SECONDS,
 } from "../../lib/watchNew";
 import type { SubtitleStyle, WatchTitleBlock } from "../../lib/watchNew";
+import { formatAudioTrackLabel } from "../../lib/audioTracks";
+import type { AudioTrack } from "../../lib/audioTracks";
 import type { SubtitleTrack } from "./SubtitlePicker";
 
 type Panel = "" | "subs" | "settings" | "more";
@@ -52,6 +54,11 @@ export type LibraryPlayerOsdNewProps = {
   onMarkWatched?: () => void;
   markedWatched?: boolean;
   onReport?: () => void;
+  audioTracks?: AudioTrack[];
+  activeAudioId?: string;
+  audioPreparingId?: string;
+  audioError?: string;
+  onSelectAudio?: (track: AudioTrack) => void;
   subTracks: SubtitleTrack[];
   burnInTracks: SubtitleTrack[];
   activeSub: number | string;
@@ -121,6 +128,11 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
     onMarkWatched,
     markedWatched,
     onReport,
+    audioTracks = [],
+    activeAudioId = "",
+    audioPreparingId = "",
+    audioError = "",
+    onSelectAudio,
     subTracks,
     burnInTracks,
     activeSub,
@@ -260,6 +272,57 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
               <Icon name="close" />
             </button>
           </header>
+          {audioTracks.length > 0 ? (
+            <>
+              <p className="pl-panel-label">Audio</p>
+              <div
+                className="pl-rows"
+                role="radiogroup"
+                aria-label="Audio"
+                data-testid="library-audio-picker"
+              >
+                {audioTracks.map((track) => {
+                  const selected = activeAudioId ? activeAudioId === track.id : Boolean(track.selected);
+                  const preparing = audioPreparingId === track.id || track.status === "preparing";
+                  return (
+                    <button
+                      key={track.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-busy={preparing || undefined}
+                      className={`pl-row${selected ? " is-selected" : ""}${preparing ? " is-preparing" : ""}`}
+                      onClick={() => onSelectAudio?.(track)}
+                      data-testid="library-audio-track"
+                      data-track-id={track.id}
+                    >
+                      <span className="pl-row-check">{selected ? <Icon name="check" /> : null}</span>
+                      <span className="pl-row-label">{formatAudioTrackLabel(track)}</span>
+                      {preparing ? (
+                        <span className="pl-row-source" data-testid="library-audio-preparing">
+                          Preparing audio…
+                        </span>
+                      ) : track.default ? (
+                        <span className="pl-row-source" data-testid="library-audio-default">
+                          Default
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+              {audioPreparingId ? (
+                <p className="pl-note" role="status" aria-live="polite" data-testid="library-audio-status">
+                  Preparing audio…
+                </p>
+              ) : null}
+              {audioError ? (
+                <p className="pl-note pl-note--error" role="alert" data-testid="library-audio-error">
+                  {audioError}
+                </p>
+              ) : null}
+            </>
+          ) : null}
           <p className="pl-panel-label">Subtitles</p>
           <div className="pl-rows" role="radiogroup" aria-label="Subtitles">
             <button

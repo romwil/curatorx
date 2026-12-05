@@ -504,6 +504,15 @@
   background: var(--surface-2);
 }
 
+:where(:root[data-look="new"]) .pl-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:where(:root[data-look="new"]) .pl-row.is-preparing {
+  cursor: progress;
+}
+
 :where(:root[data-look="new"]) .pl-row-check {
   color: var(--accent-ink);
 }
@@ -521,6 +530,10 @@
   margin: 8px 0 0;
   color: var(--muted);
   font-size: 13px;
+}
+
+:where(:root[data-look="new"]) .pl-note--error {
+  color: var(--danger);
 }
 
 :where(:root[data-look="new"]) .pl-find {

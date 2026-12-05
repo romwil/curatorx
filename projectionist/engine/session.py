@@ -117,6 +117,16 @@ class EngineSession:
     # play as "playing now" while this is recent.
     last_activity_at: float = 0.0
     clock: Any = field(default=time.time, repr=False, compare=False)
+    # Multi-audio alternate renditions (on-demand copy or audio-only transcode).
+    source_path: Optional[Path] = field(default=None, repr=False, compare=False)
+    max_channels: int = 0
+    audio_renditions: list[Any] = field(default_factory=list)
+    selected_audio_stream_id: str = ""
+    audio_processes: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+    audio_started: set[str] = field(default_factory=set, repr=False, compare=False)
+    audio_errors: dict[str, str] = field(default_factory=dict, repr=False, compare=False)
+    audio_runner: Any = field(default=None, repr=False, compare=False)
+    audio_ffmpeg: Optional[str] = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.token_expires_at <= 0:
@@ -132,6 +142,26 @@ class EngineSession:
     def public(self) -> dict[str, Any]:
         refresh_warm_start(self)
         offset = int(self.view_offset_ms or 0)
+        audio_tracks = []
+        for rendition in self.audio_renditions:
+            status = audio_rendition_status(self, rendition)
+            audio_tracks.append(
+                {
+                    "id": rendition.track_id,
+                    "index": int(rendition.index),
+                    "language": rendition.language,
+                    "language_code": rendition.language_code,
+                    "channels": int(rendition.channels or 0),
+                    "channel_layout": rendition.channel_layout,
+                    "codec": rendition.codec,
+                    "title": rendition.title,
+                    "default": bool(rendition.default),
+                    "selected": rendition.track_id == self.selected_audio_stream_id,
+                    "needs_transcode": bool(rendition.needs_transcode),
+                    "status": status,
+                    "ready": status == "ready",
+                }
+            )
         body = {
             "session_id": self.session_id,
             "rating_key": self.rating_key,
@@ -158,6 +188,8 @@ class EngineSession:
             "profile": self.profile_id,
             "source_reason": self.source_reason,
             "provider": self.provider,
+            "audio_tracks": audio_tracks,
+            "selected_audio_stream_id": self.selected_audio_stream_id or "",
         }
         if self.library_session_id:
             body["library_session_id"] = self.library_session_id
@@ -317,6 +349,131 @@ def _process_exited(process: Any) -> bool:
         return False
 
 
+def _audio_playlist_track_id(relative: str) -> str:
+    parts = [p for p in str(relative or "").strip().strip("/").split("/") if p]
+    if len(parts) == 3 and parts[0] == "audio" and parts[2] == "stream.m3u8":
+        return parts[1]
+    return ""
+
+
+def _find_audio_rendition(session: EngineSession, track_id: str) -> Any:
+    wanted = str(track_id or "").strip()
+    for item in session.audio_renditions:
+        if str(getattr(item, "track_id", "") or "") == wanted:
+            return item
+    return None
+
+
+def audio_rendition_status(session: EngineSession, rendition: Any) -> str:
+    """Status of one audio track: ``ready``, ``preparing``, ``error``, or ``idle``."""
+    if len(session.audio_renditions) <= 1:
+        if not session.playable:
+            return "idle"
+        state = session_playback_state(session)
+        if state == "ready":
+            return "ready"
+        if state == "failed":
+            return "error"
+        return "preparing"
+    if session.directory is None:
+        return "idle"
+    track_id = str(getattr(rendition, "track_id", "") or "")
+    playlist = session.directory / "audio" / track_id / "stream.m3u8"
+    try:
+        if playlist.is_file():
+            return "ready"
+    except OSError:
+        pass
+    if track_id in session.audio_errors:
+        return "error"
+    if track_id in session.audio_started:
+        process = session.audio_processes.get(track_id)
+        if session.cancelled or _process_exited(process):
+            return "error"
+        return "preparing"
+    return "idle"
+
+
+def ensure_audio_rendition(session: EngineSession, track_id: str) -> None:
+    """Start at most one ffmpeg process for ``track_id`` on demand."""
+    rendition = _find_audio_rendition(session, track_id)
+    if rendition is None or len(session.audio_renditions) <= 1:
+        return
+    with _LOCK:
+        if session.cancelled or session.directory is None or session.source_path is None:
+            return
+        playlist = session.directory / "audio" / rendition.track_id / "stream.m3u8"
+        try:
+            if playlist.is_file():
+                return
+        except OSError:
+            pass
+        if rendition.track_id in session.audio_started:
+            return
+        session.audio_started.add(rendition.track_id)
+        session.audio_errors.pop(rendition.track_id, None)
+        directory = session.directory
+        source_path = session.source_path
+        runner = session.audio_runner
+        ffmpeg = session.audio_ffmpeg
+        max_channels = int(session.max_channels or 0)
+
+    from projectionist.engine.audio import start_audio_rendition
+
+    def _still_wanted() -> bool:
+        return not session.cancelled
+
+    def _attach(process: Any) -> bool:
+        with _LOCK:
+            if session.cancelled:
+                return False
+            session.audio_processes[rendition.track_id] = process
+            return True
+
+    try:
+        start_audio_rendition(
+            source_path,
+            directory,
+            rendition,
+            runner=runner,
+            ffmpeg=ffmpeg,
+            still_wanted=_still_wanted,
+            attach=_attach,
+            max_channels=max_channels,
+        )
+    except Exception as error:  # noqa: BLE001
+        with _LOCK:
+            session.audio_started.discard(rendition.track_id)
+            session.audio_errors[rendition.track_id] = str(error) or "Could not prepare audio track."
+
+
+def select_engine_audio(session: EngineSession, audio_stream_id: str) -> dict[str, Any]:
+    """Select an engine audio track, starting on-demand transcoding if needed."""
+    track_id = str(audio_stream_id or "").strip()
+    rendition = _find_audio_rendition(session, track_id)
+    if rendition is None:
+        raise PlaybackError("That audio track is not available for this title.", status_code=400)
+    if len(session.audio_renditions) > 1:
+        ensure_audio_rendition(session, rendition.track_id)
+        err = session.audio_errors.get(rendition.track_id)
+        if err:
+            raise PlaybackError(err, status_code=502)
+    session.selected_audio_stream_id = rendition.track_id
+    return session.public()
+
+
+def _audio_playlist_failure(session: EngineSession, track_id: str) -> Optional[PlaybackError]:
+    if session.cancelled:
+        return PlaybackError("Playback session is not valid.", status_code=404)
+    err = session.audio_errors.get(track_id)
+    if err:
+        return PlaybackError(err, status_code=502)
+    process = session.audio_processes.get(track_id)
+    if _process_exited(process):
+        return PlaybackError(_FFMPEG_FAILED, status_code=502)
+    return None
+
+
 def _playlist_failure(session: EngineSession) -> Optional[PlaybackError]:
     """Why a live session still has no media playlist. None means keep waiting.
 
@@ -352,6 +509,33 @@ def resolve_session_file(
         raise PlaybackError("Invalid stream path", status_code=400) from error
     if candidate.is_file():
         return candidate
+    audio_track_id = _audio_playlist_track_id(raw)
+    if audio_track_id and _find_audio_rendition(session, audio_track_id) is not None:
+        ensure_audio_rendition(session, audio_track_id)
+        if candidate.is_file():
+            return candidate
+        failure = _audio_playlist_failure(session, audio_track_id)
+        if failure is not None:
+            raise failure
+        limit = float(_PLAYLIST_WAIT_S if wait_s is None else wait_s)
+        if limit > 0:
+            deadline = clock() + limit
+            while clock() < deadline:
+                if candidate.is_file():
+                    return candidate
+                failure = _audio_playlist_failure(session, audio_track_id)
+                if failure is not None:
+                    raise failure
+                remaining = deadline - clock()
+                if remaining <= 0:
+                    break
+                sleep(min(0.2, remaining))
+            if candidate.is_file():
+                return candidate
+            failure = _audio_playlist_failure(session, audio_track_id)
+            if failure is not None:
+                raise failure
+        raise PlaybackError(_PLAYLIST_NOT_READY, status_code=503)
     if not _media_playlist(raw):
         raise PlaybackError("Stream segment is not ready.", status_code=404)
     failure = _playlist_failure(session)
@@ -381,14 +565,22 @@ def resolve_session_file(
 def _stop_process(session: EngineSession) -> None:
     session.cancelled = True
     process = session.process
-    if process is None:
-        return
-    try:
-        if process.poll() is None:
-            process.terminate()
-    except OSError:
-        return
-    session.process = None
+    if process is not None:
+        try:
+            if process.poll() is None:
+                process.terminate()
+        except OSError:
+            pass
+        session.process = None
+    for proc in list(session.audio_processes.values()):
+        if proc is None:
+            continue
+        try:
+            if proc.poll() is None:
+                proc.terminate()
+        except OSError:
+            pass
+    session.audio_processes.clear()
 
 
 def open_engine_session(
@@ -454,6 +646,11 @@ def open_engine_session(
         and bool(play_asset.local_path)
         and play_asset.probe is not None
     )
+    from projectionist.engine.audio import build_audio_renditions, pick_initial_audio_rendition
+
+    audio_renditions = build_audio_renditions(play_asset.probe, profile)
+    initial_audio = pick_initial_audio_rendition(audio_renditions)
+    multi_audio = len(audio_renditions) > 1
     session = EngineSession(
         session_id=str(uuid.uuid4()),
         token=secrets.token_urlsafe(24),
@@ -478,6 +675,12 @@ def open_engine_session(
         provider=provider if plan == "source-transcode" else "",
         data_dir=Path(data_dir),
         warm=bool(warm),
+        source_path=Path(str(play_asset.local_path)) if play_asset.local_path else None,
+        max_channels=int(getattr(profile, "max_channels", 0) or 0),
+        audio_renditions=audio_renditions,
+        selected_audio_stream_id=initial_audio.track_id if initial_audio else "",
+        audio_runner=runner,
+        audio_ffmpeg=ffmpeg,
     )
     if playable:
         directory = Path(data_dir) / "engine" / "sessions" / session.session_id
@@ -489,7 +692,27 @@ def open_engine_session(
         ):
             media_duration_ms = int(round(play_asset.probe.duration_s * 1000))
         try:
-            if needs_audio:
+            if multi_audio and initial_audio is not None:
+                from projectionist.engine.warmup import set_step
+
+                set_step(session, "encoding_audio" if initial_audio.needs_transcode else "remuxing")
+                session.directory = directory
+                session.process = start_remux(
+                    Path(str(play_asset.local_path)),
+                    directory,
+                    probe=play_asset.probe,
+                    file_size=int(play_asset.probe.size if play_asset.probe else 0),
+                    duration_ms=media_duration_ms,
+                    runner=runner,
+                    ffmpeg=ffmpeg,
+                    captions=list(captions or []),
+                    audio_codec=initial_audio.output_codec,
+                    audio_channels=initial_audio.output_channels if initial_audio.needs_transcode else 0,
+                    audio_renditions=audio_renditions,
+                    default_audio_id=initial_audio.track_id,
+                )
+                ensure_audio_rendition(session, initial_audio.track_id)
+            elif needs_audio:
                 from projectionist.engine.audio import start_audio_transcode
 
                 def _still_wanted() -> bool:
