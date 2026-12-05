@@ -733,11 +733,6 @@ class UsersAuthMixin:
             "has_plex_token": bool(
                 "plex_token_enc" in keys and row["plex_token_enc"]
             ),
-            "last_login_at": (
-                float(row["last_login_at"])
-                if "last_login_at" in keys and row["last_login_at"] is not None
-                else None
-            ),
             "auth_method": str(row["auth_method"]) if "auth_method" in keys and row["auth_method"] is not None else "plex",
             "play_through_just_for_me": (
                 "play_through_just_for_me" in keys and bool(int(row["play_through_just_for_me"] or 0))
