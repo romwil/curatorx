@@ -94,6 +94,7 @@ def _send(email: Any, to_email: str) -> Dict[str, Any]:
 
 
 @router.get("/api/me/email/letter-preview")
+@router.get("/api/me/weekly-letter/preview")
 def member_letter_preview(user=Depends(require_role("member"))) -> Dict[str, Any]:
     """This week's letter for the signed-in member, as it would arrive."""
     from projectionist.mail.kit.samples import preview_payload

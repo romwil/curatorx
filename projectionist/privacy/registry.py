@@ -410,6 +410,14 @@ STORES: Tuple[PersonalStore, ...] = (
         erase="activity",
     ),
     PersonalStore(
+        table="user_notification_prefs",
+        label="Notification channel preferences",
+        match=_direct("user_id"),
+        subject_cols=("user_id",),
+        covers_cols=("email",),
+        erase="activity",
+    ),
+    PersonalStore(
         table="household_message_dismissals",
         label="Household message banners you closed",
         match=_direct("user_id"),
