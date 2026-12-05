@@ -7,8 +7,12 @@ import {
   formatRemainingMs,
   formatWatchDuration,
   hoverTimeMs,
+  isRelatedRailHash,
   loadSubtitleStyle,
+  movieEndCardDestinations,
+  movieEndCardHeading,
   persistSubtitleStyle,
+  shouldShowNewMovieEndCard,
   skipIntroVisible,
   stepPlaybackSpeed,
   subtitleStyleKey,
@@ -37,8 +41,14 @@ const WATCH_KEY_MAP = [
   [{ key: "L" }, { type: "skip", seconds: 10 }],
   [{ key: "d" }, { type: "skip", seconds: 10 }],
   [{ key: "D" }, { type: "skip", seconds: 10 }],
-  [{ key: "ArrowLeft", shiftKey: true }, { type: "skip", seconds: -30 }],
-  [{ key: "ArrowRight", shiftKey: true }, { type: "skip", seconds: 30 }],
+  [
+    { key: "ArrowLeft", shiftKey: true },
+    { type: "skip", seconds: -30 },
+  ],
+  [
+    { key: "ArrowRight", shiftKey: true },
+    { type: "skip", seconds: 30 },
+  ],
   [{ key: "ArrowUp" }, { type: "volume", delta: 0.1 }],
   [{ key: "ArrowDown" }, { type: "volume", delta: -0.1 }],
   [{ key: "m" }, { type: "mute" }],
@@ -49,8 +59,14 @@ const WATCH_KEY_MAP = [
   [{ key: "F" }, { type: "fullscreen" }],
   [{ key: "Escape" }, { type: "escape" }],
   [{ key: "2" }, { type: "speed2x" }],
-  [{ key: ">", shiftKey: true }, { type: "speedStep", direction: 1 }],
-  [{ key: "<", shiftKey: true }, { type: "speedStep", direction: -1 }],
+  [
+    { key: ">", shiftKey: true },
+    { type: "speedStep", direction: 1 },
+  ],
+  [
+    { key: "<", shiftKey: true },
+    { type: "speedStep", direction: -1 },
+  ],
   [{ key: "n" }, { type: "next" }],
   [{ key: "N" }, { type: "next" }],
   [{ key: "[" }, { type: "subtitleDelay", delta: -0.1 }],
@@ -71,7 +87,30 @@ test("watchKeyAction pins the full Watch keyboard table", () => {
 });
 
 test("every key the classic player handles still does something in the new look", () => {
-  const classic = [" ", "k", "K", "s", "S", "j", "J", "a", "A", "ArrowLeft", "l", "L", "d", "D", "ArrowRight", "m", "M", "c", "C", "f", "F", "Escape"];
+  const classic = [
+    " ",
+    "k",
+    "K",
+    "s",
+    "S",
+    "j",
+    "J",
+    "a",
+    "A",
+    "ArrowLeft",
+    "l",
+    "L",
+    "d",
+    "D",
+    "ArrowRight",
+    "m",
+    "M",
+    "c",
+    "C",
+    "f",
+    "F",
+    "Escape",
+  ];
   for (const key of classic) {
     assert.ok(theaterKeyAction(key), `classic ${key}`);
     assert.ok(watchKeyAction({ key }), `new ${key}`);
@@ -121,7 +160,11 @@ function fakeTimers() {
 test("Shift held alone starts 2× and release restores", () => {
   const t = fakeTimers();
   const log = [];
-  const hold = createShiftHold({ onStart: () => log.push("start"), onEnd: () => log.push("end"), ...t });
+  const hold = createShiftHold({
+    onStart: () => log.push("start"),
+    onEnd: () => log.push("end"),
+    ...t,
+  });
   hold.keyDown({ key: "Shift" });
   assert.deepEqual(log, []);
   t.fire();
@@ -134,7 +177,11 @@ test("Shift held alone starts 2× and release restores", () => {
 test("Shift+arrow chords never trigger 2×", () => {
   const t = fakeTimers();
   const log = [];
-  const hold = createShiftHold({ onStart: () => log.push("start"), onEnd: () => log.push("end"), ...t });
+  const hold = createShiftHold({
+    onStart: () => log.push("start"),
+    onEnd: () => log.push("end"),
+    ...t,
+  });
   hold.keyDown({ key: "Shift" });
   hold.keyDown({ key: "ArrowRight", shiftKey: true });
   t.fire();
@@ -149,7 +196,11 @@ test("Shift+arrow chords never trigger 2×", () => {
 test("losing focus releases the Shift hold", () => {
   const t = fakeTimers();
   const log = [];
-  const hold = createShiftHold({ onStart: () => log.push("start"), onEnd: () => log.push("end"), ...t });
+  const hold = createShiftHold({
+    onStart: () => log.push("start"),
+    onEnd: () => log.push("end"),
+    ...t,
+  });
   hold.keyDown({ key: "Shift" });
   t.fire();
   hold.blur();
@@ -159,10 +210,22 @@ test("losing focus releases the Shift hold", () => {
 
 test("Next episode pill from the last 10 %, Up next card in the last 30 s or at credits", () => {
   const d = 3_000_000;
-  assert.deepEqual(upNextState({ nowMs: 100_000, durationMs: d, hasNext: true }), { pill: false, card: false });
-  assert.deepEqual(upNextState({ nowMs: 2_700_000, durationMs: d, hasNext: true }), { pill: true, card: false });
-  assert.deepEqual(upNextState({ nowMs: 2_975_000, durationMs: d, hasNext: true }), { pill: true, card: true });
-  assert.deepEqual(upNextState({ nowMs: 2_975_000, durationMs: d, hasNext: false }), { pill: false, card: false });
+  assert.deepEqual(upNextState({ nowMs: 100_000, durationMs: d, hasNext: true }), {
+    pill: false,
+    card: false,
+  });
+  assert.deepEqual(upNextState({ nowMs: 2_700_000, durationMs: d, hasNext: true }), {
+    pill: true,
+    card: false,
+  });
+  assert.deepEqual(upNextState({ nowMs: 2_975_000, durationMs: d, hasNext: true }), {
+    pill: true,
+    card: true,
+  });
+  assert.deepEqual(upNextState({ nowMs: 2_975_000, durationMs: d, hasNext: false }), {
+    pill: false,
+    card: false,
+  });
   assert.deepEqual(
     upNextState({ nowMs: 2_500_000, durationMs: d, hasNext: true, creditsMs: 2_400_000 }),
     { pill: true, card: true },
@@ -178,7 +241,10 @@ test("remaining time and hover time", () => {
 
 function memoryStorage() {
   const data = new Map();
-  return { getItem: (k) => (data.has(k) ? data.get(k) : null), setItem: (k, v) => data.set(k, String(v)) };
+  return {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+  };
 }
 
 test("subtitle Size and Position persist per profile", () => {
@@ -212,8 +278,14 @@ test("skipIntroVisible matches [start_ms, end_ms) boundaries and rejects invalid
   assert.equal(skipIntroVisible({ nowMs: 74_999, intro }), true);
   assert.equal(skipIntroVisible({ nowMs: 75_000, intro }), false);
   assert.equal(skipIntroVisible({ nowMs: 20_000, intro: null }), false);
-  assert.equal(skipIntroVisible({ nowMs: 20_000, intro: { start_ms: 50_000, end_ms: 50_000 } }), false);
-  assert.equal(skipIntroVisible({ nowMs: 20_000, intro: { start_ms: 50_000, end_ms: 10_000 } }), false);
+  assert.equal(
+    skipIntroVisible({ nowMs: 20_000, intro: { start_ms: 50_000, end_ms: 50_000 } }),
+    false,
+  );
+  assert.equal(
+    skipIntroVisible({ nowMs: 20_000, intro: { start_ms: 50_000, end_ms: 10_000 } }),
+    false,
+  );
 });
 
 test("upNextCreditsMs, upNextEpisodeCode, and formatWatchDuration", () => {
@@ -227,4 +299,46 @@ test("upNextCreditsMs, upNextEpisodeCode, and formatWatchDuration", () => {
   assert.equal(formatWatchDuration(3_600_000), "1 h");
   assert.equal(formatWatchDuration(4_500_000), "1 h 15 min");
   assert.equal(formatWatchDuration(null), "");
+});
+
+test("movie end card heading, destinations, visibility, and #related hash", () => {
+  assert.equal(movieEndCardHeading("[Sample film]"), "You finished [Sample film]");
+  assert.equal(movieEndCardHeading("  "), "You finished this title");
+  assert.equal(movieEndCardHeading(null), "You finished this title");
+
+  assert.deepEqual(movieEndCardDestinations({ tmdb_id: 949, rating_key: "rk-949" }), {
+    titlePath: "/title/movie/949",
+    moreLikeThisPath: "/title/movie/949#related",
+  });
+  assert.deepEqual(movieEndCardDestinations({ rating_key: "rk-949" }), {
+    titlePath: "/title/movie/rk-949?id_type=rating_key",
+    moreLikeThisPath: "/title/movie/rk-949?id_type=rating_key#related",
+  });
+  assert.deepEqual(movieEndCardDestinations({}), {
+    titlePath: "",
+    moreLikeThisPath: "",
+  });
+
+  assert.equal(isRelatedRailHash("#related"), true);
+  assert.equal(isRelatedRailHash("#RELATED"), true);
+  assert.equal(isRelatedRailHash("#other"), false);
+  assert.equal(isRelatedRailHash(""), false);
+
+  assert.equal(shouldShowNewMovieEndCard({ newLook: true, ended: true, mediaType: "movie" }), true);
+  assert.equal(
+    shouldShowNewMovieEndCard({ newLook: false, ended: true, mediaType: "movie" }),
+    false,
+  );
+  assert.equal(
+    shouldShowNewMovieEndCard({ newLook: true, ended: false, mediaType: "movie" }),
+    false,
+  );
+  assert.equal(
+    shouldShowNewMovieEndCard({ newLook: true, ended: true, mediaType: "episode" }),
+    false,
+  );
+  assert.equal(
+    shouldShowNewMovieEndCard({ newLook: true, ended: true, mediaType: "movie", hasError: true }),
+    false,
+  );
 });

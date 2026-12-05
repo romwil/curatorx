@@ -100,6 +100,7 @@ import ReportMediaIssueModal from "../ReportMediaIssueModal";
 import { useNewLook } from "../../hooks/useNewLook";
 import { loadAuthSnapshot, peekAuthSnapshot } from "../../lib/authGate.js";
 import { isEditableShortcutTarget } from "../../lib/shortcutsKeymap";
+import { ROUTES } from "../../lib/backNav.js";
 import { libraryEpisodePath, titleDetailPath } from "../../lib/titleLinks";
 import {
   UP_NEXT_COUNTDOWN_S,
@@ -109,7 +110,9 @@ import {
   createShiftHold,
   formatWatchDuration,
   loadSubtitleStyle,
+  movieEndCardDestinations,
   persistSubtitleStyle,
+  shouldShowNewMovieEndCard,
   skipIntroVisible,
   speedLabel,
   stepPlaybackSpeed,
@@ -1952,6 +1955,7 @@ export default function LibraryPlayer({
   }
 
   function handleStageActivate(_event: any, _zone: any) {
+    if (ended) return;
     const video = videoRef.current;
     if (pendingUnmuteRef.current && video?.muted) {
       delete video.dataset?.shrunkHoldMute;
@@ -2038,6 +2042,7 @@ export default function LibraryPlayer({
   }
 
   function handleNewLookKey(event: any, { toggleFullscreen: fs, bumpOsd }: any) {
+    if (event?.defaultPrevented) return;
     const action = watchKeyAction(event);
     if (!action) return;
     if (action.type === "subtitleDelay") {
@@ -2057,6 +2062,7 @@ export default function LibraryPlayer({
       leaveWatch();
       return;
     }
+    if (movieEndCard) return;
     event.preventDefault();
     if (action.type === "toggle") {
       if (!event.repeat) togglePlayback();
@@ -2144,6 +2150,54 @@ export default function LibraryPlayer({
     stopSession();
     runEndCardBackToExplore({ navigate });
   }
+  const movieEndCard = shouldShowNewMovieEndCard({
+    newLook,
+    ended,
+    mediaType: session?.media_type,
+    hasError: Boolean(endNote && error),
+  });
+  const movieEndDetail = movieEndCard
+    ? {
+        title: endedMovieDetail?.title || session?.title || "",
+        year: endedMovieDetail?.year ?? session?.year ?? null,
+        poster_url: endedMovieDetail?.poster_url || session?.poster_url || "",
+        rating_key:
+          endedMovieDetail?.rating_key ||
+          endedMovieDetail?.plex_rating_key ||
+          session?.rating_key ||
+          null,
+        plex_rating_key: endedMovieDetail?.plex_rating_key || session?.rating_key || null,
+        tmdb_id: endedMovieDetail?.tmdb_id ?? session?.tmdb_id ?? null,
+        tvdb_id: endedMovieDetail?.tvdb_id ?? null,
+        user_stars: endedMovieDetail?.user_stars ?? null,
+      }
+    : null;
+  const movieEndNav = movieEndCard ? movieEndCardDestinations(movieEndDetail) : null;
+
+  function openMovieMoreLikeThis() {
+    setMoreOpen(false);
+    stopSession();
+    if (movieEndNav?.moreLikeThisPath) {
+      navigate(movieEndNav.moreLikeThisPath);
+      return;
+    }
+    navigate(ROUTES.relatedTitles);
+  }
+
+  function openMovieTitleDetail() {
+    setMoreOpen(false);
+    stopSession();
+    if (movieEndNav?.titlePath) {
+      navigate(movieEndNav.titlePath);
+      return;
+    }
+    if (popout) {
+      window.close();
+      return;
+    }
+    navigate(-1);
+  }
+
   const showOsd = !resumeOpen && !ended;
   const playing = status === "playing";
   const showCenterPlay =
@@ -2520,6 +2574,7 @@ export default function LibraryPlayer({
       data-long-skip={longSkip ? "true" : "false"}
       data-center-play={showCenterPlay ? "visible" : "hidden"}
       data-up-next={upNextCard ? "card" : undefined}
+      data-end-card={movieEndCard ? "movie" : undefined}
       data-sub-size={newLook ? subStyle.size : undefined}
       data-sub-position={newLook ? subStyle.position : undefined}
     >
@@ -2534,7 +2589,7 @@ export default function LibraryPlayer({
           const waitingOnEngine = Boolean(session?.engine && !ready && session?.plan !== "library");
           if (
             resumeOpen ||
-            ended ||
+            (ended && !movieEndCard) ||
             !session?.stream_url ||
             (preroll && !preload) ||
             (waitingOnEngine && !preload)
@@ -2550,7 +2605,7 @@ export default function LibraryPlayer({
         blackFrame={blackFrame}
         testId="library-player"
         videoTestId="library-player-video"
-        loading={status === "loading" && !resumeOpen && !preroll}
+        loading={status === "loading" && !resumeOpen && !preroll && !ended}
         pictureHold={pictureHold}
         holdFrame={holdFrame}
         onPictureReady={handlePictureReady}
@@ -2654,7 +2709,8 @@ export default function LibraryPlayer({
             }}
           />
         ) : null}
-        {warmupShouldShow({
+        {!ended &&
+        warmupShouldShow({
           elapsedMs: waitSince ? Date.now() - waitSince : 0,
           hasPicture: pictureOn || status === "playing",
           prerollPlaying: Boolean(preroll || resumeOpen),
@@ -2827,68 +2883,77 @@ export default function LibraryPlayer({
         ) : null}
 
         {ended ? (
-          <div
-            className="theater-end-card"
-            data-testid="library-end-card"
-            data-theater-chrome="true"
-          >
-            <p className="theater-end-kicker">That’s the reel</p>
-            {endCardMessage ? (
-              <p
-                className="theater-end-note"
-                role="status"
-                data-testid="library-next-episode-message"
-              >
-                {endCardMessage}
-              </p>
-            ) : null}
-            {isEndedMovie && endedMovieDetail && !ratingSkipped ? (
-              <EndCardRatingPrompt
-                detail={endedMovieDetail}
-                onSkip={() => setRatingSkipped(true)}
-              />
-            ) : null}
-            <div className="theater-resume-actions">
-              {endNote && error ? (
-                <button
-                  type="button"
-                  className="title-cta title-cta-primary"
-                  disabled={startBusy}
-                  onClick={() => begin({ startOver: false })}
+          movieEndCard ? (
+            <EndCardRatingPrompt
+              newLook
+              detail={movieEndDetail}
+              onMoreLikeThis={openMovieMoreLikeThis}
+              onBackToTitle={openMovieTitleDetail}
+            />
+          ) : (
+            <div
+              className="theater-end-card"
+              data-testid="library-end-card"
+              data-theater-chrome="true"
+            >
+              <p className="theater-end-kicker">That’s the reel</p>
+              {endCardMessage ? (
+                <p
+                  className="theater-end-note"
+                  role="status"
+                  data-testid="library-next-episode-message"
                 >
-                  Try again
-                </button>
-              ) : nextDecision.action === "play" ? (
-                <button
-                  type="button"
-                  className="title-cta title-cta-primary"
-                  onClick={playNextEpisode}
-                  data-testid="library-next-episode"
-                >
-                  Next episode
-                </button>
+                  {endCardMessage}
+                </p>
               ) : null}
-              {nextDecision.action !== "play" || (endNote && error) ? (
+              {isEndedMovie && endedMovieDetail && !ratingSkipped ? (
+                <EndCardRatingPrompt
+                  detail={endedMovieDetail}
+                  onSkip={() => setRatingSkipped(true)}
+                />
+              ) : null}
+              <div className="theater-resume-actions">
+                {endNote && error ? (
+                  <button
+                    type="button"
+                    className="title-cta title-cta-primary"
+                    disabled={startBusy}
+                    onClick={() => begin({ startOver: false })}
+                  >
+                    Try again
+                  </button>
+                ) : nextDecision.action === "play" ? (
+                  <button
+                    type="button"
+                    className="title-cta title-cta-primary"
+                    onClick={playNextEpisode}
+                    data-testid="library-next-episode"
+                  >
+                    Next episode
+                  </button>
+                ) : null}
+                {nextDecision.action !== "play" || (endNote && error) ? (
+                  <button
+                    type="button"
+                    className={
+                      endNote && error ? "title-cta title-cta-ghost" : "title-cta title-cta-primary"
+                    }
+                    onClick={leaveWatch}
+                  >
+                    Back to title
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  className={
-                    endNote && error ? "title-cta title-cta-ghost" : "title-cta title-cta-primary"
-                  }
-                  onClick={leaveWatch}
+                  className="title-cta title-cta-ghost"
+                  onClick={backToExplore}
+                  data-testid="library-back-to-explore"
                 >
-                  Back to title
+                  Back to Explore
                 </button>
-              ) : null}
-              <button
-                type="button"
-                className="title-cta title-cta-ghost"
-                onClick={backToExplore}
-                data-testid="library-back-to-explore"
-              >
-                Back to Explore
-              </button>
+              </div>
             </div>
-          </div>
+          )
         ) : null}
 
         {error && !(ended && endNote) ? (
