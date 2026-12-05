@@ -169,4 +169,21 @@ def build_reel_for_user(
         enrich_reel_with_curator_voice(
             db, settings, reel, user_id=user_id, year=int(year)
         )
+    if status in ("ready", "tease"):
+        from projectionist.year_in_review.cards import build_year_in_review_cards
+
+        raw_voice = reel.get("voice")
+        voice_meta: Dict[str, Any] = raw_voice if isinstance(raw_voice, dict) else {}
+        raw_recap = reel.get("recap")
+        recap_meta: Dict[str, Any] = raw_recap if isinstance(raw_recap, dict) else {}
+        reel["cards"] = build_year_in_review_cards(
+            db,
+            user=user,
+            year=int(year),
+            rollup=rollup,
+            signals=signals,
+            settings=settings or Settings(),
+            curator_name=str(voice_meta.get("curator_name") or "") or None,
+            curator_quote=str(recap_meta.get("curator_note") or "") or None,
+        )
     return save_snapshot(db, user_id=user_id, year=year, status=status, reel=reel)
