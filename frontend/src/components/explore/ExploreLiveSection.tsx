@@ -26,12 +26,13 @@ export default function ExploreLiveSection({ channels }: ExploreLiveSectionProps
     >
       <div className="ex-rail-head">
         <div className="ex-rail-head-left">
-          <h2 id="ex-live-heading" className="ex-rail-title">
+          <h2 id="ex-live-heading" className="ex-rail-title ex-live-title">
+            <span className="ex-live-dot" aria-hidden="true" />
             On Live now
           </h2>
         </div>
         <Link to="/live" className="ex-see-all" data-testid="ex-live-guide-link">
-          Open the guide →
+          Open the guide
         </Link>
       </div>
 

@@ -497,6 +497,35 @@ html:has(.app-root.workspace) #root {
   --wx-accent-ink: #ff9e66;
   --wx-accent-soft: rgba(255, 132, 61, 0.18);
   --wx-accent-text: #2e1405;
+  /* The later segment boards (tv-overview … tv-seasonal, 2026-12-04). */
+  --wx-bg-alerts: #1e1218;
+  --wx-bg-regional: #0f1f30;
+  --wx-bg-webcams: #101820;
+  --wx-bg-seasonal: #141a26;
+  --wx-cloud: #d9e2ec;
+  --wx-warning: #d9534f;
+  --wx-warning-ink: #ffffff;
+  --wx-warning-soft: rgba(217, 83, 79, 0.16);
+  --wx-advisory: #e6c34a;
+  --wx-advisory-ink: #1d1a10;
+  --wx-statement-ink: #06202a;
+  --wx-land: #1f3a55;
+  --wx-land-edge: rgba(242, 238, 227, 0.18);
+  --wx-chip-bg: rgba(5, 8, 12, 0.7);
+  --wx-shade: rgba(0, 0, 0, 0.7);
+  --wx-sat-1: #0e2033;
+  --wx-sat-2: #14304a;
+  --wx-sat-3: #0b1826;
+}
+
+/* Warm-up (design/specs/warmup.md): always over the title's art, so it keeps the board's
+   dark-room inks in every theme. */
+:root {
+  --warmup-letterbox: #050505;
+  --warmup-kicker: #ff843d;
+  --warmup-meta: #bfb2a7;
+  --warmup-status: #a5978c;
+  --warmup-dim: #776b62;
 }
 
 /* Live Guide (design/specs/live-guide.md): the current row's tint and the "watching" badge. */
@@ -511,4 +540,26 @@ html[data-theme="lights-up"] {
   --live-row-current: color-mix(in srgb, var(--accent) 16%, var(--surface));
   --live-watching: #1f8a52;
   --live-watching-text: #ffffff;
+}
+
+/* Admin (design/specs/admin.md): dim text, the "on" green, and the role chips on Holidays & seasons. */
+:root {
+  --admin-dim: #857a71;
+  --admin-off: #6a5e55;
+  --admin-on: #2fbf71;
+  --chip-classic: #ff843d;
+  --chip-family: #6fc3a8;
+  --chip-deepcut: #c79bff;
+  --chip-new: #8ea8ff;
+  --chip-bedtime: #ff8a7a;
+}
+html[data-theme="lights-up"] {
+  --admin-dim: #74665c;
+  --admin-off: #a89a8f;
+  --admin-on: #1f8a52;
+  --chip-classic: #a7460e;
+  --chip-family: #237a5e;
+  --chip-deepcut: #7a4bc0;
+  --chip-new: #3e5bc2;
+  --chip-bedtime: #b5402f;
 }

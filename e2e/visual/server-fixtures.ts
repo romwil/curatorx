@@ -14,6 +14,9 @@ import path from "node:path";
 const scheduledTasks = JSON.parse(
   readFileSync(path.join(__dirname, "fixtures", "scheduled-tasks.json"), "utf8"),
 ) as unknown;
+const EPISODE = JSON.parse(
+  readFileSync(path.join(__dirname, "fixtures", "episode.json"), "utf8"),
+) as unknown;
 
 // Holidays & seasons: the server dates each observance and the 60-day schedule from
 // the real today, so the page changed as holiday windows opened. Recorded on a fresh
@@ -67,11 +70,53 @@ const KNOWLEDGE_SUMMARY = {
   },
 };
 
+// The mocked server has no TMDB, so /person/1 says "not found". Placeholder names only.
+const PERSON_TITLES = Array.from({ length: 16 }, (_, i) => ({
+  media_type: "movie",
+  title: `Feature ${i + 1}`,
+  year: 1940 + i * 3,
+  tmdb_id: 9000 + i,
+  rating_key: `rk-p${i + 1}`,
+  poster_url: "",
+  department: i % 3 === 0 ? "Directing" : "Acting",
+  job: i % 3 === 0 ? "Director" : undefined,
+  character: i % 3 === 0 ? undefined : "Role",
+  watched: i === 0 || i === 2 || i === 5,
+}));
+const PERSON = {
+  tmdb_person_id: 1,
+  name: "Avery Placeholder",
+  biography:
+    "Avery Placeholder is a performer and filmmaker from a coastal town. They began on stage, moved to film in their twenties, and later directed a run of quiet dramas about families and weather. This biography is long enough to need the More control.",
+  birthday: "1915-05-06",
+  deathday: "1985-10-10",
+  place_of_birth: "Harbor City",
+  profile_url: "",
+  known_for_department: "Acting",
+  in_library_count: 16,
+  filmography_total: 54,
+  library_owned_pct: 30,
+  beyond_count: 38,
+  watched_count: 3,
+  curator: { name: "Jules", initial: "J" },
+  start_with: {
+    rating_key: "rk-p2",
+    media_type: "movie",
+    title: "Feature 2",
+    year: 1943,
+    sentence: "Start with Feature 2: it's where the two sides of the career meet.",
+    seed_title: "Feature 2",
+  },
+  titles: PERSON_TITLES,
+};
+
 function json(route: Route, body: unknown) {
   return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 }
 
 export async function pinMovingServerRoutes(page: Page): Promise<void> {
+  // The mocked server's library has no episodes; a placeholder episode (no real titles).
+  await page.route("**/api/library/tv/episode/plex-ep-1", (route) => json(route, EPISODE));
   await page.route("**/api/admin/logs/stream**", (route) => route.fulfill({ status: 204, body: "" }));
   await page.route(/\/api\/admin\/logs(\?|$)/, (route) =>
     json(route, {
@@ -132,4 +177,5 @@ export async function pinMovingServerRoutes(page: Page): Promise<void> {
   await page.route("**/api/media-issues**", (route) =>
     route.request().method() === "GET" ? json(route, { items: [], count: 0 }) : route.fallback(),
   );
+  await page.route(/\/api\/person\/1(\?|$)/, (route) => json(route, PERSON));
 }

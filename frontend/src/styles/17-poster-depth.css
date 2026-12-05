@@ -220,3 +220,10 @@ button:focus-visible > .poster,
     -webkit-backdrop-filter: none;
   }
 }
+
+/* The projector illustration fills its wrapper. */
+.projector-illustration svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
