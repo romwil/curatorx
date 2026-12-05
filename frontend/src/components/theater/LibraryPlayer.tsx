@@ -79,12 +79,16 @@ import {
   persistPlayBlackFrame,
 } from "../../lib/uiPrefs.js";
 import {
+  SUBTITLE_DELAY_STEP_SEC,
   SUBTITLE_EMPTY_TRACKS,
   SUBTITLE_NO_TEXT_TRACKS,
+  loadSubtitleDelay,
+  persistSubtitleDelay,
   playCaptionsDefaultIndex,
   resolvePlaySubtitleTracks,
   resolveSubtitlePresentation,
   silenceNativeTextTracks,
+  stepSubtitleDelay,
 } from "../../lib/subtitleCues.js";
 import SubtitleOverlay from "./SubtitleOverlay";
 import useSubtitleCues from "./useSubtitleCues.js";
@@ -94,7 +98,8 @@ import LibraryPlayerOsd from "./LibraryPlayerOsd";
 import LibraryPlayerOsdNew from "./LibraryPlayerOsdNew";
 import ReportMediaIssueModal from "../ReportMediaIssueModal";
 import { useNewLook } from "../../hooks/useNewLook";
-import { peekAuthSnapshot } from "../../lib/authGate.js";
+import { loadAuthSnapshot, peekAuthSnapshot } from "../../lib/authGate.js";
+import { isEditableShortcutTarget } from "../../lib/shortcutsKeymap";
 import { libraryEpisodePath, titleDetailPath } from "../../lib/titleLinks";
 import {
   UP_NEXT_COUNTDOWN_S,
@@ -358,11 +363,47 @@ export default function LibraryPlayer({
   // One subtitle model: real Plex tracks (embedded + sidecar) for the item being played,
   // fetched through the authenticated proxy and drawn by Projectionist.
   const subtitleKey = String(session?.rating_key || "").trim();
+  const [profileId, setProfileId] = useState<string>(() => String(watchProfileId() || "").trim());
+  const profileIdRef = useRef(profileId);
+  profileIdRef.current = profileId;
+  const subtitleKeyRef = useRef(subtitleKey);
+  subtitleKeyRef.current = subtitleKey;
   const [subTracks, setSubTracks] = useState<any[]>([]);
   const [subListNote, setSubListNote] = useState("");
   const [activeSub, setActiveSub] = useState(-1);
-  const [subDelay, setSubDelay] = useState(0);
+  const [subDelay, setSubDelay] = useState(() => loadSubtitleDelay(profileId, subtitleKey));
   const [burnInTracks, setBurnInTracks] = useState<any[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadAuthSnapshot()
+      .then((snap: any) => {
+        if (cancelled) return;
+        const nextId = String(snap?.user?.id ?? "").trim();
+        setProfileId(nextId);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    setSubDelay(loadSubtitleDelay(profileId, subtitleKey));
+  }, [profileId, subtitleKey]);
+
+  const handleSubDelayChange = useCallback((value: number) => {
+    const memberId = profileIdRef.current || String(watchProfileId() || "").trim();
+    const next = persistSubtitleDelay(memberId, subtitleKeyRef.current, value);
+    setSubDelay(next);
+  }, []);
+
+  const stepSubDelay = useCallback((delta: number) => {
+    const memberId = profileIdRef.current || String(watchProfileId() || "").trim();
+    setSubDelay((prev) =>
+      persistSubtitleDelay(memberId, subtitleKeyRef.current, stepSubtitleDelay(prev, delta)),
+    );
+  }, []);
   const activeSubTrack = subTracks.find((track) => track.index === activeSub) || null;
   const activeBurnIn = burnInTracks.find((track) => track.index === activeSub) || null;
   const subs = useSubtitleCues(activeBurnIn ? "" : activeSubTrack?.proxyUrl || "");
@@ -406,7 +447,6 @@ export default function LibraryPlayer({
 
   useEffect(() => {
     setActiveSub(-1);
-    setSubDelay(0);
     setSubTracks([]);
     setBurnInTracks([]);
     setSubListNote("");
@@ -497,8 +537,12 @@ export default function LibraryPlayer({
     }
     if (!track.renderable) return;
     setActiveSub(track.index);
-    if (wasBurnIn && current?.session_id) {
-      void restartPlaybackCaptions(null, offsetMs);
+    if (wasBurnIn) {
+      const memberId = profileIdRef.current || String(watchProfileId() || "").trim();
+      setSubDelay(loadSubtitleDelay(memberId, subtitleKeyRef.current));
+      if (current?.session_id) {
+        void restartPlaybackCaptions(null, offsetMs);
+      }
     }
   }
 
@@ -1371,6 +1415,7 @@ export default function LibraryPlayer({
       // Focused player (and its scrubber) already receive keydown on the stage.
       const root = document.querySelector("[data-testid='library-player']");
       if (root?.contains(event.target)) return;
+      if (playKeyRef.current.handleSubtitleTimingKey?.(event)) return;
       dispatchLibraryPlayKey(event, playKeyRef.current);
     }
     window.addEventListener("keydown", onWindowKey);
@@ -1825,11 +1870,29 @@ export default function LibraryPlayer({
     }
   }
 
+  function handleSubtitleTimingKey(event: any): boolean {
+    if (!event || isEditableShortcutTarget(event.target)) return false;
+    if (event.metaKey || event.ctrlKey || event.altKey) return false;
+    if (!ccOpen || activeSub === -1 || activeBurnIn) return false;
+    if (event.key === "[") {
+      event.preventDefault();
+      stepSubDelay(-SUBTITLE_DELAY_STEP_SEC);
+      return true;
+    }
+    if (event.key === "]") {
+      event.preventDefault();
+      stepSubDelay(SUBTITLE_DELAY_STEP_SEC);
+      return true;
+    }
+    return false;
+  }
+
   playKeyRef.current = {
     skipBy,
     togglePlayback,
     onFullscreen: toggleFullscreen,
     skipSeconds: newLook ? WATCH_SKIP_SECONDS : SKIP_SECONDS,
+    handleSubtitleTimingKey,
   };
 
   async function enterPiP() {
@@ -1971,6 +2034,12 @@ export default function LibraryPlayer({
   function handleNewLookKey(event: any, { toggleFullscreen: fs, bumpOsd }: any) {
     const action = watchKeyAction(event);
     if (!action) return;
+    if (action.type === "subtitleDelay") {
+      if (!ccOpen || activeSub === -1 || activeBurnIn) return;
+      event.preventDefault();
+      stepSubDelay(action.delta);
+      return;
+    }
     if (action.type === "escape") {
       event.preventDefault();
       if (closeNewLookPanel()) return;
@@ -2006,11 +2075,12 @@ export default function LibraryPlayer({
   }
 
   function handleKeyDown(event: any, { toggleFullscreen: fs, video, bumpOsd }: any) {
-    if (isPlayShortcutBlockedTarget(event.target)) return;
+    if (isPlayShortcutBlockedTarget(event.target) || isEditableShortcutTarget(event.target)) return;
     if (newLook) {
       handleNewLookKey(event, { toggleFullscreen: fs, bumpOsd });
       return;
     }
+    if (handleSubtitleTimingKey(event)) return;
     if (dispatchLibraryPlayKey(event, { skipBy, togglePlayback })) return;
     const action = theaterKeyAction(event.key);
     if (!action) return;
@@ -2216,7 +2286,7 @@ export default function LibraryPlayer({
       onOpenPopout={openPopout}
       onToggleBlackFrame={() => setBlackFrame(persistPlayBlackFrame(!blackFrame))}
       onSelectSubtitle={selectSubtitle}
-      onDelayChange={setSubDelay}
+      onDelayChange={handleSubDelayChange}
     />
   ) : showOsd ? (
     <LibraryPlayerOsd
@@ -2265,7 +2335,7 @@ export default function LibraryPlayer({
       onOpenPopout={openPopout}
       onToggleBlackFrame={() => setBlackFrame(persistPlayBlackFrame(!blackFrame))}
       onSelectSubtitle={selectSubtitle}
-      onDelayChange={setSubDelay}
+      onDelayChange={handleSubDelayChange}
     />
   ) : null;
 

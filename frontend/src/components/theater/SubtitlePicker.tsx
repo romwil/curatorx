@@ -5,6 +5,7 @@ import {
   SUBTITLE_BURN_IN_NOTE,
   SUBTITLE_DELAY_STEP_SEC,
 } from "../../lib/subtitleCues.js";
+import { useHoldRepeatDelay } from "./useHoldRepeatDelay";
 
 export type SubtitleTrack = {
   index: number | string;
@@ -62,6 +63,7 @@ export default function SubtitlePicker({
   const burnIn = Array.isArray(burnInTracks) ? burnInTracks : [];
   const burnInActive = Boolean(burnIn.find((track) => track.index === activeId));
   const showSync = activeId !== -1 && !burnInActive && typeof onDelayChange === "function";
+  const { bindStepButton } = useHoldRepeatDelay(delaySec, onDelayChange, showSync, stepSubtitleDelay);
   const hasChoices = pickable.length + burnIn.length > 0;
   const burnInNote = burnIn.length ? SUBTITLE_BURN_IN_NOTE : "";
   return (
@@ -102,17 +104,17 @@ export default function SubtitlePicker({
           <button
             type="button"
             className="ghost live-cc-option"
-            onClick={() => onDelayChange(stepSubtitleDelay(delaySec, -SUBTITLE_DELAY_STEP_SEC))}
+            {...bindStepButton(-SUBTITLE_DELAY_STEP_SEC)}
             aria-label="Show subtitles earlier"
             data-testid={`${testId}-sync-earlier`}
           >
             ◂
           </button>
-          <span className="subtitle-sync-value">{formatSubtitleDelay(delaySec)}</span>
+          <span className="subtitle-sync-value" aria-live="polite">{formatSubtitleDelay(delaySec)}</span>
           <button
             type="button"
             className="ghost live-cc-option"
-            onClick={() => onDelayChange(stepSubtitleDelay(delaySec, SUBTITLE_DELAY_STEP_SEC))}
+            {...bindStepButton(SUBTITLE_DELAY_STEP_SEC)}
             aria-label="Show subtitles later"
             data-testid={`${testId}-sync-later`}
           >

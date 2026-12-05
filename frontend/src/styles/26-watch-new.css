@@ -564,6 +564,19 @@
   background: none;
   color: var(--text);
   cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+:where(:root[data-look="new"]) .pl-step:hover,
+:where(:root[data-look="new"]) .pl-step:active {
+  background: var(--surface-2);
+}
+
+:where(:root[data-look="new"]) .pl-step:focus-visible,
+:where(:root[data-look="new"]) .pl-reset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 :where(:root[data-look="new"]) .pl-step .material-symbols-outlined {
@@ -571,7 +584,7 @@
 }
 
 :where(:root[data-look="new"]) .pl-step-value {
-  min-width: 56px;
+  min-width: 64px;
   text-align: center;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -579,11 +592,22 @@
 
 :where(:root[data-look="new"]) .pl-reset {
   border: 0;
+  border-radius: 6px;
+  padding: 4px 8px;
   background: none;
   color: var(--muted);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .pl-reset:not(:disabled):hover {
+  color: var(--text);
+}
+
+:where(:root[data-look="new"]) .pl-reset:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 :where(:root[data-look="new"]) .pl-style {

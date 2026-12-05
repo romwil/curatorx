@@ -4,8 +4,11 @@ import type {JsonObject, JsParam} from "../api/types";
 export const SUBTITLE_FETCH_FAILED = "No usable captions for this track. Off stays Off.";
 export const SUBTITLE_EMPTY_TRACKS = "No subtitle tracks are attached to this title in Plex.";
 export const SUBTITLE_NO_TEXT_TRACKS = "No text captions we can draw. Off stays Off.";
-export const SUBTITLE_DELAY_STEP_SEC = 0.5;
+export const SUBTITLE_DELAY_STEP_SEC = 0.1;
 export const SUBTITLE_DELAY_MAX_SEC = 30;
+export const SUBTITLE_DELAY_HOLD_DELAY_MS = 400;
+export const SUBTITLE_DELAY_HOLD_INTERVAL_MS = 80;
+export const SUBTITLE_DELAY_KEY_PREFIX = "projectionist.subtitle_delay.";
 export const SUBTITLE_BURN_IN_NOTE = "Plex captions restart playback. Timing is overlay-only.";
 export const SUBTITLE_ORIGIN_SLOP_MS = 1500;
 export const LIVE_SUBTITLE_ELAPSED_MAX_SEC = 6 * 3600;
@@ -205,17 +208,136 @@ export function activeCueText(cues: JsParam, timeSec: JsParam) {
 export function clampSubtitleDelay(value: unknown) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;
-  return Math.max(-SUBTITLE_DELAY_MAX_SEC, Math.min(SUBTITLE_DELAY_MAX_SEC, Math.round(n * 10) / 10));
+  const clamped = Math.max(
+    -SUBTITLE_DELAY_MAX_SEC,
+    Math.min(SUBTITLE_DELAY_MAX_SEC, Math.round(n * 10) / 10),
+  );
+  return clamped === 0 ? 0 : clamped;
 }
 
 export function formatSubtitleDelay(value: unknown) {
   const n = clampSubtitleDelay(value);
-  if (n === 0) return "In sync";
-  return `${n > 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}s`;
+  if (n === 0) return "0.0 s";
+  return `${n > 0 ? "+" : "−"}${Math.abs(n).toFixed(1)} s`;
 }
 
 export function stepSubtitleDelay(current: number, delta = SUBTITLE_DELAY_STEP_SEC) {
   return clampSubtitleDelay((Number(current) || 0) + (Number(delta) || 0));
+}
+
+type DelayStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem"> | null | undefined;
+
+function defaultDelayStorage(): DelayStorageLike {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Local storage key scoped per member and title rating key. */
+export function subtitleDelayKey(memberId: unknown, ratingKey: unknown): string {
+  const title = String(ratingKey ?? "").trim();
+  if (!title) return "";
+  const member = String(memberId ?? "").trim() || "device";
+  return `${SUBTITLE_DELAY_KEY_PREFIX}${encodeURIComponent(member)}:${encodeURIComponent(title)}`;
+}
+
+/** Restore a remembered per-member, per-title subtitle timing offset (seconds). */
+export function loadSubtitleDelay(
+  memberId: unknown,
+  ratingKey: unknown,
+  storage: DelayStorageLike = defaultDelayStorage(),
+): number {
+  const key = subtitleDelayKey(memberId, ratingKey);
+  if (!key) return 0;
+  try {
+    const raw = storage?.getItem?.(key);
+    if (raw == null || raw === "") return 0;
+    return clampSubtitleDelay(Number(raw));
+  } catch {
+    return 0;
+  }
+}
+
+/** Persist a per-member, per-title subtitle timing offset; clears storage cleanly at 0. */
+export function persistSubtitleDelay(
+  memberId: unknown,
+  ratingKey: unknown,
+  value: unknown,
+  storage: DelayStorageLike = defaultDelayStorage(),
+): number {
+  const next = clampSubtitleDelay(value);
+  const key = subtitleDelayKey(memberId, ratingKey);
+  if (!key) return next;
+  try {
+    if (next === 0) {
+      storage?.removeItem?.(key);
+    } else {
+      storage?.setItem?.(key, next.toFixed(1));
+    }
+  } catch {
+    // localStorage unavailable
+  }
+  return next;
+}
+
+type HoldRepeatTimers = {
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (id: unknown) => void;
+  setRepeat?: (fn: () => void, ms: number) => unknown;
+  clearRepeat?: (id: unknown) => void;
+};
+
+/**
+ * Hold-to-repeat timer controller for timing stepper buttons:
+ * fires once immediately, waits `delayMs` (400 ms), then repeats every `intervalMs` (80 ms).
+ */
+export function createHoldRepeat({
+  delayMs = SUBTITLE_DELAY_HOLD_DELAY_MS,
+  intervalMs = SUBTITLE_DELAY_HOLD_INTERVAL_MS,
+  onStep,
+  setTimer = (fn, ms) => setTimeout(fn, ms),
+  clearTimer = (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+  setRepeat = (fn, ms) => setInterval(fn, ms),
+  clearRepeat = (id) => clearInterval(id as ReturnType<typeof setInterval>),
+}: { delayMs?: number; intervalMs?: number; onStep: () => void } & HoldRepeatTimers) {
+  let delayTimer: unknown = null;
+  let repeatTimer: unknown = null;
+  let active = false;
+
+  function stop() {
+    if (delayTimer != null) {
+      clearTimer(delayTimer);
+      delayTimer = null;
+    }
+    if (repeatTimer != null) {
+      clearRepeat(repeatTimer);
+      repeatTimer = null;
+    }
+    active = false;
+  }
+
+  function start() {
+    stop();
+    active = true;
+    onStep();
+    delayTimer = setTimer(() => {
+      delayTimer = null;
+      if (!active) return;
+      onStep();
+      repeatTimer = setRepeat(() => {
+        if (!active) return;
+        onStep();
+      }, intervalMs);
+    }, delayMs);
+  }
+
+  return {
+    start,
+    stop,
+    isActive: () => active,
+  };
 }
 
 /** en ↔ eng, en-US → en. Empty values never match. */

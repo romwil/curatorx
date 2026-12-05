@@ -54,6 +54,8 @@ describe("shortcutsKeymap integrity", () => {
       ...WATCH_KEY_SETS.speedUp,
       ...WATCH_KEY_SETS.speedDown,
       ...WATCH_KEY_SETS.next,
+      ...WATCH_KEY_SETS.subtitleEarlier,
+      ...WATCH_KEY_SETS.subtitleLater,
     ];
 
     for (const rawKey of expectedSingleKeys) {
@@ -83,8 +85,12 @@ describe("shortcutsKeymap integrity", () => {
     assert.equal(WATCH_LONG_SKIP_SECONDS, 30);
     const back = WATCHING_SHORTCUT_ENTRIES.find((e) => e.id === "watch-skip-back");
     const longSkip = WATCHING_SHORTCUT_ENTRIES.find((e) => e.id === "watch-long-skip");
+    const subTiming = WATCHING_SHORTCUT_ENTRIES.find((e) => e.id === "watch-subtitle-timing");
     assert.match(back?.description || "", /\b10 seconds\b/);
     assert.match(longSkip?.description || "", /\b30 seconds\b/);
+    assert.ok(subTiming, "watch-subtitle-timing entry should exist");
+    assert.deepEqual([...subTiming.keycaps], ["[", "]"]);
+    assert.match(subTiming.description, /0\.1 s/);
   });
 
   it("keeps WATCH_SHORTCUTS in lockstep with WATCHING_SHORTCUT_ENTRIES", () => {

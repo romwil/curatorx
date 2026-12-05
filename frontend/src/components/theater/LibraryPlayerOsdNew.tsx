@@ -6,11 +6,10 @@ import { POP_OUT_OF_WINDOW_LABEL } from "../../lib/inAppPip.js";
 import { formatClockMs, SCRUB_MAX } from "../../lib/theaterPlayer.js";
 import { playFrameMenuLabel } from "../../lib/uiPrefs.js";
 import {
-  clampSubtitleDelay,
   formatSubtitleDelay,
-  stepSubtitleDelay,
   SUBTITLE_DELAY_STEP_SEC,
 } from "../../lib/subtitleCues.js";
+import { useHoldRepeatDelay } from "./useHoldRepeatDelay";
 import {
   formatRemainingMs,
   hoverTimeMs,
@@ -150,6 +149,8 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
   const trackRef = useRef<HTMLLabelElement | null>(null);
   const [hover, setHover] = useState<{ ms: number; pct: number } | null>(null);
   const subsOn = activeSub !== -1;
+  const stepperActive = panel === "subs" && subsOn && !activeBurnIn && Boolean(onDelayChange);
+  const { bindStepButton, stopHold } = useHoldRepeatDelay(subDelay, onDelayChange, stepperActive);
   const pickable = subTracks.filter((track) => track.renderable !== false && !track.burnIn);
   const playedPct = Math.max(0, Math.min(100, (sliderPct / SCRUB_MAX) * 100));
   const toggle = (next: Panel) => onPanel(panel === next ? "" : next);
@@ -336,27 +337,19 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
                 <button
                   type="button"
                   className="pl-step"
-                  onClick={() =>
-                    onDelayChange(
-                      clampSubtitleDelay(stepSubtitleDelay(subDelay, -SUBTITLE_DELAY_STEP_SEC)),
-                    )
-                  }
+                  {...bindStepButton(-SUBTITLE_DELAY_STEP_SEC)}
                   aria-label="Show subtitles earlier"
                   data-testid="library-cc-picker-sync-earlier"
                 >
                   <Icon name="remove" />
                 </button>
-                <span className="pl-step-value" data-testid="pl-sync-value">
+                <span className="pl-step-value" aria-live="polite" data-testid="pl-sync-value">
                   {formatSubtitleDelay(subDelay)}
                 </span>
                 <button
                   type="button"
                   className="pl-step"
-                  onClick={() =>
-                    onDelayChange(
-                      clampSubtitleDelay(stepSubtitleDelay(subDelay, SUBTITLE_DELAY_STEP_SEC)),
-                    )
-                  }
+                  {...bindStepButton(SUBTITLE_DELAY_STEP_SEC)}
                   aria-label="Show subtitles later"
                   data-testid="library-cc-picker-sync-later"
                 >
@@ -365,7 +358,13 @@ export default function LibraryPlayerOsdNew(props: LibraryPlayerOsdNewProps) {
                 <button
                   type="button"
                   className="pl-reset"
-                  onClick={() => onDelayChange(0)}
+                  onKeyDown={(event) => {
+                    if (event.key === " " || event.key === "Enter") event.stopPropagation();
+                  }}
+                  onClick={() => {
+                    stopHold();
+                    onDelayChange(0);
+                  }}
                   disabled={subDelay === 0}
                   data-testid="pl-sync-reset"
                 >
