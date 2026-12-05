@@ -29,6 +29,10 @@
     "can_resume": false,
     "duration_ms": 10200000,
     "episode": null,
+    "markers": {
+      "credits": null,
+      "intro": null
+    },
     "media_type": "movie",
     "next_episode": null,
     "plex_watch_url": "https://app.plex.tv/desktop/#!/server/machine-1/details?key=%2Flibrary%2Fmetadata%2Fmovie-1",

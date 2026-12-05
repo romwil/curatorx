@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import sqlite3
 import time
@@ -172,6 +173,163 @@ class PlexEpisode:
     aired_at: str = ""
     user_rating_stars: Optional[float] = None
     summary: str = ""
+    thumb: str = ""
+    markers: Optional[Dict[str, Optional[Dict[str, int]]]] = None
+
+
+_MARKER_TYPES = ("intro", "credits")
+
+
+def empty_markers() -> Dict[str, Optional[Dict[str, int]]]:
+    """Return a fresh empty marker map with stable ``intro`` and ``credits`` keys."""
+    return {"intro": None, "credits": None}
+
+
+def _marker_span(start_raw: Any, end_raw: Any) -> Optional[Dict[str, int]]:
+    start = optional_int(start_raw)
+    end = optional_int(end_raw)
+    if start is None or end is None or start < 0 or end <= start:
+        return None
+    return {"start_ms": int(start), "end_ms": int(end)}
+
+
+def _is_final_flag(raw: Any) -> bool:
+    if isinstance(raw, bool):
+        return raw
+    return str(raw or "").strip().lower() in {"1", "true", "yes"}
+
+
+def _record_marker(
+    target: Dict[str, Optional[Dict[str, int]]],
+    kind_raw: Any,
+    start_raw: Any,
+    end_raw: Any,
+    *,
+    is_final: bool = False,
+    final_flags: Optional[Dict[str, bool]] = None,
+) -> None:
+    kind = str(kind_raw or "").strip().lower()
+    if kind not in _MARKER_TYPES:
+        return
+    span = _marker_span(start_raw, end_raw)
+    if span is None:
+        return
+    existing = target[kind]
+    existing_final = bool(final_flags.get(kind)) if final_flags is not None else False
+    if kind == "credits" and final_flags is not None:
+        if is_final and not existing_final:
+            target[kind] = span
+            final_flags[kind] = True
+            return
+        if existing_final and not is_final:
+            return
+    if existing is None or span["start_ms"] < existing["start_ms"]:
+        target[kind] = span
+        if final_flags is not None:
+            final_flags[kind] = is_final
+
+
+def _extract_marker_list(
+    target: Dict[str, Optional[Dict[str, int]]],
+    items: Sequence[Any],
+) -> None:
+    final_flags: Dict[str, bool] = {}
+    for item in items:
+        if isinstance(item, Mapping):
+            _record_marker(
+                target,
+                item.get("type"),
+                item.get("startTimeOffset")
+                if item.get("startTimeOffset") is not None
+                else item.get("start_ms"),
+                item.get("endTimeOffset")
+                if item.get("endTimeOffset") is not None
+                else item.get("end_ms"),
+                is_final=_is_final_flag(item.get("final")),
+                final_flags=final_flags,
+            )
+        elif hasattr(item, "attrib"):
+            attrib = getattr(item, "attrib", {}) or {}
+            _record_marker(
+                target,
+                attrib.get("type"),
+                attrib.get("startTimeOffset"),
+                attrib.get("endTimeOffset"),
+                is_final=_is_final_flag(attrib.get("final")),
+                final_flags=final_flags,
+            )
+
+
+def parse_plex_markers(source: Any) -> Dict[str, Optional[Dict[str, int]]]:
+    """Extract normalized ``intro`` and ``credits`` markers from Plex XML or JSON.
+
+    Accepts a Plex XML ``Element`` (``<Video>``, ``<MediaContainer>``, or ``<Marker>``),
+    a Plex JSON dict (``{"Marker": [...]}`` or ``{"MediaContainer": {"Metadata": [...]}}``),
+    a normalized ``{"intro": ..., "credits": ...}`` dict, or a list of marker dicts.
+    """
+    result = empty_markers()
+    if source is None:
+        return result
+
+    if hasattr(source, "findall") and hasattr(source, "attrib") and not isinstance(source, Mapping):
+        tag = str(getattr(source, "tag", "") or "")
+        elements = [source] if tag == "Marker" else list(source.findall(".//Marker"))
+        _extract_marker_list(result, elements)
+        return result
+
+    if isinstance(source, Mapping):
+        for kind in _MARKER_TYPES:
+            span = source.get(kind)
+            if isinstance(span, Mapping):
+                _record_marker(
+                    result,
+                    kind,
+                    span.get("start_ms")
+                    if span.get("start_ms") is not None
+                    else span.get("startTimeOffset"),
+                    span.get("end_ms")
+                    if span.get("end_ms") is not None
+                    else span.get("endTimeOffset"),
+                )
+        for list_key in ("Marker", "markers"):
+            raw_list = source.get(list_key)
+            if isinstance(raw_list, (list, tuple)):
+                _extract_marker_list(result, raw_list)
+        container = source.get("MediaContainer")
+        if isinstance(container, Mapping):
+            metadata = container.get("Metadata")
+            if isinstance(metadata, (list, tuple)):
+                for entry in metadata:
+                    if isinstance(entry, Mapping) and isinstance(entry.get("Marker"), (list, tuple)):
+                        _extract_marker_list(result, entry["Marker"])
+            elif isinstance(container.get("Marker"), (list, tuple)):
+                _extract_marker_list(result, container["Marker"])
+        return result
+
+    if isinstance(source, (list, tuple)):
+        _extract_marker_list(result, source)
+        return result
+
+    return result
+
+
+def serialize_markers_json(markers: Any) -> str:
+    """Serialize normalized markers to compact JSON for SQLite caching."""
+    return json.dumps(parse_plex_markers(markers), sort_keys=True, separators=(",", ":"))
+
+
+def parse_markers_json(raw: Any) -> Dict[str, Optional[Dict[str, int]]]:
+    """Decode cached ``markers_json`` (or a mapping) into normalized markers."""
+    if isinstance(raw, Mapping):
+        return parse_plex_markers(raw)
+    text = str(raw or "").strip()
+    if not text:
+        return empty_markers()
+    try:
+        parsed = json.loads(text)
+    except (TypeError, ValueError):
+        return empty_markers()
+    return parse_plex_markers(parsed)
 
 
 @dataclass
@@ -750,7 +908,7 @@ class PlexClient:
         )
 
     def get_metadata(self, rating_key: str) -> PlexLibraryItem:
-        root = self._request_xml(f"/library/metadata/{rating_key}?includeGuids=1")
+        root = self._request_xml(f"/library/metadata/{rating_key}?includeGuids=1&includeMarkers=1")
         # Elements with no children are falsy — never chain ``find() or find()``.
         video = root.find(".//Video")
         if video is None:
@@ -787,14 +945,14 @@ class PlexClient:
         key = str(show_rating_key or "").strip()
         if not key:
             raise ValueError("show_rating_key is required")
-        root = self._request_xml(f"/library/metadata/{key}/allLeaves")
+        root = self._request_xml(f"/library/metadata/{key}/allLeaves?includeMarkers=1")
         return self._parse_episode_elements(self._container_children(root, "Video"))
 
     def season_episodes(self, season_rating_key: str) -> List[PlexEpisode]:
         key = str(season_rating_key or "").strip()
         if not key:
             raise ValueError("season_rating_key is required")
-        root = self._request_xml(f"/library/metadata/{key}/children")
+        root = self._request_xml(f"/library/metadata/{key}/children?includeMarkers=1")
         return self._parse_episode_elements(self._container_children(root, "Video"))
 
     def server_identity(self) -> tuple[str, str]:
@@ -1119,6 +1277,8 @@ class PlexClient:
                         optional_int(element.attrib.get("userRating"))
                     ),
                     summary=str(element.attrib.get("summary") or ""),
+                    thumb=str(element.attrib.get("thumb") or ""),
+                    markers=parse_plex_markers(element),
                 )
             )
         return episodes
@@ -1333,25 +1493,31 @@ class PlexClient:
             raise ValueError("section_key is required")
         self._request_empty(f"/library/sections/{urllib.parse.quote(key)}/refresh", method="GET")
 
-    def video_stream(self, rating_key: str) -> Dict[str, Any]:
-        """The video stream Plex already stored for one movie or episode.
-
-        Used to decide how long a library transcode start may wait. An empty
-        dict means the start uses the ordinary timeout.
-        """
-        return dict(self.playback_media_info(rating_key).get("video") or {})
-
-    def playback_media_info(self, rating_key: str) -> Dict[str, Any]:
-        """Video facts, active part id, and audio streams from one metadata fetch."""
+    def playback_metadata(self, rating_key: str) -> Dict[str, Any]:
+        """Video stream, markers, thumb path, active part id, and audio streams."""
         key = str(rating_key or "").strip()
         if not key:
-            return {"video": {}, "part_id": "", "audio_tracks": []}
-        root = self._request_xml(f"/library/metadata/{urllib.parse.quote(key)}")
+            return {
+                "video": {},
+                "markers": empty_markers(),
+                "thumb": "",
+                "part_id": "",
+                "audio_tracks": [],
+            }
+        root = self._request_xml(
+            f"/library/metadata/{urllib.parse.quote(key)}?includeMarkers=1"
+        )
         element = root.find(".//Video")
         if element is None:
-            return {"video": {}, "part_id": "", "audio_tracks": []}
-        info = title_streams_from_element(element) or {}
+            return {
+                "video": {},
+                "markers": empty_markers(),
+                "thumb": "",
+                "part_id": "",
+                "audio_tracks": [],
+            }
         video: Dict[str, Any] = {}
+        info = title_streams_from_element(element) or {}
         for stream in info.get("streams") or []:
             if str(stream.get("codec_type") or "") == "video":
                 video = dict(stream)
@@ -1359,9 +1525,27 @@ class PlexClient:
         part_id, audio_streams = self._audio_streams_from_video(element)
         return {
             "video": video,
+            "markers": parse_plex_markers(element),
+            "thumb": str(element.attrib.get("thumb") or "").strip(),
             "part_id": part_id,
             "audio_tracks": [track.to_dict() for track in audio_streams],
         }
+
+    def get_markers(self, rating_key: str) -> Dict[str, Optional[Dict[str, int]]]:
+        """Return normalized intro/credits markers for one rating key."""
+        return dict(self.playback_metadata(rating_key).get("markers") or empty_markers())
+
+    def video_stream(self, rating_key: str) -> Dict[str, Any]:
+        """The video stream Plex already stored for one movie or episode.
+
+        Used to decide how long a library transcode start may wait. An empty
+        dict means the start uses the ordinary timeout.
+        """
+        return dict(self.playback_metadata(rating_key).get("video") or {})
+
+    def playback_media_info(self, rating_key: str) -> Dict[str, Any]:
+        """Video facts, active part id, and audio streams from one metadata fetch."""
+        return self.playback_metadata(rating_key)
 
     def list_audio_streams(self, rating_key: str) -> List[PlexAudioStream]:
         """Return audio streams attached to the active media part (streamType=2)."""

@@ -181,7 +181,47 @@ export function createShiftHold({
   };
 }
 
+export type MarkerRange = { start_ms: number; end_ms: number };
+export type PlaybackMarkers = {
+  intro?: MarkerRange | null;
+  credits?: MarkerRange | null;
+};
+
 export type UpNextState = { pill: boolean; card: boolean };
+
+/** Extract a valid credits start offset (ms) from a session's markers block. */
+export function upNextCreditsMs(markers: PlaybackMarkers | null | undefined): number | null {
+  const start = Number(markers?.credits?.start_ms);
+  return Number.isFinite(start) && start > 0 ? start : null;
+}
+
+/** True while the playhead sits inside an intro marker (`start_ms <= nowMs < end_ms`). */
+export function skipIntroVisible({
+  nowMs,
+  intro,
+}: {
+  nowMs: number;
+  intro?: MarkerRange | null;
+}): boolean {
+  if (!intro || !(nowMs >= 0)) return false;
+  const start = Number(intro.start_ms);
+  const end = Number(intro.end_ms);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || !(end > start) || start < 0) {
+    return false;
+  }
+  return nowMs >= start && nowMs < end;
+}
+
+/** Format episode season/episode badge as `S{season} · E{episode}` when both exist. */
+export function upNextEpisodeCode(
+  next: { season?: number | null; episode?: number | null } | null | undefined,
+): string {
+  if (!next || next.season == null || next.episode == null) return "";
+  const season = Number(next.season);
+  const episode = Number(next.episode);
+  if (!Number.isFinite(season) || !Number.isFinite(episode)) return "";
+  return `S${season} · E${episode}`;
+}
 
 /** When the Next episode pill and the Up next card show. */
 export function upNextState({
@@ -272,8 +312,10 @@ export function persistSubtitleStyle(
 
 export type WatchTitleBlock = { kicker: string; title: string; year: string; meta: string };
 
-function runtimeLabel(ms: number): string {
-  const minutes = Math.round(ms / 60_000);
+export function formatWatchDuration(ms: number | null | undefined): string {
+  const numeric = Number(ms);
+  if (!Number.isFinite(numeric) || !(numeric > 0)) return "";
+  const minutes = Math.round(numeric / 60_000);
   if (!(minutes > 0)) return "";
   if (minutes < 60) return `${minutes} min`;
   const h = Math.floor(minutes / 60);
@@ -289,7 +331,7 @@ export function watchTitleBlock(
   session: Record<string, any> | null | undefined,
   durationMs = 0,
 ): WatchTitleBlock {
-  const runtime = runtimeLabel(Number(durationMs) || Number(session?.duration_ms) || 0);
+  const runtime = formatWatchDuration(Number(durationMs) || Number(session?.duration_ms) || 0);
   const title = String(session?.title ?? "").trim();
   const show = String(session?.show_title ?? "").trim();
   if (show) {
