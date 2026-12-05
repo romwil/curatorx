@@ -673,8 +673,9 @@
   bottom: auto;
 }
 
-/* ---- Up next ------------------------------------------------------------ */
-:where(:root[data-look="new"]) .library-watch[data-up-next="card"] video {
+/* ---- Up next & Still watching? ------------------------------------------ */
+:where(:root[data-look="new"]) .library-watch[data-up-next="card"] video,
+:where(:root[data-look="new"]) .library-watch[data-up-next="still-watching"] video {
   transform: translate(32px, 96px) scale(0.5);
   transform-origin: 0 0;
   border-radius: var(--radius-lg);
@@ -762,6 +763,39 @@
 
 :where(:root[data-look="new"]) .pl-upnext-actions .td-btn-primary {
   flex: 1;
+}
+
+:where(:root[data-look="new"]) .pl-upnext-static-badge,
+:where(:root[data-look="new"]) .pl-still-watching-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-round);
+  background: var(--scrim-3);
+  color: var(--ink-on-media);
+  border: 1px solid var(--border);
+}
+
+:where(:root[data-look="new"]) .pl-upnext-static-badge .material-symbols-outlined,
+:where(:root[data-look="new"]) .pl-still-watching-badge .material-symbols-outlined {
+  font-size: 32px;
+}
+
+:where(:root[data-look="new"]) .pl-still-watching {
+  cursor: pointer;
+}
+
+:where(:root[data-look="new"]) .pl-still-watching .pl-upnext-title {
+  margin-bottom: 8px;
+}
+
+:where(:root[data-look="new"]) .pl-still-watching-sub {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
 }
 
 /* ---- Phone (landscape) -------------------------------------------------- */

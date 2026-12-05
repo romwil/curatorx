@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 SUBTITLE_POSITIONS = ("bottom", "top")
 SUBTITLE_SIZES = ("small", "medium", "large")
 QUALITY_OPTIONS = ("auto", "original", "2160p", "1080p", "720p", "480p")
+AUTOPLAY_COUNTDOWN_OPTIONS = (5, 8, 15)
 
 SUBTITLE_LANGUAGE_RE = re.compile(r"^(auto|[a-z]{2,3})$")
 AUDIO_LANGUAGE_RE = re.compile(r"^(original|[a-z]{2,3})$")
@@ -23,10 +24,12 @@ AUDIO_LANGUAGE_RE = re.compile(r"^(original|[a-z]{2,3})$")
 STILL_WATCHING_MIN = 0
 STILL_WATCHING_MAX = 10
 DEFAULT_STILL_WATCHING_AFTER = 3
+DEFAULT_AUTOPLAY_COUNTDOWN_S = 8
 
 SubtitlePosition = Literal["bottom", "top"]
 SubtitleSize = Literal["small", "medium", "large"]
 DefaultQuality = Literal["auto", "original", "2160p", "1080p", "720p", "480p"]
+AutoplayCountdownSeconds = Literal[5, 8, 15]
 
 
 class PlaybackPrefsPayload(BaseModel):
@@ -38,6 +41,7 @@ class PlaybackPrefsPayload(BaseModel):
     subtitle_size: Optional[SubtitleSize] = None
     audio_language: Optional[str] = Field(default=None, pattern=r"^(original|[a-z]{2,3})$")
     autoplay_next: Optional[bool] = None
+    autoplay_countdown_s: Optional[AutoplayCountdownSeconds] = None
     still_watching_after: Optional[int] = Field(
         default=None,
         ge=STILL_WATCHING_MIN,
@@ -55,6 +59,7 @@ def default_playback_prefs(*, is_youth: bool = False) -> Dict[str, Any]:
         "subtitle_size": "medium",
         "audio_language": "original",
         "autoplay_next": not bool(is_youth),
+        "autoplay_countdown_s": DEFAULT_AUTOPLAY_COUNTDOWN_S,
         "still_watching_after": DEFAULT_STILL_WATCHING_AFTER,
         "default_quality": "auto",
     }
@@ -78,6 +83,13 @@ def _sanitize_overrides(data: Mapping[str, Any]) -> Dict[str, Any]:
             out["audio_language"] = alang
     if "autoplay_next" in data and isinstance(data["autoplay_next"], bool):
         out["autoplay_next"] = data["autoplay_next"]
+    if (
+        "autoplay_countdown_s" in data
+        and isinstance(data["autoplay_countdown_s"], int)
+        and not isinstance(data["autoplay_countdown_s"], bool)
+        and data["autoplay_countdown_s"] in AUTOPLAY_COUNTDOWN_OPTIONS
+    ):
+        out["autoplay_countdown_s"] = int(data["autoplay_countdown_s"])
     if (
         "still_watching_after" in data
         and isinstance(data["still_watching_after"], int)
