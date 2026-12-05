@@ -76,6 +76,7 @@ def declined_engine_session(rating_key: str) -> dict[str, Any]:
         "profile": "",
         "source_reason": "",
         "provider": "",
+        "subtitle_tracks": [],
     }
 
 
@@ -138,6 +139,7 @@ class EngineSession:
     version: int = 1
     stream_subdir: str = ""
     stream_start_offset_ms: int = 0
+    subtitle_tracks: list[dict[str, Any]] = field(default_factory=list)
     clock: Any = field(default=time.time, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -225,6 +227,7 @@ class EngineSession:
             "profile": self.profile_id,
             "source_reason": self.source_reason,
             "provider": self.provider,
+            "subtitle_tracks": list(self.subtitle_tracks),
         }
         if self.library_session_id:
             body["library_session_id"] = self.library_session_id
@@ -562,6 +565,11 @@ def open_engine_session(
         original_reason=reason,
         original_needs_audio=bool(needs_audio),
         original_audio_codec=str(audio_codec or ""),
+        subtitle_tracks=[
+            caption.to_public_dict()
+            for caption in (captions or [])
+            if hasattr(caption, "to_public_dict")
+        ],
     )
     if playable:
         directory = Path(data_dir) / "engine" / "sessions" / session.session_id

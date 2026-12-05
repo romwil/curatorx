@@ -354,6 +354,57 @@ export type FirstRunSetupUpdatePayload = {
   invite_reviewed?: boolean;
 };
 
+export type SubtitleTrackSource = "embedded" | "sidecar" | "opensubtitles" | "plex";
+
+export type SubtitleStreamRow = JsonObject & {
+  id: string;
+  language?: string;
+  language_code?: string;
+  title?: string;
+  display_title?: string;
+  label?: string;
+  format?: string;
+  key?: string;
+  forced?: boolean;
+  hearing_impaired?: boolean;
+  selected?: boolean;
+  default?: boolean;
+  external?: boolean;
+  searchable?: boolean;
+  cached?: boolean;
+  renderable?: boolean;
+  image?: boolean;
+  proxy_url?: string;
+  unavailable_reason?: string;
+  source?: SubtitleTrackSource | string;
+  hash_match?: boolean;
+  fps_adjusted?: number | null;
+};
+
+export type LibrarySubtitlesResponse = JsonObject & {
+  ok?: boolean;
+  rating_key?: string;
+  streams?: SubtitleStreamRow[];
+  preferred_languages?: string[];
+  has_preferred?: boolean;
+  message?: string;
+  reason?: string;
+  media_type?: string;
+  title_language?: string;
+  household_language?: string;
+  opensubtitles_configured?: boolean;
+};
+
+export type EngineSubtitleTrackRow = JsonObject & {
+  id: string;
+  language?: string;
+  label?: string;
+  default?: boolean;
+  source: SubtitleTrackSource | string;
+  hash_match: boolean;
+  fps_adjusted: number | null;
+};
+
 export type YearInReviewTitleEntry = {
   rating_key?: string | null;
   media_type: "movie" | "show" | string;

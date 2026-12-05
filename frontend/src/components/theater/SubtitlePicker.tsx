@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
   formatSubtitleDelay,
+  formatSubtitleSource,
   stepSubtitleDelay,
   SUBTITLE_BURN_IN_NOTE,
   SUBTITLE_DELAY_STEP_SEC,
@@ -20,6 +21,11 @@ export type SubtitleTrack = {
   unavailableReason?: string;
   selected?: boolean;
   forced?: boolean;
+  source?: string;
+  hashMatch?: boolean;
+  hash_match?: boolean;
+  fpsAdjusted?: number | null;
+  fps_adjusted?: number | null;
 };
 
 export type SubtitlePickerProps = {
@@ -77,17 +83,21 @@ export default function SubtitlePicker({
         Off
       </button>
       {leading}
-      {pickable.map((track) => (
-        <button
-          key={track.index}
-          type="button"
-          className={`ghost live-cc-option${activeId === track.index ? " is-active" : ""}`}
-          onClick={() => onSelect?.(track)}
-          data-testid={`${testId}-track`}
-        >
-          {track.label}
-        </button>
-      ))}
+      {pickable.map((track) => {
+        const provenance = formatSubtitleSource(track);
+        return (
+          <button
+            key={track.index}
+            type="button"
+            className={`ghost live-cc-option${activeId === track.index ? " is-active" : ""}`}
+            onClick={() => onSelect?.(track)}
+            title={provenance.title || undefined}
+            data-testid={`${testId}-track`}
+          >
+            {track.label}
+          </button>
+        );
+      })}
       {burnIn.map((track) => (
         <button
           key={track.index}
