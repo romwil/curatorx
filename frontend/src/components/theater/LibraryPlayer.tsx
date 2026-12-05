@@ -116,6 +116,7 @@ import PrerollStage from "./PrerollStage";
 import WarmupScreen from "./WarmupScreen";
 import {
   filmReadyForHandoff,
+  runtimeLabel,
   shouldPreloadDuringPreroll,
   warmupShouldShow,
 } from "../../lib/warmupScreen.js";
@@ -2505,6 +2506,8 @@ export default function LibraryPlayer({
         }) ? (
           <WarmupScreen
             title={session ? displayTitle(session) : ""}
+            year={session?.year ? String(session.year) : ""}
+            runtime={runtimeLabel(session?.duration_ms)}
             posterUrl={session?.poster_url || ""}
             backdropUrl={session?.backdrop_url || ""}
             step={session?.step || (session?.state === "preparing" ? "probing" : "")}
