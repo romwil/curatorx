@@ -25,6 +25,11 @@ import {
   formatCardSubtitle,
   serializeCuratorContext,
 } from "../lib/curatorPanel";
+import {
+  emitChatSync,
+  extractMessageActions,
+  resolveActionFollowUp,
+} from "../lib/chatFull";
 import { createId } from "../lib/id.js";
 import { libraryWatchPath } from "../lib/theaterPlayer";
 import { useCuratorPanel } from "./CuratorPanelProvider";
@@ -241,23 +246,37 @@ export default function CuratorPanel() {
           },
           onDone: (payload) => {
             receivedDone = true;
+            let sid = activeSessionId;
             if (payload?.session_id && payload.session_id !== activeSessionId) {
-              setActiveSession(String(payload.session_id));
-              setActiveSessionId(String(payload.session_id));
+              sid = String(payload.session_id);
+              setActiveSession(sid);
+              setActiveSessionId(sid);
             }
-            const blocks = Array.isArray(payload?.blocks)
-              ? payload.blocks
-              : accumulated
-                ? [{ type: "text", content: accumulated }]
-                : [];
+            const msgObj = payload?.message;
+            const blocks = Array.isArray(msgObj?.blocks)
+              ? msgObj.blocks
+              : Array.isArray(payload?.blocks)
+                ? payload.blocks
+                : accumulated
+                  ? [{ type: "text", content: accumulated }]
+                  : [];
+            const actions = Array.isArray(msgObj?.actions)
+              ? msgObj.actions
+              : Array.isArray(payload?.actions)
+                ? payload.actions
+                : undefined;
+            const singleAction = msgObj?.action ?? payload?.action;
             const assistantMsg: ChatMessage = {
-              id: String(payload?.message_id || `asst-${createId({ compact: true })}`),
+              id: String(msgObj?.id || payload?.message_id || `asst-${createId({ compact: true })}`),
               role: "assistant",
               blocks,
+              actions,
+              action: singleAction,
               content: accumulated || undefined,
             };
             setMessages((prev) => [...prev, assistantMsg]);
             setStreamingText("");
+            emitChatSync(sid);
           },
           onError: (payload) => {
             receivedDone = true;
@@ -273,20 +292,26 @@ export default function CuratorPanel() {
             personaId: activePersonaId || undefined,
             context: wireContext,
           });
-          const blocks = Array.isArray(reply?.blocks)
-            ? reply.blocks
-            : reply?.reply
-              ? [{ type: "text", content: String(reply.reply) }]
-              : [];
+          const msgObj = reply?.message;
+          const blocks = Array.isArray(msgObj?.blocks)
+            ? msgObj.blocks
+            : Array.isArray(reply?.blocks)
+              ? reply.blocks
+              : reply?.reply
+                ? [{ type: "text", content: String(reply.reply) }]
+                : [];
           if (blocks.length) {
             setMessages((prev) => [
               ...prev,
               {
-                id: String(reply?.message_id || `asst-${createId({ compact: true })}`),
+                id: String(msgObj?.id || reply?.message_id || `asst-${createId({ compact: true })}`),
                 role: "assistant",
                 blocks,
+                actions: msgObj?.actions ?? reply?.actions,
+                action: msgObj?.action ?? reply?.action,
               },
             ]);
+            emitChatSync(activeSessionId);
           }
         }
       } catch (err) {
@@ -367,12 +392,15 @@ export default function CuratorPanel() {
           </div>
           <div className="cp-head-actions">
             <Link
-              to="/chat"
+              to={activeSessionId ? `/chat?thread=${encodeURIComponent(activeSessionId)}` : "/chat"}
               className="cp-icon-btn"
               aria-label="Open full chat"
               title="Open full chat"
               data-testid="curator-panel-open-full"
-              onClick={closeCuratorPanel}
+              onClick={() => {
+                if (activeSessionId) setActiveSession(activeSessionId);
+                closeCuratorPanel();
+              }}
             >
               <span className="material-symbols-outlined" aria-hidden="true">
                 open_in_new
@@ -503,6 +531,37 @@ export default function CuratorPanel() {
                           </button>
                         </div>
                       </div>
+                    </div>
+                  );
+                })}
+                {extractMessageActions(msg).map((action, actionIdx) => {
+                  const followUp = resolveActionFollowUp(action);
+                  return (
+                    <div
+                      key={`cp-action-${action.type}-${actionIdx}`}
+                      className={`cf-action-chip${followUp.status === "error" ? " is-error" : ""}`}
+                    >
+                      <span
+                        className="material-symbols-outlined cf-action-icon"
+                        aria-hidden="true"
+                      >
+                        {followUp.status === "error" ? "error" : "check_circle"}
+                      </span>
+                      <span>{followUp.label}</span>
+                      {followUp.to && followUp.linkLabel ? (
+                        <>
+                          <span className="cf-action-sep" aria-hidden="true">
+                            ·
+                          </span>
+                          <Link
+                            to={followUp.to}
+                            className="cf-action-link"
+                            onClick={closeCuratorPanel}
+                          >
+                            {followUp.linkLabel}
+                          </Link>
+                        </>
+                      ) : null}
                     </div>
                   );
                 })}

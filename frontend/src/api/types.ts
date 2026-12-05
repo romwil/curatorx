@@ -62,10 +62,25 @@ export type LibraryItem = JsonObject & {
   episode?: number | null;
 };
 
+export type ChatActionTarget = {
+  type?: string;
+  id?: string;
+  label?: string;
+  url?: string;
+};
+
+export type ChatActionResult = {
+  type: string;
+  status?: "ok" | "error" | string;
+  label?: string;
+  target?: ChatActionTarget;
+};
+
 export type ChatBlock = JsonObject & {
   type?: string;
   content?: string;
   items?: LibraryItem[];
+  action?: ChatActionResult;
 };
 
 export type ChatMessage = JsonObject & {
@@ -73,18 +88,24 @@ export type ChatMessage = JsonObject & {
   role?: string;
   content?: string;
   blocks?: ChatBlock[];
+  actions?: ChatActionResult[];
+  action?: ChatActionResult;
+  created_at?: string | number;
   session_id?: string;
 };
 
 export type ChatThread = JsonObject & {
-  id?: string;
+  id: string;
+  session_id: string;
   title?: string;
   thread_title?: string;
+  preview?: string;
+  message_count?: number;
+  created_at?: string | number;
   updated_at?: string | number;
   persona_id?: string;
   context_label?: string;
   context_hash?: string;
-  session_id?: string;
 };
 
 export type Persona = JsonObject & {
