@@ -1,37 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { ChatMessage, JsParam, LibraryItem } from "../api/types";
-import {
-  addWatchlistPin,
-  createThread,
-  formatApiError,
-  getPersona,
-  getPersonas,
-  getThreadMessages,
-  listThreads,
-  sendChat,
-  sendChatStream,
-  sessionId,
-  setActiveSession,
-} from "../api/client";
+import type { LibraryItem } from "../api/types";
+import { setActiveSession } from "../api/client";
 import {
   cardWatchlistKey,
   curatorContextIcon,
   curatorContextLabel,
-  curatorPanelIdentity,
   curatorPanelSuggestions,
   extractMessageCards,
   extractMessageText,
   formatCardSubtitle,
-  serializeCuratorContext,
 } from "../lib/curatorPanel";
-import {
-  emitChatSync,
-  extractMessageActions,
-  resolveActionFollowUp,
-} from "../lib/chatFull";
-import { createId } from "../lib/id.js";
+import { extractMessageActions, resolveActionFollowUp } from "../lib/chatFull";
 import { libraryWatchPath } from "../lib/theaterPlayer";
+import { useCuratorThread } from "../hooks/useCuratorThread";
 import { useCuratorPanel } from "./CuratorPanelProvider";
 
 const FOCUSABLE_SELECTOR =
@@ -50,25 +32,22 @@ export default function CuratorPanel() {
   const panelRef = useRef<HTMLElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-
-  const [persona, setPersona] = useState<JsParam | null>(null);
-  const [voices, setVoices] = useState<JsParam[]>([]);
-  const [activePersonaId, setActivePersonaId] = useState<string | null>(null);
-  const [activeSessionId, setActiveSessionId] = useState<string>(() => sessionId());
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [loadingThread, setLoadingThread] = useState(true);
-  const [sending, setSending] = useState(false);
-  const [streamingText, setStreamingText] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
-  const [savedKeys, setSavedKeys] = useState<Record<string, boolean>>({});
-  const [savingKey, setSavingKey] = useState<string | null>(null);
 
-  const identity = useMemo(
-    () => curatorPanelIdentity(persona, voices, activePersonaId),
-    [persona, voices, activePersonaId],
-  );
+  const {
+    identity,
+    activeSessionId,
+    messages,
+    loadingThread,
+    sending,
+    streamingText,
+    error,
+    savedKeys,
+    savingKey,
+    sendMessage,
+    addWatchlist,
+  } = useCuratorThread();
+
   const contextLabel = useMemo(() => curatorContextLabel(context), [context]);
   const suggestions = useMemo(
     () => curatorPanelSuggestions(context, messages),
@@ -88,82 +67,6 @@ export default function CuratorPanel() {
       inputRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(timer);
-  }, []);
-
-  // Load curator persona + shared active chat thread.
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoadingThread(true);
-      try {
-        const [personaRes, voicesRes, threadsRes] = await Promise.all([
-          getPersona().catch(() => null),
-          getPersonas().catch(() => null),
-          listThreads().catch(() => []),
-        ]);
-        if (cancelled) return;
-        if (personaRes) setPersona(personaRes);
-        const voiceList = Array.isArray(voicesRes?.personas)
-          ? voicesRes.personas
-          : Array.isArray(voicesRes)
-            ? voicesRes
-            : [];
-        setVoices(voiceList);
-
-        let sid = sessionId();
-        const threads = Array.isArray(threadsRes) ? threadsRes : [];
-        let threadMessages: ChatMessage[] = [];
-        try {
-          const msgRes = await getThreadMessages(sid);
-          if (Array.isArray(msgRes?.messages)) {
-            threadMessages = msgRes.messages;
-          }
-        } catch {
-          threadMessages = [];
-        }
-        const sidExists = threads.some((t) => t.id === sid);
-        if (!sidExists && threadMessages.length === 0) {
-          if (threads.length > 0 && threads[0]?.id) {
-            sid = threads[0].id;
-            setActiveSession(sid);
-            try {
-              const msgRes = await getThreadMessages(sid);
-              if (Array.isArray(msgRes?.messages)) {
-                threadMessages = msgRes.messages;
-              }
-            } catch {
-              threadMessages = [];
-            }
-          } else {
-            try {
-              const created: JsParam = await createThread();
-              if (created?.session_id) {
-                sid = String(created.session_id);
-                setActiveSession(sid);
-              }
-            } catch {
-              // Keep client-generated sessionId
-            }
-          }
-        }
-        if (cancelled) return;
-        setActiveSessionId(sid);
-        const activeThread = threads.find((t) => t.id === sid);
-        if (activeThread?.persona_id) {
-          setActivePersonaId(String(activeThread.persona_id));
-        } else if (voicesRes?.default_persona_id) {
-          setActivePersonaId(String(voicesRes.default_persona_id));
-        }
-        setMessages(threadMessages);
-      } finally {
-        if (!cancelled) setLoadingThread(false);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-      abortRef.current?.abort();
-    };
   }, []);
 
   // Scroll transcript to the newest message.
@@ -210,123 +113,10 @@ export default function CuratorPanel() {
     async (rawText?: string) => {
       const text = String(rawText ?? draft).trim();
       if (!text || sending) return;
-
-      setError(null);
       setDraft("");
-      setSending(true);
-      setStreamingText("");
-
-      const userMsg: ChatMessage = {
-        id: `user-${createId({ compact: true })}`,
-        role: "user",
-        content: text,
-        blocks: [{ type: "text", content: text }],
-      };
-      setMessages((prev) => [...prev, userMsg]);
-
-      const wireContext = serializeCuratorContext(context);
-      const controller = new AbortController();
-      abortRef.current = controller;
-
-      let receivedDone = false;
-      let accumulated = "";
-
-      try {
-        await sendChatStream(text, {
-          sessionId: activeSessionId,
-          personaId: activePersonaId || undefined,
-          context: wireContext,
-          signal: controller.signal,
-          onToken: (payload) => {
-            const chunk = typeof payload?.content === "string" ? payload.content : "";
-            if (chunk) {
-              accumulated += chunk;
-              setStreamingText(accumulated);
-            }
-          },
-          onDone: (payload) => {
-            receivedDone = true;
-            let sid = activeSessionId;
-            if (payload?.session_id && payload.session_id !== activeSessionId) {
-              sid = String(payload.session_id);
-              setActiveSession(sid);
-              setActiveSessionId(sid);
-            }
-            const msgObj = payload?.message;
-            const blocks = Array.isArray(msgObj?.blocks)
-              ? msgObj.blocks
-              : Array.isArray(payload?.blocks)
-                ? payload.blocks
-                : accumulated
-                  ? [{ type: "text", content: accumulated }]
-                  : [];
-            const actions = Array.isArray(msgObj?.actions)
-              ? msgObj.actions
-              : Array.isArray(payload?.actions)
-                ? payload.actions
-                : undefined;
-            const singleAction = msgObj?.action ?? payload?.action;
-            const assistantMsg: ChatMessage = {
-              id: String(msgObj?.id || payload?.message_id || `asst-${createId({ compact: true })}`),
-              role: "assistant",
-              blocks,
-              actions,
-              action: singleAction,
-              content: accumulated || undefined,
-            };
-            setMessages((prev) => [...prev, assistantMsg]);
-            setStreamingText("");
-            emitChatSync(sid);
-          },
-          onError: (payload) => {
-            receivedDone = true;
-            setError(String(payload?.error || "Could not reach your curator."));
-            setStreamingText("");
-          },
-        });
-
-        if (!receivedDone && !controller.signal.aborted) {
-          // Stream ended cleanly without a done event; fall back to /api/chat.
-          const reply: JsParam = await sendChat(text, undefined, {
-            sessionId: activeSessionId,
-            personaId: activePersonaId || undefined,
-            context: wireContext,
-          });
-          const msgObj = reply?.message;
-          const blocks = Array.isArray(msgObj?.blocks)
-            ? msgObj.blocks
-            : Array.isArray(reply?.blocks)
-              ? reply.blocks
-              : reply?.reply
-                ? [{ type: "text", content: String(reply.reply) }]
-                : [];
-          if (blocks.length) {
-            setMessages((prev) => [
-              ...prev,
-              {
-                id: String(msgObj?.id || reply?.message_id || `asst-${createId({ compact: true })}`),
-                role: "assistant",
-                blocks,
-                actions: msgObj?.actions ?? reply?.actions,
-                action: msgObj?.action ?? reply?.action,
-              },
-            ]);
-            emitChatSync(activeSessionId);
-          }
-        }
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setError(formatApiError(err) || "Could not reach your curator.");
-          setStreamingText("");
-        }
-      } finally {
-        if (abortRef.current === controller) {
-          abortRef.current = null;
-        }
-        setSending(false);
-      }
+      await sendMessage(text, context);
     },
-    [activePersonaId, activeSessionId, context, draft, sending],
+    [context, draft, sendMessage, sending],
   );
 
   const handlePlayCard = useCallback(
@@ -340,26 +130,8 @@ export default function CuratorPanel() {
   );
 
   const handleAddWatchlist = useCallback(
-    async (item: LibraryItem) => {
-      const key = cardWatchlistKey(item);
-      if (savedKeys[key] || savingKey === key) return;
-      setSavingKey(key);
-      try {
-        await addWatchlistPin({
-          media_type: item.media_type === "show" ? "show" : "movie",
-          title: item.title || "Untitled",
-          tmdb_id: item.tmdb_id ?? null,
-          tvdb_id: item.tvdb_id ?? null,
-          plex_rating_key: item.rating_key || item.plex_rating_key || null,
-        });
-        setSavedKeys((prev) => ({ ...prev, [key]: true }));
-      } catch (err) {
-        setError(formatApiError(err) || "Could not save to watchlist.");
-      } finally {
-        setSavingKey(null);
-      }
-    },
-    [savedKeys, savingKey],
+    (item: LibraryItem) => addWatchlist(item),
+    [addWatchlist],
   );
 
   return (
