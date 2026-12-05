@@ -435,17 +435,6 @@
   gap: var(--space-2);
 }
 
-/* ---- Admin's section menu toggle: only where its rail is a drawer ---- */
-.admin-app-chrome {
-  display: none;
-}
-
-@media (max-width: 1024px) {
-  .admin-shell:not(.admin-shell-wizard) > .admin-app-chrome {
-    display: flex;
-  }
-}
-
 /* ---- phone and narrow (below 900px) ---- */
 @media (max-width: 899.98px) {
   .shell-bar {
