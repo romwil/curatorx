@@ -10,6 +10,7 @@ import {
   testTmdb,
 } from "../api/client";
 import GlassDoor from "../components/GlassDoor";
+import FirstRunSetupView from "../components/FirstRunSetupView";
 import InlineAlert from "../components/InlineAlert";
 import { resolveDefaultHome } from "../lib/defaultHome";
 import {
@@ -21,6 +22,7 @@ import {
 
 export default function SetupWizardPage() {
   const navigate = useNavigate();
+  const [mode, setMode] = useState<"checking" | "bootstrap" | "first-run">("checking");
   const [step, setStep] = useState(1);
   const [handshake, setHandshake] = useState<any | null>(null);
   const [error, setError] = useState("");
@@ -40,27 +42,55 @@ export default function SetupWizardPage() {
   const [enterTarget, setEnterTarget] = useState("/chat");
 
   useEffect(() => {
-    getFeatures()
-      .then((feat) => {
-        if (feat?.setup_state === "active") {
-          navigate("/login", { replace: true });
+    let cancelled = false;
+    async function init() {
+      try {
+        const feat = await getFeatures();
+        if (cancelled) return;
+        if (feat?.setup_state === "setup") {
+          setMode("bootstrap");
+          const data = await getSetupHandshake();
+          if (cancelled || !data) return;
+          setHandshake(data);
+          const pre = data.preselect_profile === "public" ? "public" : "private";
+          setProfile(pre);
+          setInviteOnly(setupInviteOnlyDefault(pre));
+          if (pre === "public") {
+            setAccessRequests(true);
+            setTrustProxy(Boolean(data.trusted_proxy));
+          }
           return;
         }
-        return getSetupHandshake();
-      })
-      .then((data) => {
-        if (!data) return;
-        setHandshake(data);
-        const pre = data.preselect_profile === "public" ? "public" : "private";
-        setProfile(pre);
-        setInviteOnly(setupInviteOnlyDefault(pre));
-        if (pre === "public") {
-          setAccessRequests(true);
-          setTrustProxy(Boolean(data.trusted_proxy));
+        const multiUser = Boolean(feat?.features?.multi_user_enabled);
+        if (multiUser) {
+          const me = await getAuthMe().catch(() => null);
+          if (cancelled) return;
+          if (!me?.user) {
+            navigate("/login", { replace: true, state: { from: "/setup" } });
+            return;
+          }
+          if (String(me.user.role || "").toLowerCase() !== "owner") {
+            navigate("/explore", { replace: true });
+            return;
+          }
         }
-      })
-      .catch((err) => setError(formatApiError(err)));
+        setMode("first-run");
+      } catch (err) {
+        if (!cancelled) {
+          setMode("bootstrap");
+          setError(formatApiError(err));
+        }
+      }
+    }
+    void init();
+    return () => {
+      cancelled = true;
+    };
   }, [navigate]);
+
+  if (mode === "first-run") {
+    return <FirstRunSetupView />;
+  }
 
   const halt = Boolean(handshake?.halt);
   const snapshot = handshake?.snapshot || {};
