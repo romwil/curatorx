@@ -46,7 +46,78 @@ const KIND_ICONS: Record<string, string> = {
   recommendation: "thumb_up",
   "library-share": "share",
   "year-in-review": "calendar_month",
+  "household-message": "campaign",
 };
+
+export type BellHouseholdMessage = {
+  id: string;
+  notification_id: string;
+  body: string;
+  from_name: string;
+  created_at: number;
+  expires_at: number;
+  read: boolean;
+  banner: boolean;
+};
+
+/** Live household messages pinned at the top of "For you", newest first. */
+export function activePinnedMessages(
+  messages: readonly BellHouseholdMessage[],
+  nowSeconds: number = Date.now() / 1000,
+): BellHouseholdMessage[] {
+  return messages
+    .filter((msg) => {
+      if (!msg || !text(msg.body)) return false;
+      if (typeof msg.expires_at === "number" && msg.expires_at > 0 && msg.expires_at <= nowSeconds) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0));
+}
+
+/**
+ * Omit regular inbox rows that are already shown as pinned household-message
+ * cards at the top of "For you", so the same note isn't listed twice.
+ */
+export function filterOutPinnedNotifications(
+  items: readonly BellNotification[],
+  pinned: readonly Pick<BellHouseholdMessage, "id" | "notification_id">[],
+): BellNotification[] {
+  if (!pinned.length) return [...items];
+  const pinnedNotifIds = new Set(pinned.map((m) => text(m.notification_id)).filter(Boolean));
+  const pinnedMsgIds = new Set(pinned.map((m) => text(m.id)).filter(Boolean));
+  return items.filter((item) => {
+    if (pinnedNotifIds.has(String(item.id))) return false;
+    if (text(item.kind) === "household-message" && item.related_id != null) {
+      if (pinnedMsgIds.has(String(item.related_id))) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Unread counts for the "For you" tab badge and the topbar bell dot, counting
+ * unread pinned household messages without double-counting inbox rows.
+ */
+export function countBellUnread({
+  items,
+  pinned,
+  serverUnread,
+  itemsLoaded,
+}: {
+  items: readonly BellNotification[];
+  pinned: readonly BellHouseholdMessage[];
+  serverUnread: number;
+  itemsLoaded: boolean;
+}): { forYouUnread: number; bellUnread: number } {
+  const unreadVisible = filterOutPinnedNotifications(items, pinned).filter(isUnread).length;
+  const unreadPinned = pinned.filter((m) => !m.read).length;
+  const forYouUnread = unreadVisible + unreadPinned;
+  const base = Math.max(0, Number(serverUnread) || 0);
+  const bellUnread = itemsLoaded ? Math.max(base, forYouUnread) : Math.max(base, unreadPinned);
+  return { forYouUnread, bellUnread };
+}
 
 export function isUnread(item: Pick<BellNotification, "read_at" | "seen_at">): boolean {
   return !item.read_at && !item.seen_at;
