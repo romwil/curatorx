@@ -1,4 +1,5 @@
 import { createId } from "../lib/id.js";
+import { isServerDownStatus, noteServerTrouble } from "../lib/serverHealth.js";
 import { formatApiError, parseApiErrorBody } from "../lib/apiError.js";
 import type {
   ApiError,
@@ -57,12 +58,20 @@ function throwApiError(text: string, statusText: string, status: number): never 
 }
 
 export async function api<T = JsonObject>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API}${path}`, {
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    ...options,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API}${path}`, {
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...options,
+    });
+  } catch (error) {
+    // A network error (not an abort) may mean the server is gone: "Back in a moment" checks.
+    if (!(error instanceof DOMException && error.name === "AbortError")) noteServerTrouble();
+    throw error;
+  }
   if (!response.ok) {
+    if (isServerDownStatus(response.status)) noteServerTrouble();
     const text = await response.text();
     throwApiError(text, response.statusText, response.status);
   }
