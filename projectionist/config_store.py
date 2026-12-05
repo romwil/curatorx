@@ -761,6 +761,8 @@ class EngineSettings:
     copy_budget_bytes: int = 200 * 1024 * 1024 * 1024
     # Owner quality ceiling. Titles above this are listed on the playability report.
     quality_ceiling: str = "1080p"
+    # Watch scrubber thumbnails (trickplay): background sprite job default on.
+    trickplay_enabled: bool = True
 
     def __post_init__(self) -> None:
         from projectionist.engine.pathmap import salvage_mappings
@@ -781,6 +783,7 @@ class EngineSettings:
             budget = 200 * 1024 * 1024 * 1024
         self.copy_budget_bytes = budget
         self.quality_ceiling = normalize_quality_ceiling(self.quality_ceiling)
+        self.trickplay_enabled = _settings_flag(self.trickplay_enabled, True)
 
 
 def _settings_flag(value: object, default: bool) -> bool:

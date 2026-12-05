@@ -117,6 +117,7 @@ import { normalizePrerollPayload, shouldPlayMoviePreroll } from "../../lib/prero
 import TheaterPlayer from "./TheaterPlayer";
 import LibraryPlayerOsd from "./LibraryPlayerOsd";
 import LibraryPlayerOsdNew, { type WatchOsdPanel } from "./LibraryPlayerOsdNew";
+import { useTrickplay } from "./useTrickplay";
 import ReportMediaIssueModal from "../ReportMediaIssueModal";
 import { useNewLook } from "../../hooks/useNewLook";
 import { normalizePlaybackPrefs } from "../../api/playbackPrefs";
@@ -3089,6 +3090,8 @@ export default function LibraryPlayer({
     phone,
   });
 
+  const trickplay = useTrickplay(session?.session_id, nowMs);
+
   const osd = showOsd && newLook ? (
     <LibraryPlayerOsdNew
       title={watchTitleBlock(session, durationMs)}
@@ -3159,6 +3162,7 @@ export default function LibraryPlayer({
       onToggleBlackFrame={() => setBlackFrame(persistPlayBlackFrame(!blackFrame))}
       onSelectSubtitle={selectSubtitle}
       onDelayChange={handleSubDelayChange}
+      trickplayPreview={trickplay.getPreview}
       quality={qualityMetadata}
       autoQuality={autoQuality}
       qualitySwitching={qualitySwitching}

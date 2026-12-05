@@ -1565,7 +1565,7 @@ class PlexClient:
         self._request_empty(f"/library/sections/{urllib.parse.quote(key)}/refresh", method="GET")
 
     def playback_metadata(self, rating_key: str) -> Dict[str, Any]:
-        """Video stream, markers, thumb path, active part id, and audio streams."""
+        """Video stream, markers, thumb path, active part id, indexes, and audio streams."""
         key = str(rating_key or "").strip()
         if not key:
             return {
@@ -1573,6 +1573,7 @@ class PlexClient:
                 "markers": empty_markers(),
                 "thumb": "",
                 "part_id": "",
+                "indexes": "",
                 "audio_tracks": [],
             }
         root = self._request_xml(
@@ -1585,6 +1586,7 @@ class PlexClient:
                 "markers": empty_markers(),
                 "thumb": "",
                 "part_id": "",
+                "indexes": "",
                 "audio_tracks": [],
             }
         video: Dict[str, Any] = {}
@@ -1593,14 +1595,66 @@ class PlexClient:
             if str(stream.get("codec_type") or "") == "video":
                 video = dict(stream)
                 break
+        active_part = self._active_part_from_video(element)
         part_id, audio_streams = self._audio_streams_from_video(element)
+        if not part_id and active_part is not None:
+            part_id = str(active_part.attrib.get("id") or "").strip()
+        indexes = (
+            str(active_part.attrib.get("indexes") or "").strip().lower()
+            if active_part is not None
+            else ""
+        )
         return {
             "video": video,
             "markers": parse_plex_markers(element),
             "thumb": str(element.attrib.get("thumb") or "").strip(),
             "part_id": part_id,
+            "indexes": indexes,
             "audio_tracks": [track.to_dict() for track in audio_streams],
         }
+
+    def part_index_info(self, rating_key: str) -> Optional[Dict[str, str]]:
+        """Return primary part id and Plex ``indexes`` attribute (e.g. ``sd``) for a title."""
+        key = str(rating_key or "").strip()
+        if not key:
+            return None
+        root = self._request_xml(f"/library/metadata/{urllib.parse.quote(key)}")
+        video_el = root.find(".//Video")
+        part_el = (
+            self._active_part_from_video(video_el)
+            if video_el is not None
+            else root.find(".//Part")
+        )
+        if part_el is None:
+            return None
+        part_id = str(part_el.attrib.get("id") or "").strip()
+        if not part_id or not part_id.isdigit():
+            return None
+        return {
+            "part_id": part_id,
+            "indexes": str(part_el.attrib.get("indexes") or "").strip().lower(),
+        }
+
+    def fetch_part_bif(self, part_id: str) -> Optional[bytes]:
+        """Download Plex's SD BIF preview thumbnail archive for a media part, or ``None``."""
+        pid = str(part_id or "").strip()
+        if not pid or not pid.isdigit():
+            return None
+        url = (
+            f"{self.base_url}/library/parts/{pid}/indexes/sd"
+            f"?X-Plex-Token={urllib.parse.quote(self.token)}"
+        )
+        request = urllib.request.Request(url, method="GET")
+        try:
+            with urllib.request.urlopen(request, timeout=min(int(self.timeout or 30), 20)) as response:
+                if int(getattr(response, "status", 200) or 200) != 200:
+                    return None
+                data = response.read()
+                return data if data else None
+        except urllib.error.HTTPError as error:
+            if error.code in (400, 404, 410):
+                return None
+            raise
 
     def get_markers(self, rating_key: str) -> Dict[str, Optional[Dict[str, int]]]:
         """Return normalized intro/credits markers for one rating key."""
@@ -1642,22 +1696,27 @@ class PlexClient:
             method="PUT",
         )
 
-    @classmethod
-    def _audio_streams_from_video(cls, element) -> Tuple[str, List[PlexAudioStream]]:
+    @staticmethod
+    def _active_part_from_video(element):
         media = element.find("Media")
         if media is None:
             medias = element.findall(".//Media")
             media = medias[0] if medias else None
         if media is None:
-            return "", []
+            return element.find(".//Part")
         parts = media.findall("Part") or media.findall(".//Part")
         if not parts:
-            return "", []
-        active_part = parts[0]
+            return None
         for candidate in parts:
             if any(str(s.attrib.get("streamType") or "") == "2" for s in candidate.findall("Stream")):
-                active_part = candidate
-                break
+                return candidate
+        return parts[0]
+
+    @classmethod
+    def _audio_streams_from_video(cls, element) -> Tuple[str, List[PlexAudioStream]]:
+        active_part = cls._active_part_from_video(element)
+        if active_part is None:
+            return "", []
         part_id = str(active_part.attrib.get("id") or "").strip()
         streams: List[PlexAudioStream] = []
         for stream_el in active_part.findall("Stream"):

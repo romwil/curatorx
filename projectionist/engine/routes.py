@@ -334,6 +334,20 @@ def open_playback_session(
     )
     if has_unprepared_text(asset, data_dir=_dir()):
         note_caption_titles([asset.rating_key], data_dir=_dir(), reason="play", force=True)
+    try:
+        from projectionist.engine.trickplay import note_trickplay_titles
+
+        trickplay_on = bool(
+            getattr(getattr(_settings(), "engine", None), "trickplay_enabled", True)
+        )
+        note_trickplay_titles(
+            [asset.rating_key],
+            data_dir=_dir(),
+            reason="play",
+            enabled=trickplay_on,
+        )
+    except Exception:  # noqa: BLE001
+        logger.debug("trickplay enqueue on engine play skipped", exc_info=True)
     from projectionist.library.playback import resolve_episode_markers
 
     markers = resolve_episode_markers(_db(), _settings(), playable)
@@ -1028,6 +1042,132 @@ def delete_copy(rating_key: str, user=Depends(require_role("owner"))) -> dict[st
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
     return get_copies(user=None)
+
+
+_STRICT_INDEX_RE = None
+
+
+def _parse_nonneg_index(raw: str) -> int:
+    global _STRICT_INDEX_RE
+    if _STRICT_INDEX_RE is None:
+        import re
+
+        _STRICT_INDEX_RE = re.compile(r"^\d{1,6}$")
+    text = str(raw or "").strip()
+    if not _STRICT_INDEX_RE.fullmatch(text):
+        raise HTTPException(status_code=400, detail="Thumbnail index is not valid.")
+    return int(text)
+
+
+def _resolve_thumbs_session(session_id: str, user: Any) -> tuple[str, str, str]:
+    """Resolve either a Plex library playback session or an Engine session.
+
+    Returns ``(rating_key, part_id, plex_indexes)`` after verifying session
+    existence and user ownership.
+    """
+    from projectionist.engine.session import get_engine_session
+    from projectionist.library.playback import get_session, validate_session_id
+
+    try:
+        sid = validate_session_id(session_id)
+    except PlaybackError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error
+
+    uid = str(getattr(user, "id", "") or "")
+    try:
+        plex_session = get_session(sid, user_id=uid)
+        return (
+            str(plex_session.rating_key),
+            str(getattr(plex_session, "part_id", "") or ""),
+            str(getattr(plex_session, "plex_indexes", "") or ""),
+        )
+    except PlaybackError as error:
+        if error.status_code == 403:
+            raise HTTPException(status_code=403, detail=error.message) from error
+
+    try:
+        engine_session = get_engine_session(sid, user_id=uid)
+        return (str(engine_session.rating_key), "", "")
+    except PlaybackError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error
+
+
+@router.get("/api/playback/{session_id}/thumbs")
+@router.get("/api/playback/{session_id}/thumbs/index.json")
+def get_playback_thumbs_index(
+    session_id: str,
+    user=Depends(get_current_user_dep),
+) -> dict[str, Any]:
+    """Scrubber thumbnail index for an active Plex or Engine playback session."""
+    from projectionist.engine.trickplay import (
+        ensure_plex_bif,
+        load_trickplay_manifest,
+        note_trickplay_titles,
+        public_thumbs_index,
+    )
+
+    rating_key, part_id, plex_indexes = _resolve_thumbs_session(session_id, user)
+    data_dir = _dir()
+    settings = _settings()
+    manifest = load_trickplay_manifest(data_dir, rating_key)
+    if manifest is None:
+        manifest = ensure_plex_bif(
+            settings,
+            data_dir,
+            rating_key,
+            part_id=part_id,
+            plex_indexes=plex_indexes,
+        )
+    if manifest is None:
+        trickplay_on = bool(getattr(getattr(settings, "engine", None), "trickplay_enabled", True))
+        note_trickplay_titles([rating_key], data_dir=data_dir, reason="play", enabled=trickplay_on)
+    return public_thumbs_index(manifest, session_id)
+
+
+@router.get("/api/playback/{session_id}/thumbs/sheet/{sheet_index}.jpg")
+def get_playback_thumbs_sheet(
+    session_id: str,
+    sheet_index: str,
+    user=Depends(get_current_user_dep),
+):
+    """Serve one cached 10×10 JPEG sprite sheet for an active playback session."""
+    from fastapi.responses import FileResponse
+
+    from projectionist.engine.trickplay import read_sprite_sheet
+
+    rating_key, _part_id, _indexes = _resolve_thumbs_session(session_id, user)
+    idx = _parse_nonneg_index(sheet_index)
+    sheet_path = read_sprite_sheet(_dir(), rating_key, idx)
+    if sheet_path is None:
+        raise HTTPException(status_code=404, detail="Thumbnail sheet not available.")
+    return FileResponse(
+        sheet_path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
+
+
+@router.get("/api/playback/{session_id}/thumbs/{frame_index}.jpg")
+def get_playback_thumbs_frame(
+    session_id: str,
+    frame_index: str,
+    user=Depends(get_current_user_dep),
+):
+    """Serve one JPEG frame from a cached Plex BIF archive for an active session."""
+    from fastapi.responses import Response
+
+    from projectionist.engine.trickplay import read_bif_frame
+
+    rating_key, _part_id, _indexes = _resolve_thumbs_session(session_id, user)
+    idx = _parse_nonneg_index(frame_index)
+    chunk = read_bif_frame(_dir(), rating_key, idx)
+    if chunk is None:
+        raise HTTPException(status_code=404, detail="Thumbnail frame not available.")
+    return Response(
+        content=chunk,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
 
 
 def register_engine_routes(

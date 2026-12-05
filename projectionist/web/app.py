@@ -367,9 +367,11 @@ async def lifespan(_app: FastAPI):
     idle_scheduler.start(asyncio.get_event_loop())
     app.state.idle_scheduler = idle_scheduler
     from projectionist.engine.caption_prep import install_caption_prep_kicker, note_caption_titles
+    from projectionist.engine.trickplay import install_trickplay_kicker
     from projectionist.library.continue_watching_progress import register_continue_watching_candidate
 
     install_caption_prep_kicker(idle_scheduler, asyncio.get_event_loop())
+    install_trickplay_kicker(idle_scheduler, asyncio.get_event_loop())
 
     def _queue_continue_watching_captions(rating_key: str) -> None:
         note_caption_titles([rating_key], data_dir=DATA_DIR, reason="continue-watching")
@@ -1535,6 +1537,7 @@ register_playback_routes(
     settings_factory=_settings,
     db_factory=_db,
     safe_error_detail=_safe_error_detail,
+    data_dir=DATA_DIR,
 )
 register_engine_routes(
     app,
@@ -1582,7 +1585,13 @@ register_augmentation_routes(
     settings_factory=_settings,
     scheduler_trigger=_scheduler_trigger_background,
 )
-register_knowledge_ops_routes(app, db_factory=_db, data_dir=DATA_DIR)
+register_knowledge_ops_routes(
+    app,
+    db_factory=_db,
+    data_dir=DATA_DIR,
+    settings_factory=_settings,
+    scheduler_factory=_idle_scheduler,
+)
 register_library_routes(
     app,
     db_factory=_db,

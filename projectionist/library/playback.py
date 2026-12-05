@@ -199,8 +199,9 @@ class PlaybackSession:
     last_offset_s: float = 0.0
     # Last-resort PGS/VobSub burn-in. Overlay text never shares this session.
     subtitle_stream_id: Optional[str] = None
-    # Active media part and its audio streams (streamType=2) for audio switching.
+    # Active media part, Plex BIF index state, and audio streams (streamType=2).
     part_id: str = ""
+    plex_indexes: str = ""
     audio_tracks: List[Dict[str, Any]] = field(default_factory=list)
     selected_audio_stream_id: str = ""
     # Container size of the file being played. With duration_ms this is the
@@ -765,7 +766,7 @@ def _apply_video_facts(session: PlaybackSession, facts: Mapping[str, Any]) -> No
 
 
 def read_playback_metadata(plex_url: str, token: str, rating_key: str) -> Dict[str, Any]:
-    """Video stream, markers, thumb path, part id, and audio tracks Plex stored."""
+    """Video stream, markers, thumb path, part id, indexes, and audio tracks Plex stored."""
     from projectionist.connectors.plex import PlexClient
 
     try:
@@ -777,6 +778,7 @@ def read_playback_metadata(plex_url: str, token: str, rating_key: str) -> Dict[s
             "markers": None,
             "thumb": "",
             "part_id": "",
+            "indexes": "",
             "audio_tracks": [],
         }
 
@@ -1275,6 +1277,13 @@ def get_session(session_id: str, *, user_id: str) -> PlaybackSession:
         return session
 
 
+def active_library_sessions(*, now: Optional[float] = None) -> List[PlaybackSession]:
+    """Non-expired library Plex playback sessions currently open in this process."""
+    with _lock:
+        _purge_expired_locked(now=now)
+        return list(_sessions.values())
+
+
 def forget_session(session_id: str) -> None:
     with _lock:
         _sessions.pop(str(session_id or "").strip(), None)
@@ -1605,6 +1614,7 @@ def start_playback(
             machine_id = ""
         facts = dict(video_facts or {})
         resolved_part_id = str(part_id or "").strip()
+        plex_indexes = ""
         raw_audio_tracks: Optional[Sequence[Mapping[str, Any]]] = audio_tracks
         markers = parse_plex_markers(playable.get("markers"))
         cached_markers_raw = str(playable.get("markers_json") or "").strip()
@@ -1616,6 +1626,7 @@ def start_playback(
                 facts = dict(media_info.get("video") or {})
             if not resolved_part_id:
                 resolved_part_id = str(media_info.get("part_id") or "").strip()
+            plex_indexes = str(media_info.get("indexes") or "").strip().lower()
             if raw_audio_tracks is None:
                 raw_audio_tracks = list(media_info.get("audio_tracks") or [])
             if media_info.get("markers") is not None:
@@ -1655,6 +1666,7 @@ def start_playback(
             plex_watch_url=plex_web_watch_url(machine_id, str(playable["rating_key"])),
             last_offset_s=offset_ms / 1000.0,
             part_id=resolved_part_id,
+            plex_indexes=plex_indexes,
             audio_tracks=normalized_audio,
             selected_audio_stream_id=selected_audio_id,
         )

@@ -1401,6 +1401,17 @@ export async function getKnowledgeOpsSummary() {
   return api("/admin/knowledge-ops/summary");
 }
 
+export async function getKnowledgeOpsTrickplay() {
+  return api("/admin/knowledge-ops/trickplay");
+}
+
+export async function setKnowledgeOpsTrickplay(enabled: boolean) {
+  return api("/admin/knowledge-ops/trickplay", {
+    method: "PUT",
+    body: JSON.stringify({ enabled: Boolean(enabled) }),
+  });
+}
+
 export async function getKnowledgeOpsFunnel({ min_hit_count }: JsonObject = {}) {
   const search = new URLSearchParams();
   if (min_hit_count != null) search.set("min_hit_count", String(min_hit_count));
@@ -1679,6 +1690,10 @@ export async function stopEnginePlayback(sessionId: string, { reason = "" } = {}
     method: "POST",
     body: JSON.stringify(reason ? { reason: String(reason).slice(0, 500) } : {}),
   });
+}
+
+export async function getPlaybackThumbs(sessionId: string) {
+  return api(`/playback/${encodeURIComponent(sessionId)}/thumbs`);
 }
 
 /** Switch playback quality on an engine session at the current playhead offset. */
