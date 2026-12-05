@@ -10,6 +10,7 @@ describe("settingsNav", () => {
     );
     const labels = Object.fromEntries(SETTINGS_NAV.map((item) => [item.id, item.label]));
     assert.equal(labels.profile, "Profile");
+    assert.equal(labels.playback, "Playback");
     assert.equal(labels.taste, "Taste");
     assert.equal(labels.notifications, "Notifications");
     assert.equal(labels.watchlist, "Watchlist");

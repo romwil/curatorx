@@ -7,6 +7,14 @@ import {
   listInvites,
   revokeInvite,
 } from "../api/client";
+import StatusPill, { type StatusTone } from "../components/kit/StatusPill";
+
+function requestStatusTone(status?: string): StatusTone {
+  if (status === "approved") return "ok";
+  if (status === "pending") return "warn";
+  if (status === "denied") return "err";
+  return "mut";
+}
 
 const DEFAULT_METHODS = ["plex", "oidc", "local"];
 
@@ -201,11 +209,10 @@ export default function AccessRequestsPage() {
   }
 
   return (
-    <div className="dash-page" data-testid="access-requests-page">
-      <header className="dash-hero">
-        <p className="eyebrow">Household</p>
-        <h1>Access</h1>
-        <p>
+    <div className="dash-page settings-stack" data-testid="access-requests-page">
+      <header className="settings-page-header" data-testid="access-requests-header">
+        <h1 className="settings-page-title">Access</h1>
+        <p className="settings-page-lead">
           Invite people with a one-time <code>/join</code> link. Approving a request creates an invite —
           choose role, Youth mode, and sign-in methods first.
         </p>
@@ -230,7 +237,7 @@ export default function AccessRequestsPage() {
         </div>
       ) : null}
 
-      <section className="access-create" data-testid="access-create-invite">
+      <section className="access-create kit-card" data-testid="access-create-invite">
         <h2>Create invite</h2>
         <form onSubmit={handleCreateInvite} className="access-create-form">
           <label>
@@ -289,7 +296,7 @@ export default function AccessRequestsPage() {
         </form>
       </section>
 
-      <section>
+      <section className="kit-card">
         <h2>Pending invites</h2>
         {!loading && !invites.filter((i) => i.status === "pending").length ? (
           <p className="dash-empty" data-testid="invites-empty">
@@ -302,11 +309,12 @@ export default function AccessRequestsPage() {
             .map((item) => (
               <li key={item.id} className="access-request-row" data-testid={`invite-${item.id}`}>
                 <div>
-                  <strong>{item.role}</strong>
+                  <strong>{item.role}</strong>{" "}
+                  <StatusPill tone="warn">{item.status || "pending"}</StatusPill>
                   {item.is_youth ? <span className="access-request-email">Youth</span> : null}
                   {item.email ? <span className="access-request-email">{item.email}</span> : null}
                   <p className="status status-secondary">
-                    {item.status} · methods: {(item.allowed_methods || []).join(", ")} · expires{" "}
+                    methods: {(item.allowed_methods || []).join(", ")} · expires{" "}
                     {new Date((item.expires_at || 0) * 1000).toLocaleString()}
                   </p>
                 </div>
@@ -326,7 +334,7 @@ export default function AccessRequestsPage() {
         </ul>
       </section>
 
-      <section>
+      <section className="kit-card">
         <h2>Access requests</h2>
         {!loading && !items.length ? (
           <p className="dash-empty" data-testid="access-requests-empty">
@@ -340,11 +348,14 @@ export default function AccessRequestsPage() {
             return (
               <li key={item.id} className="access-request-row" data-testid={`access-request-${item.id}`}>
                 <div>
-                  <strong>{item.display_name}</strong>
+                  <strong>{item.display_name}</strong>{" "}
+                  {item.status ? (
+                    <StatusPill tone={requestStatusTone(item.status)}>{item.status}</StatusPill>
+                  ) : null}
                   {item.email ? <span className="access-request-email">{item.email}</span> : null}
                   {item.message ? <p className="access-request-message">{item.message}</p> : null}
                   <p className="status status-secondary">
-                    {item.status} · {new Date((item.created_at || 0) * 1000).toLocaleString()}
+                    {new Date((item.created_at || 0) * 1000).toLocaleString()}
                   </p>
                   {item.status === "pending" ? (
                     <div className="access-approve-options">
