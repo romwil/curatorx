@@ -1322,5 +1322,120 @@ def register_auth_routes(app):
         updated = sync_user_seerr_from_token(user_id, payload.auth_token, _db())
         return {"user": updated}
 
+    class DeviceCodeIssuePayload(BaseModel):
+        label: Optional[str] = Field(default=None, max_length=60)
+
+    class DeviceCodeApprovePayload(BaseModel):
+        code: str = Field(..., min_length=1, max_length=32)
+
+    @router.post("/api/auth/device-code")
+    def auth_device_code_issue(
+        request: Request,
+        payload: Optional[DeviceCodeIssuePayload] = Body(default=None),
+    ) -> JSONResponse:
+        """Start an unsigned browser code sign-in (11h).
+
+        Returns a short 6-character code (XXX-XXX) and a 192-bit poll_token.
+        Never issues a session or reveals household account data.
+        """
+        enforce_rate_limit(
+            request, bucket="auth_device_code_issue", limit=20, window_seconds=60
+        )
+        from projectionist.devices.pairing import DevicePairError, issue_browser_code
+
+        label = payload.label if payload is not None else None
+        try:
+            issued = issue_browser_code(_db(), label=label)
+        except DevicePairError as error:
+            raise HTTPException(
+                status_code=error.status_code, detail=error.detail
+            ) from error
+        return JSONResponse(
+            status_code=200,
+            content=issued,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @router.post("/api/auth/device-code/approve")
+    def auth_device_code_approve(
+        request: Request,
+        payload: DeviceCodeApprovePayload,
+        user=Depends(get_current_user_dep),
+    ) -> JSONResponse:
+        """Signed-in member approves a waiting browser code from /link."""
+        enforce_rate_limit(
+            request, bucket="auth_device_code_approve", limit=20, window_seconds=60
+        )
+        from projectionist.devices.pairing import (
+            DevicePairError,
+            approve_browser_code,
+        )
+
+        try:
+            approved = approve_browser_code(
+                _db(), code=payload.code, user_id=str(user.id)
+            )
+        except DevicePairError as error:
+            raise HTTPException(
+                status_code=error.status_code, detail=error.detail
+            ) from error
+        sa.audit(
+            _db(),
+            sa.SIGN_IN,
+            actor_id=user.id,
+            method="device_code_approve",
+        )
+        return JSONResponse(
+            status_code=200,
+            content=approved,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @router.get("/api/auth/device-code/{poll_token}")
+    def auth_device_code_poll(
+        poll_token: str,
+        request: Request,
+    ) -> JSONResponse:
+        """Poll a browser code using its 192-bit poll_token.
+
+        Once approved by a signed-in member, establishes the waiting browser's
+        session cookie once and consumes the code so it cannot be replayed.
+        """
+        enforce_rate_limit(
+            request, bucket="auth_device_code_poll", limit=120, window_seconds=60
+        )
+        from projectionist.devices.pairing import (
+            BROWSER_EXPIRED_DETAIL,
+            poll_browser_code,
+        )
+        from projectionist.web.auth import _user_is_disabled, row_to_current_user
+
+        db = _db()
+        result = poll_browser_code(db, poll_token)
+        body = dict(result["body"])
+        status_code = int(result["http"])
+        if status_code != 200 or body.get("status") != "approved":
+            return JSONResponse(
+                status_code=status_code,
+                content=body,
+                headers={"Cache-Control": "no-store"},
+            )
+        user_id = str(body.pop("user_id", "") or "")
+        row = db.get_user(user_id) if user_id else None
+        if row is None or _user_is_disabled(row):
+            return JSONResponse(
+                status_code=410,
+                content={"status": "expired", "detail": BROWSER_EXPIRED_DETAIL},
+                headers={"Cache-Control": "no-store"},
+            )
+        user = row_to_current_user(row)
+        sa.audit(db, sa.SIGN_IN, actor_id=user.id, method="device_code")
+        resp = JSONResponse(
+            status_code=200,
+            content={"status": "approved", "authenticated": True, "user": user.to_dict()},
+            headers={"Cache-Control": "no-store"},
+        )
+        set_session_cookie(resp, user.id, request, db=db)
+        return resp
 
     app.include_router(router)

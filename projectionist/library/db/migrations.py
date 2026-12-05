@@ -620,6 +620,20 @@ def _timeline_files(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> No
     )
 
 
+def _device_code_sign_in(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
+    """11h browser code sign-in shares device_pair_pending with purpose + consumed_at."""
+    del db
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(device_pair_pending)")}
+    if "purpose" not in cols:
+        conn.execute(
+            "ALTER TABLE device_pair_pending ADD COLUMN purpose TEXT NOT NULL DEFAULT 'tv'"
+        )
+    if "consumed_at" not in cols:
+        conn.execute(
+            "ALTER TABLE device_pair_pending ADD COLUMN consumed_at REAL"
+        )
+
+
 def _build_migrations() -> List[Migration]:
     def wrap(method_name: str) -> MigrationFn:
         def _run(db: "SchemaMigrationsMixin", conn: sqlite3.Connection) -> None:
@@ -705,7 +719,8 @@ def _build_migrations() -> List[Migration]:
         (75, "ui_new_look", _ui_new_look),
         (76, "user_title_progress", _user_title_progress),
         (77, "household_messages", _household_messages),
-        (78, "user_notification_prefs", _user_notification_prefs),
+        (78, "device_code_sign_in", _device_code_sign_in),
+        (79, "user_notification_prefs", _user_notification_prefs),
     ]
 
 

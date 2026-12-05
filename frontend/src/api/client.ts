@@ -512,6 +512,67 @@ export async function startPlexPinLogin({ inviteToken }: { inviteToken?: string 
   return api(`/auth/plex/pin${search.toString() ? `?${search}` : ""}`, { method: "POST" });
 }
 
+export interface DeviceCodeIssueResponse {
+  poll_token: string;
+  code: string;
+  qr_url: string;
+  expires_in_seconds: number;
+  expires_at: number;
+  status: "pending";
+}
+
+export type DeviceCodePollResponse =
+  | { status: "pending"; expires_at: number; expires_in_seconds: number }
+  | { status: "approved"; authenticated: true; user: Record<string, unknown> }
+  | { status: "expired"; detail?: string };
+
+export interface DeviceCodeApproveResponse {
+  status: "approved";
+  label: string;
+}
+
+/** Issue a short-lived 6-character code and poll token for browser code sign-in (11h). */
+export async function issueDeviceCode(label?: string): Promise<DeviceCodeIssueResponse> {
+  return api("/auth/device-code", {
+    method: "POST",
+    body: JSON.stringify(label ? { label } : {}),
+  });
+}
+
+/** Poll a pending browser sign-in code. HTTP 410 is returned as { status: "expired" }. */
+export async function pollDeviceCode(pollToken: string): Promise<DeviceCodePollResponse> {
+  const res = await fetch(`${API}/auth/device-code/${encodeURIComponent(pollToken)}`, {
+    method: "GET",
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+  let payload: any = null;
+  try {
+    payload = await res.json();
+  } catch {
+    payload = null;
+  }
+  if (res.status === 410) {
+    return {
+      status: "expired",
+      detail: typeof payload?.detail === "string" ? payload.detail : undefined,
+    };
+  }
+  if (!res.ok) {
+    if (isServerDownStatus(res.status)) noteServerTrouble();
+    throwApiError(JSON.stringify(payload || {}), res.statusText, res.status);
+  }
+  return payload as DeviceCodePollResponse;
+}
+
+/** Signed-in member approves a waiting browser sign-in code from /link. */
+export async function approveDeviceCode(code: string): Promise<DeviceCodeApproveResponse> {
+  return api("/auth/device-code/approve", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+}
+
 export async function pollPlexPinLogin(pinId: string, { peek }: { peek?: boolean } = {}) {
   const search = peek ? "?peek=1" : "";
   return api(`/auth/plex/pin/${encodeURIComponent(pinId)}${search}`);
