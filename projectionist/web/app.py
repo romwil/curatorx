@@ -3099,7 +3099,6 @@ def get_year_in_review(year: int, user=Depends(get_current_user_dep)) -> Dict[st
             "rollup": rollup.as_dict(),
             "recap": build_recap(rollup, ctx),
             "chapters": assemble_chapters(rollup, ctx),
-            "cards": cards,
             "path": f"/year-in-review/{int(year)}",
         }
         reel = scrub_reel_for_youth(db, reel, user=user, settings=settings)
@@ -3131,7 +3130,6 @@ def get_year_in_review(year: int, user=Depends(get_current_user_dep)) -> Dict[st
         curator_name=str(voice_meta.get("curator_name") or "") or None,
         curator_quote=str(recap_meta.get("curator_note") or "") or None,
     )
-    reel["cards"] = cards
     reel = scrub_reel_for_youth(db, reel, user=user, settings=settings)
     return {
         "year": year,

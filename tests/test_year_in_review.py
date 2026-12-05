@@ -1097,7 +1097,7 @@ class YearInReviewSixCardContractTests(unittest.TestCase):
                 "genre_shift": cards["genre_shift"],
                 "live_nights": cards["live_nights"],
                 "household_together": cards["household_together"],
-                "reel": {k: v for k, v in (body.get("reel") or {}).items() if k != "cards"},
+                "reel": body.get("reel"),
             }
         )
         self.assertNotIn("Private Vault Film", non_rec_payload)
