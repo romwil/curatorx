@@ -540,3 +540,25 @@ html[data-theme="lights-up"] {
   --live-watching: #1f8a52;
   --live-watching-text: #ffffff;
 }
+
+/* Admin (design/specs/admin.md): dim text, the "on" green, and the role chips on Holidays & seasons. */
+:root {
+  --admin-dim: #857a71;
+  --admin-off: #6a5e55;
+  --admin-on: #2fbf71;
+  --chip-classic: #ff843d;
+  --chip-family: #6fc3a8;
+  --chip-deepcut: #c79bff;
+  --chip-new: #8ea8ff;
+  --chip-bedtime: #ff8a7a;
+}
+html[data-theme="lights-up"] {
+  --admin-dim: #74665c;
+  --admin-off: #a89a8f;
+  --admin-on: #1f8a52;
+  --chip-classic: #a7460e;
+  --chip-family: #237a5e;
+  --chip-deepcut: #7a4bc0;
+  --chip-new: #3e5bc2;
+  --chip-bedtime: #b5402f;
+}
